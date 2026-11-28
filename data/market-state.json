@@ -2206433,6 +2206433,174 @@
       "scoreRaw": 95,
       "timestamp": "2026-11-28T18:53:27.154Z",
       "recordType": "SCANNER_CANDIDATE"
+    },
+    {
+      "symbol": "BCH_USDT",
+      "contract": "BCH_USDT",
+      "side": "SHORT",
+      "setup": "LiquiditySweep",
+      "isIntrabar": true,
+      "intrabarProgressPct": 77,
+      "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
+      "status": "SHORT_ENTRY",
+      "statusLabel": "SHORT LiquiditySweep",
+      "price": 208.42,
+      "entryLow": 208.32830936424287,
+      "entryHigh": 208.776574694611,
+      "referenceEntry": 208.42,
+      "entry": {
+        "low": 208.32830936424287,
+        "high": 208.776574694611,
+        "price": 208.42
+      },
+      "stopLoss": 211.66355123415565,
+      "stopLossPct": -1.56,
+      "tp1": 204.856,
+      "tp2": 201.73,
+      "tp3": 195.43,
+      "tp1Pct": 1.71,
+      "tp2Pct": 3.21,
+      "tp3Pct": 6.23,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 204.856,
+          "zoneLow": 204.856,
+          "zoneHigh": 204.856,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "15m",
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 1.71,
+          "rrNet": 0.88
+        },
+        {
+          "level": 2,
+          "price": 201.73,
+          "zoneLow": 201.73,
+          "zoneHigh": 201.73,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 3.21,
+          "rrNet": 1.75
+        },
+        {
+          "level": 3,
+          "price": 195.43,
+          "zoneLow": 195.43,
+          "zoneHigh": 195.43,
+          "source": "STRUCTURAL_R",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 1,
+          "pct": 6.23,
+          "rrNet": 3.49
+        }
+      ],
+      "targetCount": 3,
+      "riskRewardToTp1": 0.88,
+      "riskRewardToTp2": 1.75,
+      "rr": 1.75,
+      "rsi15": 64.9,
+      "rsi4h": 50.3,
+      "adx4h": 14.2,
+      "volumeRatio15m": 8.83,
+      "fundingRate": -0.0002142,
+      "isSqueezeFuel": false,
+      "change24h": 1.08,
+      "quoteVolume24h": 2139262,
+      "triggerCandleTime": "2026-11-28T18:45:00.000Z",
+      "analyzedAt": "2026-11-28T18:56:37.480Z",
+      "validUntil": "2026-11-28T20:30:00.000Z",
+      "riskNote": null,
+      "reasons": [
+        "شکار استاپ در سطح ماژور",
+        "جمع‌آوری نقدینگی (Stop Hunt)",
+        "شتاب حجم 8.8x"
+      ],
+      "historyBehavior": {
+        "resiliencePct": 52,
+        "beta": 1.41,
+        "alpha4h": 1.24,
+        "whenBtcBullish": "اهرم 1.41x نسبت به صعود BTC",
+        "whenBtcBearish": "مقاومت 52% در برابر ریزش‌های گذشته BTC",
+        "whenBtcNeutral": "آلفای ۴ ساعته: 1.24% نسبت به BTC"
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "نزولی (Bearish)",
+        "rsi4h": 42.2,
+        "rsi15m": 54.1,
+        "adx4h": 17.9,
+        "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
+      },
+      "score": 82,
+      "rankScore": 82,
+      "scoreBreakdown": {
+        "trend": 17,
+        "setup": 28,
+        "trigger": 19,
+        "candleVolume": 12,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 0
+      },
+      "costAssumptions": {
+        "feeRatePerSide": 0.0006,
+        "slippageRatePerSide": 0.0003,
+        "fundingIncludedInRR": false
+      },
+      "grade": "A+",
+      "recent3m": {
+        "available": true,
+        "sampleComplete": false,
+        "sampleTruncated": true,
+        "tradesObserved": 0,
+        "buyNotional": 0,
+        "sellNotional": 0,
+        "buySharePct": null,
+        "sellSharePct": null,
+        "netDelta": 0,
+        "windowEnd": "2026-11-28T18:56:00.000Z"
+      },
+      "volume": {
+        "recent3m": {
+          "available": true,
+          "sampleComplete": false,
+          "sampleTruncated": true,
+          "tradesObserved": 0,
+          "buyNotional": 0,
+          "sellNotional": 0,
+          "buySharePct": null,
+          "sellSharePct": null,
+          "netDelta": 0,
+          "windowEnd": "2026-11-28T18:56:00.000Z"
+        }
+      },
+      "dataQuality": {
+        "recent3mComplete": false
+      },
+      "tradesObserved": 0,
+      "liveInsight": {
+        "confidencePct": 77,
+        "manipulationStatus": "✅ کلک بازارگردان (Stop Hunt) انجام شده؛ حد ضرر پشت ساختار امن قرار گرفت.",
+        "movePhase": "⚡ [شکار در کندل جاری] 🚀 آماده حرکت اصلی به سمت اهداف",
+        "entryInstruction": "🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.",
+        "targetProjection": "📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود."
+      },
+      "lastCheckedPrice": 208.38,
+      "priceCheckedAt": "2026-11-28T18:56:52.526Z",
+      "rank": 1,
+      "scoreRaw": 82,
+      "timestamp": "2026-11-28T18:56:52.932Z",
+      "recordType": "SCANNER_CANDIDATE"
     }
   ],
   "summaries": {
@@ -2214853,15 +2215021,15 @@
       "side": "SHORT",
       "firstDiscoveredAt": "2026-11-25T13:53:51.630Z",
       "firstDiscoveryPrice": 193.14,
-      "highestPrice": 193.14,
+      "highestPrice": 208.38,
       "lowestPrice": 192.99,
       "bestRank": 1,
-      "bestScore": 72,
-      "observations": 2,
+      "bestScore": 82,
+      "observations": 3,
       "maxFavorableObservedPct": 0.07766387076730728,
-      "lastSeenAt": "2026-11-25T13:59:35.406Z",
-      "lastPrice": 192.99,
-      "lastScore": 72
+      "lastSeenAt": "2026-11-28T18:56:52.932Z",
+      "lastPrice": 208.38,
+      "lastScore": 82
     },
     "UNI_USDT:SHORT": {
       "symbol": "UNI_USDT",
@@ -2220095,9 +2220263,9 @@
     "BCH_USDT:SHORT": {
       "symbol": "BCH_USDT",
       "side": "SHORT",
-      "score": 72,
+      "score": 82,
       "rank": 1,
-      "updatedAt": "2026-11-25T13:59:35.406Z"
+      "updatedAt": "2026-11-28T18:56:52.932Z"
     },
     "UNI_USDT:SHORT": {
       "symbol": "UNI_USDT",
@@ -2235073,12 +2235241,12 @@
     }
   },
   "scanMeta": {
-    "timestamp": "2026-11-28T18:53:27.154Z",
+    "timestamp": "2026-11-28T18:56:52.932Z",
     "candidateCount": 1,
     "ranks": {
-      "XMR_USDT:SHORT": 1
+      "BCH_USDT:SHORT": 1
     }
   },
-  "updatedAt": "2026-11-28T18:53:27.154Z",
+  "updatedAt": "2026-11-28T18:56:52.932Z",
   "schemaVersion": 2
 }
