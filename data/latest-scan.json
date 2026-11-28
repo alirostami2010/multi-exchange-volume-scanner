@@ -1,43 +1,61 @@
 {
-  "updatedAt": "2026-11-28T17:56:38.269Z",
+  "updatedAt": "2026-11-28T18:00:34.789Z",
   "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 42.2,
-    "rsi15m": 49.1,
+    "rsi15m": 46.9,
     "adx4h": 17.9,
     "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
   },
   "stats": {
     "active": 970,
-    "liquid": 59,
-    "scanned": 59,
-    "success": 59,
+    "liquid": 57,
+    "scanned": 57,
+    "success": 57,
     "failed": 0,
     "candidates": 0,
     "longCandidates": 0,
     "shortCandidates": 0,
-    "durationMs": 15428,
+    "durationMs": 15146,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 431
   },
   "rankedCandidates": [],
-  "nearMisses": [],
+  "nearMisses": [
+    {
+      "symbol": "KAVA_USDT",
+      "side": "SHORT",
+      "score": 74,
+      "required": 76,
+      "scoreBreakdown": {
+        "trend": 22,
+        "setup": 24,
+        "trigger": 7,
+        "candleVolume": 12,
+        "liveFlow": 0,
+        "firstTargetRR": 4,
+        "squeezeBonus": 0,
+        "alphaBonus": 5
+      }
+    }
+  ],
   "filterStats": {
     "LONG": {
       "COIN_4H_TREND": 42,
-      "BTC_OPPOSITE_NO_ALPHA": 16
+      "BTC_OPPOSITE_NO_ALPHA": 14
     },
     "SHORT": {
-      "NO_VALID_SETUP": 15,
-      "RSI_OVERSOLD": 15,
-      "STRONG_VS_BTC": 2,
-      "COIN_4H_TREND": 22,
-      "PRICE_CHASING": 3,
-      "PRICE_MOVED_AWAY": 1
+      "NO_VALID_SETUP": 13,
+      "BAD_RISK": 1,
+      "RSI_OVERSOLD": 19,
+      "STRONG_VS_BTC": 3,
+      "COIN_4H_TREND": 18,
+      "SCORE_LOW": 1,
+      "FUNDING_CROWDED": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
