@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-11-28T15:27:25.117Z",
+  "updatedAt": "2026-11-28T15:31:20.796Z",
   "strategyVersion": "gate-structural-ls-v8-sniper-pro",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 39.4,
-    "rsi15m": 44.8,
+    "rsi15m": 44,
     "adx4h": 17.4,
     "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
   },
@@ -19,24 +19,42 @@
     "candidates": 0,
     "longCandidates": 0,
     "shortCandidates": 0,
-    "durationMs": 15499,
+    "durationMs": 15669,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 431
   },
   "rankedCandidates": [],
-  "nearMisses": [],
+  "nearMisses": [
+    {
+      "symbol": "GT_USDT",
+      "side": "SHORT",
+      "score": 69,
+      "required": 76,
+      "scoreBreakdown": {
+        "trend": 22,
+        "setup": 18,
+        "trigger": 13,
+        "candleVolume": 12,
+        "liveFlow": 0,
+        "firstTargetRR": 4,
+        "squeezeBonus": 0,
+        "alphaBonus": 0
+      }
+    }
+  ],
   "filterStats": {
     "LONG": {
       "BTC_15M_DUMPING_NOW": 58
     },
     "SHORT": {
-      "NO_VALID_SETUP": 22,
-      "PRICE_MOVED_AWAY": 3,
-      "RSI_OVERSOLD": 4,
+      "NO_VALID_SETUP": 23,
+      "RSI_OVERSOLD": 5,
       "COIN_4H_TREND": 25,
-      "PRICE_CHASING": 2,
-      "FUNDING_CROWDED": 2
+      "STRONG_VS_BTC": 2,
+      "FUNDING_CROWDED": 1,
+      "SCORE_LOW": 1,
+      "PRICE_CHASING": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
