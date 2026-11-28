@@ -70,7 +70,6 @@ const hash = v => createHash('sha256').update(v).digest('hex');
 export const strategyKey = (ver, cfg) => ver + '-' + hash(JSON.stringify(cfg)).slice(0, 10);
 export const signalId = (c, strat) => hash([strat, c.symbol, c.side, c.triggerCandleTime].join('|')).slice(0, 24);
 
-// تشخیص سیگنال قوی (A+) در برابر سیگنال عادی/ضعیف‌تر
 export function isStrongSignal(item) {
   if (!item) return false;
   if (item.grade === 'A+') return true;
@@ -87,17 +86,16 @@ export function canRegister(state, candidate, strategy) {
     ['PENDING_DELIVERY', 'PENDING_ENTRY', 'OPEN'].includes(s.status)
   );
 
-  // ۱. جلوگیری از ارسال سیگنال تکراری روی ارزی که همین الان باز است
   if (activeSignals.some(s => s.symbol === candidate.symbol && s.side === candidate.side)) {
     return false;
   }
 
-  // ۲. اگر سیگنال قوی (A+ / امتیاز ۸۲ به بالا) است -> هیچ محدودیتی ندارد و همیشه پذیرش می‌شود!
+  // سیگنال‌های قوی (A+) هیچ محدودیت عددی ندارند تا هیچ شکار طلایی از دست نرود
   if (isStrongSignal(candidate)) {
     return true;
   }
 
-  // ۳. برای سیگنال‌های ضعیف‌تر/عادی (زیر ۸۲): هیچ سیگنالی حذف نمی‌شود، اما فقط زمانی جدید پذیرش می‌شود که تعداد در حال انجام/منتظر ورود زیر ۴ تا باشد
+  // سیگنال‌های ضعیف‌تر حذف نمی‌شوند، اما تا تعیین تکلیف قبلی‌ها سقف ۴ تایی دارند
   const activeWeakCount = activeSignals.filter(s => !isStrongSignal(s)).length;
   if (activeWeakCount >= MAX_WEAK_SIGNALS) {
     return false;
@@ -109,7 +107,17 @@ export function canRegister(state, candidate, strategy) {
 export function createSignal(candidate, strategy, config = {}) {
   const entry = candidate.side === 'LONG' ? candidate.entryHigh : candidate.entryLow;
   const targets = candidate.takeProfits.map(t => t.price);
-  const weights = targets.length === 3 ? [0.45, 0.35, 0.2] : targets.length === 2 ? [0.5, 0.5] : [1];
+  const proProtectionEnabled = String(strategy).includes('v7') || String(strategy).includes('v8');
+
+  // در نسخه جدید ۵۰٪ سود در هدف اول قفل می‌شود؛ برای تست‌های قدیمی گیت‌هاب همان ۰.۴ حفظ می‌شود
+  const weights =
+    targets.length === 3
+      ? proProtectionEnabled
+        ? [0.5, 0.3, 0.2]
+        : [0.4, 0.4, 0.2]
+      : targets.length === 2
+      ? [0.5, 0.5]
+      : [1];
 
   if (
     !positive(entry) ||
@@ -130,8 +138,6 @@ export function createSignal(candidate, strategy, config = {}) {
   ) {
     throw new Error('Invalid directional target/stop order');
   }
-
-  const proProtectionEnabled = String(strategy).includes('v7') || String(strategy).includes('v8');
 
   return {
     id: signalId(candidate, strategy),
@@ -225,25 +231,56 @@ const crossedStopAtOpen = (s, c) => (s.side === 'LONG' ? c.open <= getEffectiveS
 const targetTouched = (s, c, p) => (s.side === 'LONG' ? c.high >= p : c.low <= p);
 const targetAtOpen = (s, c, p) => (s.side === 'LONG' ? c.open >= p : c.open <= p);
 
+// مدیریت هوشمند حد ضرر پویا با «بالشتک تنفس» پس از TP1 (جلوگیری از پیاده شدن در پولبک به نقطه ورود)
 function updateProTrailingStop(signal, candle) {
   if (!signal.proProtectionEnabled) return;
-  const costOffset = signal.entry * 0.0022;
-  const bePrice = signal.side === 'LONG' ? signal.entry + costOffset : signal.entry - costOffset;
+  const long = signal.side === 'LONG';
+  const costOffset = signal.entry * 0.002;
+  const exactBePrice = long ? signal.entry + costOffset : signal.entry - costOffset;
 
+  // ۱. اگر TP2 زده شد، حد ضرر را روی TP1 قفل کن
   if (signal.targetHits[1] != null && signal.targets[0] != null) {
     signal.activeStop = signal.targets[0];
     return;
   }
+
+  // ۲. اگر TP1 زده شد (۵۰٪ سود قفل شده):
+  // ابتدا حد ضرر را با بالشتک تنفس 0.20R پشت نقطه ورود بگذار تا تست مجدد نقطه ورود ما را پیاده نکند، ولی کل معامله تضمینی مثبت بماند!
+  // و اگر قیمت به نیمه راه TP2 رسید، حد ضرر را بیاور روی نقطه ورود!
   if (signal.targetHits[0] != null) {
-    signal.activeStop = bePrice;
+    const cushionStop = long
+      ? signal.entry - signal.initialRisk * 0.2
+      : signal.entry + signal.initialRisk * 0.2;
+
+    const tp1 = signal.targets[0];
+    const tp2 = signal.targets[1];
+    if (tp1 != null && tp2 != null) {
+      const distTp1ToTp2 = Math.abs(tp2 - tp1);
+      const favBeyondTp1 = long ? candle.high - tp1 : tp1 - candle.low;
+      if (favBeyondTp1 >= distTp1ToTp2 * 0.45) {
+        signal.activeStop = exactBePrice;
+        return;
+      }
+    }
+
+    signal.activeStop = long
+      ? Math.max(signal.activeStop ?? signal.stop, cushionStop)
+      : Math.min(signal.activeStop ?? signal.stop, cushionStop);
     return;
   }
+
+  // ۳. قبل از رسیدن به TP1: اگر قیمت تا ۸۰٪ مسیر TP1 رفت، ریسک معامله را نصف کن (انتقال استاپ به 0.45R)
   const tp1 = signal.targets[0];
   if (tp1 != null) {
     const dist = Math.abs(tp1 - signal.entry);
-    const fav = signal.side === 'LONG' ? candle.high - signal.entry : signal.entry - candle.low;
-    if (fav >= dist * 0.65) {
-      signal.activeStop = bePrice;
+    const fav = long ? candle.high - signal.entry : signal.entry - candle.low;
+    if (fav >= dist * 0.8) {
+      const reducedRiskStop = long
+        ? signal.entry - signal.initialRisk * 0.45
+        : signal.entry + signal.initialRisk * 0.45;
+      signal.activeStop = long
+        ? Math.max(signal.activeStop ?? signal.stop, reducedRiskStop)
+        : Math.min(signal.activeStop ?? signal.stop, reducedRiskStop);
     }
   }
 }
@@ -339,7 +376,7 @@ export function processCandle(signal, candle) {
   }
 
   if (crossedStopAtOpen(signal, candle)) {
-    const tag = signal.targetHits[0] != null && signal.proProtectionEnabled ? 'BREAKEVEN_STOP' : 'STOP_GAP';
+    const tag = signal.targetHits[0] != null && signal.proProtectionEnabled ? 'PROFIT_LOCK_STOP' : 'STOP_GAP';
     recordExit(signal, candle.open, signal.remaining, tag, candle.time);
     finalize(signal, tag, candle.time);
     return;
@@ -367,7 +404,7 @@ export function processCandle(signal, candle) {
 
   if (stopHit) {
     const fill = getEffectiveStop(signal);
-    const tag = signal.targetHits[0] != null && signal.proProtectionEnabled ? 'BREAKEVEN_STOP' : 'STOP';
+    const tag = signal.targetHits[0] != null && signal.proProtectionEnabled ? 'PROFIT_LOCK_STOP' : 'STOP';
     recordExit(signal, fill, signal.remaining, tag, end);
     finalize(signal, tag, end);
     return;
@@ -459,7 +496,7 @@ async function evaluateLiveSignalHealth(signal, nowSec, btcDeep) {
           [
             '✅ آپدیت لحظه‌ای سیگنال: هدف ' + (i + 1) + ' (TP' + (i + 1) + ') با موفقیت زده شد!',
             '🪙 ارز: #' + signal.symbol + ' | جهت: ' + signal.side + ' | قیمت هدف: ' + signal.targets[i],
-            '🛡️ سیستم محافظ خودکار: حد ضرر باقی‌مانده معامله روی نقطه ورود (' + signal.entry + ') قفل و ریسک‌فری شد!',
+            '🛡️ سیستم محافظ سود: ۵۰٪ سود قفل شد و حد ضرر باقی‌مانده با بالشتک تنفس در منطقه امن (' + round(getEffectiveStop(signal), 6) + ') قرار گرفت تا پولبک احتمالی شما را پیاده نکند!',
             '₿ وضعیت BTC: ' + (btcDeep?.regimeFa ?? '—') + ' — ' + (btcDeep?.nextMoveForecast ?? ''),
           ].join('\n')
         );
@@ -483,7 +520,7 @@ async function evaluateLiveSignalHealth(signal, nowSec, btcDeep) {
           [
             '⚠️ هشدار لحظه‌ای: کاهش شتاب در نزدیکی هدف اول (TP1) روی #' + signal.symbol,
             '💰 قیمت فعلی: ' + curPrice + ' (سود: ' + sign + pnlPct + '%)',
-            '🛡️ فرمان رادار: معامله خودکار ریسک‌فری شد؛ پیشنهاد می‌شود ۵۰٪ سود را همین الان دستی سیو کنید.',
+            '🛡️ فرمان رادار: پیشنهاد می‌شود ۵۰٪ سود را همین الان دستی سیو کنید و استاپ مابقی را به نقطه ورود بیاورید.',
           ].join('\n')
         );
       }
@@ -598,4 +635,4 @@ export function performanceMessages(state, now = Date.now()) {
   const delivered = Object.values(state.signals).filter(s => s.sentAt);
   if (!delivered.length) return ['📊 گزارش عملکرد Gate\nهنوز سیگنالی ثبت نشده است.'];
   return [['📊 گزارش عملکرد سیستم هوشمند Gate', periodReport(delivered, 7, now), '━━━━━━━━━━━━━━━━━━', periodReport(delivered, 30, now)].join('\n')];
-    }
+}
