@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-11-28T19:04:49.329Z",
+  "updatedAt": "2026-11-28T19:08:05.296Z",
   "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 42.2,
-    "rsi15m": 54.1,
+    "rsi15m": 50.8,
     "adx4h": 17.9,
     "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
   },
@@ -16,15 +16,181 @@
     "scanned": 57,
     "success": 57,
     "failed": 0,
-    "candidates": 0,
+    "candidates": 1,
     "longCandidates": 0,
-    "shortCandidates": 0,
-    "durationMs": 14719,
-    "newSignalsSent": 0,
+    "shortCandidates": 1,
+    "durationMs": 15347,
+    "newSignalsSent": 1,
     "liveRadarUpdatesSent": 0,
-    "trackedRecords": 434
+    "trackedRecords": 435
   },
-  "rankedCandidates": [],
+  "rankedCandidates": [
+    {
+      "symbol": "TLM_USDT",
+      "contract": "TLM_USDT",
+      "side": "SHORT",
+      "setup": "LiquiditySweep",
+      "isIntrabar": true,
+      "intrabarProgressPct": 52,
+      "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
+      "status": "SHORT_ENTRY",
+      "statusLabel": "SHORT LiquiditySweep",
+      "price": 0.000921,
+      "entryLow": 0.0009196289344273953,
+      "entryHigh": 0.0009263319216712407,
+      "referenceEntry": 0.000921,
+      "entry": {
+        "low": 0.0009196289344273953,
+        "high": 0.0009263319216712407,
+        "price": 0.000921
+      },
+      "stopLoss": 0.0009494642324782249,
+      "stopLossPct": -3.09,
+      "tp1": 0.0008913,
+      "tp2": 0.000861,
+      "tp3": 0.0008294452793175029,
+      "tp1Pct": 3.22,
+      "tp2Pct": 6.51,
+      "tp3Pct": 9.94,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 0.0008913,
+          "zoneLow": 0.0008913,
+          "zoneHigh": 0.0008913,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "15m",
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 3.22,
+          "rrNet": 0.93
+        },
+        {
+          "level": 2,
+          "price": 0.000861,
+          "zoneLow": 0.000861,
+          "zoneHigh": 0.000861,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 6.51,
+          "rrNet": 1.94
+        },
+        {
+          "level": 3,
+          "price": 0.0008294452793175029,
+          "zoneLow": 0.0008294452793175029,
+          "zoneHigh": 0.0008294452793175029,
+          "source": "STRUCTURAL_R",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 1,
+          "pct": 9.94,
+          "rrNet": 2.98
+        }
+      ],
+      "targetCount": 3,
+      "riskRewardToTp1": 0.93,
+      "riskRewardToTp2": 1.94,
+      "rr": 1.94,
+      "rsi15": 44.3,
+      "rsi4h": 41.7,
+      "adx4h": 39.5,
+      "volumeRatio15m": 2.1,
+      "fundingRate": 0.0005404,
+      "isSqueezeFuel": true,
+      "change24h": -4.95,
+      "quoteVolume24h": 3387512,
+      "triggerCandleTime": "2026-11-28T19:00:00.000Z",
+      "analyzedAt": "2026-11-28T19:07:49.077Z",
+      "validUntil": "2026-11-28T20:45:00.000Z",
+      "riskNote": null,
+      "reasons": [
+        "شکار استاپ در سطح ماژور",
+        "🔥 سوخت لانگ‌اسکوییز + جمع‌آوری نقدینگی (Stop Hunt)",
+        "شتاب حجم 2.1x"
+      ],
+      "historyBehavior": {
+        "resiliencePct": 49,
+        "beta": 1.18,
+        "alpha4h": 0.92,
+        "whenBtcBullish": "اهرم 1.18x نسبت به صعود BTC",
+        "whenBtcBearish": "مقاومت 49% در برابر ریزش‌های گذشته BTC",
+        "whenBtcNeutral": "آلفای ۴ ساعته: 0.92% نسبت به BTC"
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "نزولی (Bearish)",
+        "rsi4h": 42.2,
+        "rsi15m": 50.8,
+        "adx4h": 17.9,
+        "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
+      },
+      "score": 98,
+      "rankScore": 98,
+      "scoreBreakdown": {
+        "trend": 17,
+        "setup": 28,
+        "trigger": 25,
+        "candleVolume": 12,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 10,
+        "alphaBonus": 0
+      },
+      "costAssumptions": {
+        "feeRatePerSide": 0.0006,
+        "slippageRatePerSide": 0.0003,
+        "fundingIncludedInRR": false
+      },
+      "grade": "A+",
+      "recent3m": {
+        "available": true,
+        "sampleComplete": true,
+        "sampleTruncated": false,
+        "tradesObserved": 0,
+        "buyNotional": 0,
+        "sellNotional": 0,
+        "buySharePct": null,
+        "sellSharePct": null,
+        "netDelta": 0,
+        "windowEnd": "2026-11-28T19:07:00.000Z"
+      },
+      "volume": {
+        "recent3m": {
+          "available": true,
+          "sampleComplete": true,
+          "sampleTruncated": false,
+          "tradesObserved": 0,
+          "buyNotional": 0,
+          "sellNotional": 0,
+          "buySharePct": null,
+          "sellSharePct": null,
+          "netDelta": 0,
+          "windowEnd": "2026-11-28T19:07:00.000Z"
+        }
+      },
+      "dataQuality": {
+        "recent3mComplete": true
+      },
+      "tradesObserved": 0,
+      "liveInsight": {
+        "confidencePct": 92,
+        "manipulationStatus": "✅ کلک بازارگردان (Stop Hunt) انجام شده؛ حد ضرر پشت ساختار امن قرار گرفت.",
+        "movePhase": "⚡ [شکار در کندل جاری] 🚀 آماده حرکت اصلی به سمت اهداف",
+        "entryInstruction": "🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.",
+        "targetProjection": "📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود."
+      },
+      "lastCheckedPrice": 0.000923,
+      "priceCheckedAt": "2026-11-28T19:08:03.410Z",
+      "rank": 1
+    }
+  ],
   "nearMisses": [],
   "filterStats": {
     "LONG": {
@@ -32,12 +198,13 @@
       "BTC_OPPOSITE_NO_ALPHA": 14
     },
     "SHORT": {
-      "NO_VALID_SETUP": 26,
+      "NO_VALID_SETUP": 24,
       "RSI_OVERSOLD": 5,
       "STRONG_VS_BTC": 3,
       "COIN_4H_TREND": 19,
-      "FUNDING_CROWDED": 2,
-      "PRICE_MOVED_AWAY": 1
+      "PRICE_MOVED_AWAY": 2,
+      "PRICE_CHASING": 1,
+      "FUNDING_CROWDED": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
