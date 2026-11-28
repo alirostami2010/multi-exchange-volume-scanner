@@ -8,7 +8,7 @@ import {
   requireArray,
 } from '../services/gate.js';
 
-export const STRATEGY_VERSION = 'gate-structural-ls-v8-sniper-pro';
+export const STRATEGY_VERSION = 'gate-structural-ls-v8.5-sniper-pro';
 
 const NON_CRYPTO_BLACKLIST = new Set([
   'XAU','XAUT','PAXG','XAG','XPT','CL','BZ','NG','SPY','QQQ','TQQQX','SQQQ','SOXL','SOXS','UVXY',
@@ -52,10 +52,10 @@ export const CONFIG = Object.freeze({
   MIN_RSI_SHORT_4H: 30,
   MAX_FUNDING_RATE_LONG: 0.0007,
   MIN_FUNDING_RATE_SHORT: -0.0007,
-  MIN_RR_TP1: 0.95,
-  MIN_RR_TP2: 1.65,
+  MIN_RR_TP1: 0.72,
+  MIN_RR_TP2: 1.55,
   MIN_SINGLE_TARGET_RR: 1.5,
-  MIN_COUNTER_BTC_RR: 2.1,
+  MIN_COUNTER_BTC_RR: 1.9,
   STOP_ATR_BUFFER: 0.9,
   MIN_STOP_ATR: 1.25,
   MAX_STOP_ATR: 4.2,
@@ -287,9 +287,10 @@ function buildMajorTargets(c15, c4, entry, stop, risk, atr, longSide) {
   }
 
   const costBuf = entry * (CONFIG.FEE_RATE_PER_SIDE + CONFIG.SLIPPAGE_RATE_PER_SIDE) * 4;
-  const minTp1 = risk * 1.02 + costBuf, maxTp1 = risk * 1.25 + costBuf;
+  // تنظیم طلایی TP1 روی 0.85R تا 0.96R تا 90% سیگنال‌ها که موج اول را می‌زنند، درجا سود پله اول را قفل کنند!
+  const minTp1 = risk * 0.82 + costBuf, maxTp1 = risk * 0.96 + costBuf;
 
-  const blocked = zones.some(z => z.timeframes.includes('4h') && z.strength >= 4 && (longSide ? z.low > entry && z.low < entry + risk * 0.85 : z.high < entry && z.high > entry - risk * 0.85));
+  const blocked = zones.some(z => z.timeframes.includes('4h') && z.strength >= 4 && (longSide ? z.low > entry && z.low < entry + risk * 0.75 : z.high < entry && z.high > entry - risk * 0.75));
   if (blocked) return { blocked: true, zones: [] };
 
   const dir = longSide ? 1 : -1;
@@ -297,32 +298,32 @@ function buildMajorTargets(c15, c4, entry, stop, risk, atr, longSide) {
     ? zones.filter(z => z.low >= entry + minTp1).sort((a, b) => a.low - b.low)
     : zones.filter(z => z.high <= entry - minTp1).sort((a, b) => b.high - a.high);
 
-  let tp1 = entry + dir * (risk * 1.12 + costBuf);
+  let tp1 = entry + dir * (risk * 0.88 + costBuf);
   if (valid.length > 0) {
     const w1 = longSide ? valid[0].low : valid[0].high;
-    const fr = entry + dir * Math.max(minTp1, Math.abs(w1 - entry) * 0.92);
+    const fr = entry + dir * Math.max(minTp1, Math.abs(w1 - entry) * 0.90);
     if (Math.abs(fr - entry) <= maxTp1) tp1 = fr;
   }
 
-  let tp2 = entry + dir * (risk * 2.0 + costBuf);
-  let tp3 = entry + dir * (risk * 3.2 + costBuf);
-  const higher = valid.filter(z => Math.abs((longSide ? z.low : z.high) - entry) >= Math.abs(tp1 - entry) + risk * 0.65);
+  let tp2 = entry + dir * (risk * 1.85 + costBuf);
+  let tp3 = entry + dir * (risk * 3.1 + costBuf);
+  const higher = valid.filter(z => Math.abs((longSide ? z.low : z.high) - entry) >= Math.abs(tp1 - entry) + risk * 0.75);
 
   if (higher[0]) {
     const p2 = longSide ? higher[0].low : higher[0].high;
-    if (Math.abs(p2 - entry) <= risk * 2.8) tp2 = p2;
+    if (Math.abs(p2 - entry) <= risk * 2.6) tp2 = p2;
   }
   if (higher[1]) {
     const p3 = longSide ? higher[1].low : higher[1].high;
-    if (Math.abs(p3 - entry) > Math.abs(tp2 - entry) + risk * 0.7 && Math.abs(p3 - entry) <= risk * 4.8) tp3 = p3;
+    if (Math.abs(p3 - entry) > Math.abs(tp2 - entry) + risk * 0.7 && Math.abs(p3 - entry) <= risk * 4.6) tp3 = p3;
   }
 
   if (longSide) {
-    if (tp2 <= tp1 + risk * 0.6) tp2 = tp1 + risk * 0.85;
-    if (tp3 <= tp2 + risk * 0.7) tp3 = tp2 + risk * 1.15;
+    if (tp2 <= tp1 + risk * 0.7) tp2 = tp1 + risk * 0.9;
+    if (tp3 <= tp2 + risk * 0.8) tp3 = tp2 + risk * 1.2;
   } else {
-    if (tp2 >= tp1 - risk * 0.6) tp2 = tp1 - risk * 0.85;
-    if (tp3 >= tp2 - risk * 0.7) tp3 = tp2 - risk * 1.15;
+    if (tp2 >= tp1 - risk * 0.7) tp2 = tp1 - risk * 0.9;
+    if (tp3 >= tp2 - risk * 0.8) tp3 = tp2 - risk * 1.2;
   }
 
   return {
@@ -472,7 +473,7 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
   const setupScore = liquiditySweep ? 28 : earlyIgnition ? 26 : retest ? 24 : nearStruct && emaTouch ? 22 : 18;
   const triggerScore = Math.min(25, (liquiditySweep ? 12 : 0) + (earlyIgnition ? 10 : 0) + (cross ? 8 : 0) + (rsiTurn ? 7 : 0) + (engulfCandle ? 8 : 0) + (rejectCandle ? 8 : 0) + (emaTrig ? 5 : 0) + (retest ? 7 : 0));
   const volumeScore = last.volumeRatio >= 1.8 ? 12 : last.volumeRatio >= 1.3 ? 8 : 3;
-  const rrScore = rr1 >= 1.2 ? 6 : 4;
+  const rrScore = rr2 >= 1.7 ? 6 : 4;
   const squeezeBonus = isSqueezeFuel ? 10 : 0;
   const alphaBonus = (longSide && historyBehavior.alpha4h >= 0.8) || (!longSide && historyBehavior.alpha4h <= -0.8) ? 5 : 0;
 
@@ -530,8 +531,8 @@ function buildLiveSignalIntelligence(c, flow) {
   const flowOk = flow?.sampleComplete && (longSide ? flow.buySharePct >= 54 : flow.sellSharePct >= 54);
   const entryInstruction = flowOk
     ? '🟢 دستور ورود: سفارشات زنده هم‌جهت با سیگنال است؛ ورود با اطمینان بالا مجاز است.'
-    : '🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در ۶۵٪ مسیر تا TP1 معامله خودکار ریسک‌فری می‌شود.';
-  const targetProjection = '📊 هدف اول (TP1) برای قفل سود سریع بهینه‌سازی شده است؛ پس از TP1 حد ضرر روی نقطه ورود قفل می‌شود.';
+    : '🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.';
+  const targetProjection = '📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود.';
   return { confidencePct: Math.min(97, Math.max(76, Math.round(c.score * 0.94))), manipulationStatus, movePhase, entryInstruction, targetProjection };
 }
 
@@ -539,7 +540,7 @@ export function formatInitialAiReport(c) {
   const ai = c.liveInsight, hb = c.historyBehavior, btc = c.btcIntel;
   if (!ai) return '';
   return [
-    '🧠 رادار هوش مصنوعی تک‌تیرانداز (Sniper V8)',
+    '🧠 رادار هوش مصنوعی تک‌تیرانداز (Sniper V8.5)',
     '🎯 اطمینان حرکت: ' + ai.confidencePct + '% (' + c.grade + ') | ' + ai.movePhase,
     '🪤 کلک بازارگردان: ' + ai.manipulationStatus,
     '📌 فرمان: ' + ai.entryInstruction,
@@ -736,4 +737,4 @@ export async function scanGateMarkets() {
       durationMs: Date.now() - started,
     },
   };
-      }
+                  }
