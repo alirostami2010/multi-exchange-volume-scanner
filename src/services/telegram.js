@@ -18,11 +18,9 @@ export function telegramConfigured() {
 function splitMessage(text) {
   const chunks = [];
   let current = '';
-
   for (const line of String(text).split('\n')) {
     const pieces = [];
     let piece = '';
-
     for (const character of line) {
       if (piece.length + character.length > MAX_LENGTH) {
         pieces.push(piece);
@@ -31,7 +29,6 @@ function splitMessage(text) {
       piece += character;
     }
     pieces.push(piece);
-
     for (const part of pieces) {
       const combined = current ? current + '\n' + part : part;
       if (combined.length > MAX_LENGTH) {
@@ -42,15 +39,13 @@ function splitMessage(text) {
       }
     }
   }
-
   if (current) chunks.push(current);
   return chunks;
 }
 
-// قابلیت ریپلای خودکار روی پیام اصلی سیگنال (replyToMessageId) اضافه شد
+// اگر پیام شامل علامت شکار VIP (👑 ۵/۵ یا ⭐ ۴/۵) یا خروج اضطراری (🛑) باشد، با صدا ارسال می‌شود؛ بقیه پیام‌ها بی‌صدا (Silent) می‌آیند!
 export async function sendTelegram(text, replyToMessageId = null) {
   const { token, chatId } = getCredentials();
-
   if (!token || !chatId) {
     return { sent: false, reason: 'MISSING_CREDENTIALS' };
   }
@@ -59,6 +54,13 @@ export async function sendTelegram(text, replyToMessageId = null) {
   if (chunks.length === 0) {
     return { sent: false, reason: 'EMPTY_MESSAGE' };
   }
+
+  const isLoudVipAlert =
+    String(text).includes('👑') ||
+    String(text).includes('⭐ ۴/۵') ||
+    String(text).includes('۱۰۰٪ مناسب ورود') ||
+    String(text).includes('۸۰٪ مناسب ورود') ||
+    String(text).includes('🛑 فرمان خروج اضطراری');
 
   const messageIds = [];
   let confirmedAt = null;
@@ -69,6 +71,7 @@ export async function sendTelegram(text, replyToMessageId = null) {
       chat_id: chatId,
       text: chunks[index],
       disable_web_page_preview: true,
+      disable_notification: !isLoudVipAlert,
     };
 
     if (index === 0 && Number.isFinite(replyToMessageId)) {
@@ -87,25 +90,14 @@ export async function sendTelegram(text, replyToMessageId = null) {
         }
       );
     } catch {
-      throw new Error(
-        'Telegram network/timeout on part ' + (index + 1) + '; delivery uncertain'
-      );
+      throw new Error('Telegram network/timeout on part ' + (index + 1));
     }
 
     let data = null;
-    try {
-      data = await response.json();
-    } catch {
-      data = null;
-    }
+    try { data = await response.json(); } catch { data = null; }
 
-    const accepted = response.ok && data != null && data.ok === true;
-    if (!accepted) {
-      let description = 'Telegram HTTP ' + response.status + ', part ' + (index + 1);
-      if (data != null && typeof data.description === 'string') {
-        description = data.description;
-      }
-      throw new Error(description);
+    if (!(response.ok && data != null && data.ok === true)) {
+      throw new Error(data?.description || 'Telegram HTTP ' + response.status);
     }
 
     const messageId = data.result?.message_id;
@@ -117,12 +109,7 @@ export async function sendTelegram(text, replyToMessageId = null) {
     }
   }
 
-  return {
-    sent: true,
-    parts: chunks.length,
-    messageIds,
-    confirmedAt,
-  };
+  return { sent: true, parts: chunks.length, messageIds, confirmedAt };
 }
 
 function formatPrice(value) {
@@ -150,52 +137,23 @@ export function signalMessage(item, id, regime) {
   const referenceEntry = isLong ? item.entryHigh : item.entryLow;
   const targets = Array.isArray(item.takeProfits) ? item.takeProfits : [];
 
-  const t1 = targets[0]
-    ? '🎯 TP1: ' +
-      formatPrice(targets[0].price) +
-      ' (' +
-      formatDirectionalPercent(item.side, referenceEntry, targets[0].price) +
-      ')'
-    : '';
-  const t2 = targets[1]
-    ? '🎯 TP2: ' +
-      formatPrice(targets[1].price) +
-      ' (' +
-      formatDirectionalPercent(item.side, referenceEntry, targets[1].price) +
-      ')'
-    : '';
-  const t3 = targets[2]
-    ? '🚀 TP3: ' +
-      formatPrice(targets[2].price) +
-      ' (' +
-      formatDirectionalPercent(item.side, referenceEntry, targets[2].price) +
-      ')'
-    : '';
+  const t1 = targets[0] ? '🎯 TP1: ' + formatPrice(targets[0].price) + ' (' + formatDirectionalPercent(item.side, referenceEntry, targets[0].price) + ')' : '';
+  const t2 = targets[1] ? '🎯 TP2: ' + formatPrice(targets[1].price) + ' (' + formatDirectionalPercent(item.side, referenceEntry, targets[1].price) + ')' : '';
+  const t3 = targets[2] ? '🚀 TP3: ' + formatPrice(targets[2].price) + ' (' + formatDirectionalPercent(item.side, referenceEntry, targets[2].price) + ')' : '';
 
   const icon = isLong ? '🟢 LONG' : '🔴 SHORT';
-  const grade = item.grade ?? (item.score >= 82 ? 'A+' : 'A');
-  const ai = item.liveInsight;
+  const grade = item.grade ?? (item.score >= 84 ? 'A+' : 'A');
+  const chkBadge = item.entryChecklist?.badgeLabel ?? ('درجه ' + grade);
+  const verdict = item.entryChecklist?.verdictTitle ?? item.liveInsight?.entryInstruction ?? 'ورود در محدوده مشخص‌شده';
 
   const lines = [
-    icon + ' | #' + item.symbol + ' | درجه: ' + grade + ' (' + formatNumber(item.score, 0) + '/100)',
-    ai ? '📌 ' + ai.entryInstruction : '📌 ورود در محدوده مشخص‌شده',
+    chkBadge + ' | ' + icon + ' | #' + item.symbol + ' (امتیاز: ' + formatNumber(item.score, 0) + ')',
+    '📌 ' + verdict,
     '━━━━━━━━━━━━━━━━━━',
-    '🎯 ورود: ' +
-      formatPrice(item.entryLow) +
-      ' تا ' +
-      formatPrice(item.entryHigh) +
-      ' (فعلی: ' +
-      formatPrice(item.lastCheckedPrice ?? item.price) +
-      ')',
-    '🛑 حد ضرر: ' +
-      formatPrice(item.stopLoss) +
-      ' (' +
-      formatDirectionalPercent(item.side, referenceEntry, item.stopLoss) +
-      ')',
+    '🎯 ورود: ' + formatPrice(item.entryLow) + ' تا ' + formatPrice(item.entryHigh) + ' (فعلی: ' + formatPrice(item.lastCheckedPrice ?? item.price) + ')',
+    '🛑 حد ضرر: ' + formatPrice(item.stopLoss) + ' (' + formatDirectionalPercent(item.side, referenceEntry, item.stopLoss) + ')',
     [t1, t2].filter(Boolean).join(' | '),
-    [t3, '⚖️ ریوارد: ' + formatNumber(item.riskRewardToTp2 ?? item.riskRewardToTp1) + 'R']
-      .filter(Boolean)
-      .join(' | '),
+    [t3, '⚖️ ریوارد: ' + formatNumber(item.riskRewardToTp2 ?? item.riskRewardToTp1) + 'R'].filter(Boolean).join(' | '),
   ];
 
   return lines.filter(Boolean).join('\n');
