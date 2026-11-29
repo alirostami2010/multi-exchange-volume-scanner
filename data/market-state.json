@@ -2210969,6 +2210969,174 @@
       "scoreRaw": 97,
       "timestamp": "2026-11-29T01:42:09.267Z",
       "recordType": "SCANNER_CANDIDATE"
+    },
+    {
+      "symbol": "KAVA_USDT",
+      "contract": "KAVA_USDT",
+      "side": "SHORT",
+      "setup": "LiquiditySweep",
+      "isIntrabar": false,
+      "intrabarProgressPct": 100,
+      "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
+      "status": "SHORT_ENTRY",
+      "statusLabel": "SHORT LiquiditySweep",
+      "price": 0.02713,
+      "entryLow": 0.02710931441015505,
+      "entryHigh": 0.02721044396050814,
+      "referenceEntry": 0.02713,
+      "entry": {
+        "low": 0.02710931441015505,
+        "high": 0.02721044396050814,
+        "price": 0.02713
+      },
+      "stopLoss": 0.027523385,
+      "stopLossPct": -1.45,
+      "tp1": 0.0267097563,
+      "tp2": 0.02624,
+      "tp3": 0.025767938,
+      "tp1Pct": 1.55,
+      "tp2Pct": 3.28,
+      "tp3Pct": 5.02,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 0.0267097563,
+          "zoneLow": 0.0267097563,
+          "zoneHigh": 0.0267097563,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "15m",
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 1.55,
+          "rrNet": 0.84
+        },
+        {
+          "level": 2,
+          "price": 0.02624,
+          "zoneLow": 0.02624,
+          "zoneHigh": 0.02624,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 3.28,
+          "rrNet": 1.9
+        },
+        {
+          "level": 3,
+          "price": 0.025767938,
+          "zoneLow": 0.025767938,
+          "zoneHigh": 0.025767938,
+          "source": "STRUCTURAL_R",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 1,
+          "pct": 5.02,
+          "rrNet": 2.97
+        }
+      ],
+      "targetCount": 3,
+      "riskRewardToTp1": 0.84,
+      "riskRewardToTp2": 1.9,
+      "rr": 1.9,
+      "rsi15": 58.7,
+      "rsi4h": 56,
+      "adx4h": 39.1,
+      "volumeRatio15m": 5.13,
+      "fundingRate": -0.0003166,
+      "isSqueezeFuel": false,
+      "change24h": 0.37,
+      "quoteVolume24h": 4052355,
+      "triggerCandleTime": "2026-11-29T01:30:00.000Z",
+      "analyzedAt": "2026-11-29T01:45:26.720Z",
+      "validUntil": "2026-11-29T03:15:00.000Z",
+      "riskNote": null,
+      "reasons": [
+        "شکار استاپ در سطح ماژور",
+        "جمع‌آوری نقدینگی (Stop Hunt) + شدو برگشتی نزولی",
+        "شتاب حجم 5.1x"
+      ],
+      "historyBehavior": {
+        "resiliencePct": 19,
+        "beta": 0.4,
+        "alpha4h": 1.4,
+        "whenBtcBullish": "اهرم 0.4x نسبت به صعود BTC",
+        "whenBtcBearish": "مقاومت 19% در برابر ریزش‌های گذشته BTC",
+        "whenBtcNeutral": "آلفای ۴ ساعته: 1.4% نسبت به BTC"
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "نزولی (Bearish)",
+        "rsi4h": 41.4,
+        "rsi15m": 41.8,
+        "adx4h": 18.6,
+        "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
+      },
+      "score": 88,
+      "rankScore": 88,
+      "scoreBreakdown": {
+        "trend": 22,
+        "setup": 28,
+        "trigger": 20,
+        "candleVolume": 12,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 0
+      },
+      "costAssumptions": {
+        "feeRatePerSide": 0.0006,
+        "slippageRatePerSide": 0.0003,
+        "fundingIncludedInRR": false
+      },
+      "grade": "A+",
+      "recent3m": {
+        "available": true,
+        "sampleComplete": true,
+        "sampleTruncated": false,
+        "tradesObserved": 0,
+        "buyNotional": 0,
+        "sellNotional": 0,
+        "buySharePct": null,
+        "sellSharePct": null,
+        "netDelta": 0,
+        "windowEnd": "2026-11-29T01:45:00.000Z"
+      },
+      "volume": {
+        "recent3m": {
+          "available": true,
+          "sampleComplete": true,
+          "sampleTruncated": false,
+          "tradesObserved": 0,
+          "buyNotional": 0,
+          "sellNotional": 0,
+          "buySharePct": null,
+          "sellSharePct": null,
+          "netDelta": 0,
+          "windowEnd": "2026-11-29T01:45:00.000Z"
+        }
+      },
+      "dataQuality": {
+        "recent3mComplete": true
+      },
+      "tradesObserved": 0,
+      "liveInsight": {
+        "confidencePct": 83,
+        "manipulationStatus": "✅ کلک بازارگردان (Stop Hunt) انجام شده؛ حد ضرر پشت ساختار امن قرار گرفت.",
+        "movePhase": "🔒 [کلوز ۱۵ دقیقه] 🚀 آماده حرکت اصلی به سمت اهداف",
+        "entryInstruction": "🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.",
+        "targetProjection": "📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود."
+      },
+      "lastCheckedPrice": 0.02711,
+      "priceCheckedAt": "2026-11-29T01:45:41.771Z",
+      "rank": 1,
+      "scoreRaw": 88,
+      "timestamp": "2026-11-29T01:45:42.184Z",
+      "recordType": "SCANNER_CANDIDATE"
     }
   ],
   "summaries": {
@@ -2222359,15 +2222527,15 @@
       "side": "SHORT",
       "firstDiscoveredAt": "2026-11-28T18:03:48.724Z",
       "firstDiscoveryPrice": 0.02687,
-      "highestPrice": 0.02695,
+      "highestPrice": 0.02711,
       "lowestPrice": 0.02687,
       "bestRank": 1,
-      "bestScore": 76,
-      "observations": 2,
+      "bestScore": 88,
+      "observations": 3,
       "maxFavorableObservedPct": 0,
-      "lastSeenAt": "2026-11-28T18:10:33.304Z",
-      "lastPrice": 0.02695,
-      "lastScore": 76
+      "lastSeenAt": "2026-11-29T01:45:42.184Z",
+      "lastPrice": 0.02711,
+      "lastScore": 88
     },
     "TLM_USDT:SHORT": {
       "symbol": "TLM_USDT",
@@ -2226047,9 +2226215,9 @@
     "KAVA_USDT:SHORT": {
       "symbol": "KAVA_USDT",
       "side": "SHORT",
-      "score": 76,
+      "score": 88,
       "rank": 1,
-      "updatedAt": "2026-11-28T18:10:33.304Z"
+      "updatedAt": "2026-11-29T01:45:42.184Z"
     },
     "TLM_USDT:SHORT": {
       "symbol": "TLM_USDT",
@@ -2239653,12 +2239821,12 @@
     }
   },
   "scanMeta": {
-    "timestamp": "2026-11-29T01:42:09.267Z",
+    "timestamp": "2026-11-29T01:45:42.184Z",
     "candidateCount": 1,
     "ranks": {
-      "ZEC_USDT:SHORT": 1
+      "KAVA_USDT:SHORT": 1
     }
   },
-  "updatedAt": "2026-11-29T01:42:09.267Z",
+  "updatedAt": "2026-11-29T01:45:42.184Z",
   "schemaVersion": 2
 }
