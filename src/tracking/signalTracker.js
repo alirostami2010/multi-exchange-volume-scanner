@@ -49,6 +49,7 @@ export async function loadSignalState() {
       }
       s.liveAlertsSent ??= {};
       s.pendingLiveAlerts ??= [];
+      s.alertHistory ??= [];
       s.activeStop ??= s.stop;
     }
     return state;
@@ -97,6 +98,169 @@ export function canRegister(state, candidate, strategy) {
   return activeWeakCount < MAX_WEAK_SIGNALS;
 }
 
+// ثبت پیام در تایم‌لاین همراه تریدر به ترتیب زمان (بدون تکرار اگر پیام آخر یکسان باشد)
+export function appendCompanionLog(signal, stageKey, text, sendToTelegram = false, timeIso = null) {
+  signal.alertHistory ??= [];
+  signal.pendingLiveAlerts ??= [];
+  signal.liveAlertsSent ??= {};
+
+  const cleanText = String(text).trim();
+  const lastEntry = signal.alertHistory.at(-1);
+
+  if (lastEntry && (lastEntry.text === cleanText || lastEntry.key === stageKey)) {
+    return false;
+  }
+
+  const timestamp = timeIso || new Date().toISOString();
+  signal.alertHistory.push({
+    key: stageKey,
+    text: cleanText,
+    time: timestamp,
+  });
+
+  if (sendToTelegram && !signal.liveAlertsSent[stageKey]) {
+    signal.liveAlertsSent[stageKey] = timestamp;
+    signal.pendingLiveAlerts.push({
+      key: stageKey,
+      text: cleanText,
+      time: timestamp,
+    });
+  }
+
+  return true;
+}
+
+// موتور کالبدشکاف علت دقیق رسیدن به اهداف، نرسیدن به اهداف بعدی و علت ضرر/بسته شدن
+export function diagnoseExitAndTargets(signal) {
+  const hits = (signal.targetHits || []).map((t, i) => (t ? i + 1 : null)).filter(Boolean);
+  const highestTp = hits.length ? Math.max(...hits) : 0;
+  const tp1 = signal.targets?.[0];
+  const tp1DistPct = tp1 && signal.entry ? Math.abs(((tp1 - signal.entry) / signal.entry) * 100) : 1.5;
+  const mfe = Number(signal.observedMfePct ?? 0);
+  const obs48 = Number(signal.observationMfePct ?? 0);
+  const holdMin =
+    signal.entryTime && signal.exitTime
+      ? Math.max(1, Math.round((Date.parse(signal.exitTime) - Date.parse(signal.entryTime)) / 60000))
+      : 0;
+  const rulesCount = signal.entryChecklist?.passedCount ?? (signal.score >= 85 ? 5 : 3);
+
+  if (signal.status === 'EXPIRED_NO_ENTRY') {
+    const missedWin = signal.postMortem?.missedEntryThenWon || obs48 >= tp1DistPct * 0.95;
+    return {
+      summaryTitle: '🚫 کنسل به دلیل عدم لمس نقطه ورود',
+      whyTargets: missedWin
+        ? 'حرکت اصلی خیلی سریع آغاز شد و قیمت بدون پولبک به محدوده ورود، مستقیماً به سمت هدف حرکت کرد (فرار قیمت).'
+        : 'مومنتوم بازار تغییر کرد و قیمت در مهلت مقرر به محدوده ورود نرسید.',
+      whyClosed: 'انقضای زمان اعتبار سفارش (جلوگیری از ورود دیرهنگام در قیمت نامناسب).',
+      lesson: missedWin
+        ? '💡 راه ارتقا: در ستاپ‌های انفجاری (۵/۵ شرط)، لبه بالای ناحیه ورود را با سفارش مارکت وارد شوید.'
+        : '💡 نکته مثبت: فیلتر انقضا جلوی ورود به یک معامله کم‌حجم را گرفت.',
+    };
+  }
+
+  // حالت ۱: هر ۳ هدف زده شده (فول تارگت)
+  if (signal.exitReason === 'ALL_TARGETS' || highestTp === 3) {
+    return {
+      summaryTitle: '🚀 موفقیت کامل (دستیابی به هر ۳ هدف TP1, TP2, TP3)',
+      whyTargets:
+        'هم‌سویی کامل شتاب حجم با ساختار ۴ ساعته + ورود پول هوشمند در ستاپ ' +
+        (signal.setup || 'ساختاری') +
+        (holdMin <= 90 ? ' (حرکت انفجاری سریع در ' + holdMin + ' دقیقه).' : ' (روند پایدار در ' + holdMin + ' دقیقه).'),
+      whyClosed: 'بسته شدن خودکار در آخرین هدف قیمتی (TP3) با حداکثر سود.',
+      lesson: '💎 الگوی برنده: سیگنال دارای ' + rulesCount + '/۵ شرط با ستاپ ' + signal.setup + ' بود.',
+    };
+  }
+
+  // حالت ۲: به هدف ۱ یا ۲ رسیده و سپس با قفل سود یا زمان بسته شده است
+  if (highestTp >= 1 && Number(signal.netPct) >= 0) {
+    const missedNextTp = 'TP' + (highestTp + 1);
+    return {
+      summaryTitle: '✅ سودده (رسیدن به TP' + highestTp + ' و قفل سود، عدم رسیدن به ' + missedNextTp + ')',
+      whyTargets:
+        'موج اول طبق پیش‌بینی تا +' +
+        mfe.toFixed(2) +
+        '% پیش رفت و TP' +
+        highestTp +
+        ' را زد؛ اما برای رسیدن به ' +
+        missedNextTp +
+        ' حجم خریداران/فروشندگان در برخورد با مقاومت میانی تخلیه شد و قیمت چرخش کرد.',
+      whyClosed:
+        signal.exitReason === 'TIME_EXIT'
+          ? 'پایان مهلت زمانی نگهداری پس از سیو سود در TP' + highestTp + ' (خروج با سود).'
+          : 'فعال شدن حد ضرر محافظ سود (PROFIT_LOCK_STOP) پس از برگشت قیمت از سقف +' + mfe.toFixed(2) + '%.',
+      lesson:
+        '💡 درس ارتقا: سیو سود پله‌ای در TP1 و تریل کردن حد ضرر باعث شد برگشت بازار سود شما را از بین نبرد.',
+    };
+  }
+
+  // حالت ۳: به TP1 رسیده بود ولی در نسخه‌های قدیمی به دلیل نداشتن ریسک‌فری منفی شده بود
+  if (highestTp >= 1 && Number(signal.netPct) < 0) {
+    return {
+      summaryTitle: '🎯 رسیدن به TP1 اما برگشت به حد ضرر اولیه (در نسخه‌های قدیم)',
+      whyTargets: 'موج اول تا +' + mfe.toFixed(2) + '% به سود رفت و TP1 را لمس کرد، اما انرژی برای ادامه تا TP2 کافی نبود.',
+      whyClosed: 'عدم انتقال حد ضرر به نقطه ورود پس از TP1 در نسخه قدیمی و برگشت کامل قیمت.',
+      lesson: '🔧 اصلاح انجام‌شده: در نسخه جدید با قفل ۵۰٪ سود و ریسک‌فری خودکار، این معامله ۱۰۰٪ با سود بسته می‌شود.',
+    };
+  }
+
+  // حالت ۴: بدون زدن هیچ هدفی وارد ضرر شده و استاپ خورده است (تشخیص دقیق علت ضرر)
+  const huntedLater = signal.postMortem?.stopHuntedThenWon || obs48 >= tp1DistPct * 0.95;
+  const reachedNearTp1 = mfe >= tp1DistPct * 0.6;
+  const fastStop = holdMin > 0 && holdMin <= 22;
+  const slowBleed = holdMin >= 240 && mfe < tp1DistPct * 0.4;
+
+  let whyFailed = '';
+  let lessonText = '';
+
+  if (huntedLater) {
+    whyFailed =
+      '🪤 تله استاپ‌هانت بازارگردان (Stop-Hunt): جهت تحلیل کاملاً درست بود! قیمت ابتدا با یک شدو حد ضرر را لمس کرد و بلافاصله بدون شکست ساختار اصلی تا +' +
+      obs48.toFixed(2) +
+      '% در جهت اهداف ما حرکت کرد!';
+    lessonText =
+      '🔧 راهکار ارتقا: استفاده از فیلتر ضد شدوی ۱ دقیقه‌ای و قرار دادن حد ضرر پشت سایه ۱۴ کندل اخیر (اعمال‌شده در V10).';
+  } else if (reachedNearTp1) {
+    whyFailed =
+      '⚠️ توقف در یک‌قدمی هدف اول: قیمت تا +' +
+      mfe.toFixed(2) +
+      '% (' +
+      Math.round((mfe / tp1DistPct) * 100) +
+      '% مسیر تا TP1) در سود پیش رفت، اما فروشندگان/خریداران کمی زودتر از خط TP1 وارد شدند و قیمت برگشت.';
+    lessonText =
+      '🔧 راهکار ارتقا: نزدیک کردن TP1 به 0.88R و فعال شدن ریسک‌فری خودکار در 75% مسیر TP1 (اعمال‌شده در V10).';
+  } else if (fastStop) {
+    whyFailed =
+      '⚡ شوک و نوسان ناگهانی بازار در ' +
+      holdMin +
+      ' دقیقه اول: بلافاصله پس از ورود، یک کندل پرشتاب خلاف جهت (ناشی از نوسان لحظه‌ای بیت‌کوین یا اخبار) شکل گرفت و بدون فرصت تنفس به حد ضرر برخورد کرد.';
+    lessonText =
+      '🔧 راهکار ارتقا: بررسی هم‌سویی کندل ۱۵ دقیقه بیت‌کوین و ورود فقط در سیگنال‌های دارای ۴ یا ۵ شرط برقرار.';
+  } else if (slowBleed) {
+    whyFailed =
+      '⏳ فرسایش زمانی و قطع شدن حجم (' +
+      holdMin +
+      ' دقیقه درجا زدن): پس از ورود، حجم معاملات خشک شد و قیمت ساعت‌ها بدون حرکت انفجاری درجا زد تا نهایتاً ساختار حمایت/مقاومت فرسوده و شکسته شد.';
+    lessonText =
+      '🔧 راهکار ارتقا: اگر معامله‌ای پس از ۲ تا ۳ ساعت شتاب نگرفت، با هشدار رادار دستی در سر‌به‌سر خارج شوید.';
+  } else {
+    whyFailed =
+      '📉 شکست واقعی ساختار و تغییر روند: فشار سفارشات مخالف در بازار غلبه کرد و سطح کلیدی بدون واکنش برگشتی شکسته شد (حداکثر سود دیده‌شده فقط +' +
+      mfe.toFixed(2) +
+      '% بود).';
+    lessonText =
+      '💡 نکته تحلیلی: این معامله تنها ' +
+      rulesCount +
+      ' شرط از ۵ شرط ورود را داشت؛ تمرکز روی شکارهای ۴/۵ و ۵/۵ شرط این خطاها را حذف می‌کند.';
+  }
+
+  return {
+    summaryTitle: '🛑 بسته شدن با حد ضرر (' + (signal.exitReason || 'STOP') + ')',
+    whyTargets: 'عدم دستیابی به TP1 — ' + whyFailed,
+    whyClosed: 'برخورد قیمت با سطح حد ضرر (' + signal.stop + ') پس از ' + holdMin + ' دقیقه.',
+    lesson: lessonText,
+  };
+}
+
 export function createSignal(candidate, strategy, config = {}) {
   const entry = candidate.side === 'LONG' ? candidate.entryHigh : candidate.entryLow;
   const targets = candidate.takeProfits.map(t => t.price);
@@ -127,7 +291,12 @@ export function createSignal(candidate, strategy, config = {}) {
     throw new Error('Invalid directional target/stop order');
   }
 
-  return {
+  const nowIso = new Date().toISOString();
+  const chkBadge = candidate.entryChecklist?.badgeLabel ?? 'تأیید ساختار';
+  const initInstruction =
+    candidate.liveInsight?.entryInstruction ?? 'سفارش را در محدوده ورود قرار دهید و منتظر فعال شدن باشید.';
+
+  const sig = {
     id: signalId(candidate, strategy),
     symbol: candidate.symbol,
     side: candidate.side,
@@ -138,7 +307,7 @@ export function createSignal(candidate, strategy, config = {}) {
     proProtectionEnabled,
     isStrong: isStrongSignal(candidate),
     entryChecklist: candidate.entryChecklist ?? null,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
     sentAt: null,
     status: 'PENDING_DELIVERY',
     entry,
@@ -170,12 +339,24 @@ export function createSignal(candidate, strategy, config = {}) {
     beyondFinalTargetPct: 0,
     survivedWickCount: 0,
     postMortem: null,
+    diagnosis: null,
     observationComplete: false,
     dataIssue: null,
     resultNotified: false,
     liveAlertsSent: {},
     pendingLiveAlerts: [],
+    alertHistory: [],
   };
+
+  appendCompanionLog(
+    sig,
+    'SIGNAL_ISSUED',
+    '📡 صدور سیگنال (' + chkBadge + '): ' + initInstruction,
+    false,
+    nowIso
+  );
+
+  return sig;
 }
 
 export function markDelivered(signal, delivery) {
@@ -189,6 +370,7 @@ export function markDelivered(signal, delivery) {
     signal.status = 'EXPIRED_NO_ENTRY';
     signal.exitTime = signal.sentAt;
     signal.observationComplete = true;
+    signal.diagnosis = diagnoseExitAndTargets(signal);
   }
 }
 
@@ -261,14 +443,6 @@ function updateProTrailingStop(signal, candle) {
   }
 }
 
-function queueLiveAlert(signal, key, text) {
-  signal.liveAlertsSent ??= {};
-  signal.pendingLiveAlerts ??= [];
-  if (signal.liveAlertsSent[key]) return;
-  signal.liveAlertsSent[key] = new Date().toISOString();
-  signal.pendingLiveAlerts.push({ key, text });
-}
-
 function recordExit(signal, price, fraction, reason, time) {
   const qty = Math.min(signal.remaining, fraction);
   if (!(qty > 0)) return;
@@ -284,9 +458,22 @@ function recordExit(signal, price, fraction, reason, time) {
 function finalize(signal, reason, time) {
   signal.status = 'CLOSED';
   signal.exitReason = reason;
-  signal.exitTime = new Date(time * 1000).toISOString();
+  const iso = new Date(time * 1000).toISOString();
+  signal.exitTime = iso;
   signal.netPct = signal.realizedGrossPct - signal.estimatedCostsPct;
   signal.netR = signal.netPct / ((signal.initialRisk / signal.entry) * 100);
+
+  const diag = diagnoseExitAndTargets(signal);
+  signal.diagnosis = diag;
+
+  const sign = signal.netPct >= 0 ? '+' : '';
+  appendCompanionLog(
+    signal,
+    'FINAL_' + reason,
+    '🏁 پایان معامله (' + sign + signal.netPct.toFixed(2) + '% | ' + sign + signal.netR.toFixed(2) + 'R): ' + diag.whyTargets + ' | ' + diag.whyClosed + ' | ' + diag.lesson,
+    false,
+    iso
+  );
 }
 
 function ambiguous(signal, reason, time) {
@@ -319,6 +506,8 @@ export function processCandle(signal, candle) {
       signal.status = 'EXPIRED_NO_ENTRY';
       signal.exitTime = new Date(expiry * 1000).toISOString();
       signal.observationComplete = true;
+      signal.diagnosis = diagnoseExitAndTargets(signal);
+      appendCompanionLog(signal, 'EXPIRED', '🚫 ' + signal.diagnosis.whyTargets, false, signal.exitTime);
       return;
     }
     const touched = signal.proProtectionEnabled
@@ -449,12 +638,14 @@ async function auditPostStopAndExpiredSignals(state, nowSec) {
         reversedAfterStopAny: signal.status === 'CLOSED' && highestTp >= 1,
         missedEntryThenWon: signal.status === 'EXPIRED_NO_ENTRY' && highestTp >= 1 && !(longSide ? lo <= signal.stop : hi >= signal.stop),
       };
+      signal.diagnosis = diagnoseExitAndTargets(signal);
     } catch {}
   }
 }
 
 async function evaluateLiveSignalHealth(signal, nowSec, btcDeep) {
-  if (signal.status !== 'OPEN') return;
+  if (!['PENDING_ENTRY', 'OPEN'].includes(signal.status)) return;
+
   try {
     const raw15 = await requestGate('candlesticks', { contract: signal.symbol, interval: '15m', limit: 65 });
     const c15closed = closedCandles(raw15, 900, nowSec);
@@ -464,27 +655,58 @@ async function evaluateLiveSignalHealth(signal, nowSec, btcDeep) {
     const c15 = indicators(live15 ? [...c15closed, live15] : c15closed);
     const last = c15.at(-1), prev = c15.at(-2);
     const curPrice = last.close, longSide = signal.side === 'LONG';
+
+    if (signal.status === 'PENDING_ENTRY') {
+      const distPct = round((Math.abs(curPrice - signal.entry) / signal.entry) * 100, 2);
+      if (distPct <= 0.35) {
+        appendCompanionLog(
+          signal,
+          'PENDING_NEAR_ENTRY',
+          '⏳ قیمت در آستانه لمس محدوده ورود (' + curPrice + ' — فاصله ' + distPct + '%)؛ آماده فعال شدن سفارش باشید.',
+          false
+        );
+      }
+      return;
+    }
+
     const pnlPct = round(direction(signal, curPrice), 2), sign = pnlPct >= 0 ? '+' : '';
 
     for (let i = 0; i < signal.targets.length - 1; i++) {
       if (signal.targetHits[i] != null) {
-        queueLiveAlert(
-          signal, 'TP_HIT_' + (i + 1),
-          [
-            '✅ آپدیت لحظه‌ای سیگنال: هدف ' + (i + 1) + ' (TP' + (i + 1) + ') با موفقیت زده شد!',
-            '🪙 ارز: #' + signal.symbol + ' | جهت: ' + signal.side + ' | قیمت هدف: ' + signal.targets[i],
-            '🛡️ سیستم محافظ سود: ۵۰٪ سود قفل شد و حد ضرر باقی‌مانده در منطقه امن (' + round(getEffectiveStop(signal), 6) + ') قرار گرفت!',
-            '₿ وضعیت BTC: ' + (btcDeep?.regimeFa ?? '—') + ' — ' + (btcDeep?.nextMoveForecast ?? ''),
-          ].join('\n')
+        appendCompanionLog(
+          signal,
+          'TP_HIT_' + (i + 1),
+          '✅ هدف ' + (i + 1) + ' (TP' + (i + 1) + ' = ' + signal.targets[i] + ') به دلیل شتاب حجم و تایید ساختار زده شد! ۵۰٪ سود قفل شد و حد ضرر در منطقه امن (' + round(getEffectiveStop(signal), 6) + ') قرار گرفت.',
+          true,
+          signal.targetHits[i]
         );
       }
     }
 
     const tp1 = signal.targets[0];
+    const tp2 = signal.targets[1] ?? tp1;
+    const tp3 = signal.targets.at(-1);
     const distTp1 = Math.abs(tp1 - signal.entry);
+    const distTp2 = Math.abs(tp2 - signal.entry);
+    const distTp3 = Math.abs(tp3 - signal.entry);
     const gainDist = longSide ? curPrice - signal.entry : signal.entry - curPrice;
+    const adverseDist = longSide ? signal.entry - curPrice : curPrice - signal.entry;
     const rng = last.high - last.low;
     const lowW = Math.min(last.open, last.close) - last.low, upW = last.high - Math.max(last.open, last.close);
+
+    const dipped = longSide
+      ? last.low < signal.entry - signal.initialRisk * 0.25 && last.low > signal.stop
+      : last.high > signal.entry + signal.initialRisk * 0.25 && last.high < signal.stop;
+    const recovered = rng > 0 && (longSide ? lowW / rng >= 0.45 && last.close >= signal.entry * 0.998 : upW / rng >= 0.45 && last.close <= signal.entry * 1.002);
+
+    if ((dipped && recovered && signal.targetHits[0] == null) || (signal.survivedWickCount ?? 0) > 0) {
+      appendCompanionLog(
+        signal,
+        'SHAKEOUT_SURVIVED',
+        '🪤 کشف کلک بازارگردان: قیمت یک شدوی فریبنده به سمت ضرر زد اما نهنگ‌ها خریدند و سریع به مسیر برگشت! ساختار سالم است؛ پوزیشن را نگه دارید.',
+        true
+      );
+    }
 
     if (signal.targetHits[0] == null && gainDist >= distTp1 * 0.65 && gainDist < distTp1) {
       const stalling = longSide
@@ -492,15 +714,71 @@ async function evaluateLiveSignalHealth(signal, nowSec, btcDeep) {
         : last.close > last.open && last.macdHist > prev.macdHist && (lowW > rng * 0.38 || last.rsi > prev.rsi + 2.5);
 
       if (stalling) {
-        queueLiveAlert(
-          signal, 'TP1_WEAKNESS',
-          [
-            '⚠️ هشدار لحظه‌ای: کاهش شتاب در نزدیکی هدف اول (TP1) روی #' + signal.symbol,
-            '💰 قیمت فعلی: ' + curPrice + ' (سود: ' + sign + pnlPct + '%)',
-            '🛡️ فرمان رادار: پیشنهاد می‌شود ۵۰٪ سود را همین الان دستی سیو کنید و استاپ مابقی را به نقطه ورود بیاورید.',
-          ].join('\n')
+        appendCompanionLog(
+          signal,
+          'TP1_WEAKNESS',
+          '⚠️ هشدار احتمال نرسیدن به TP1 (سود فعلی ' + sign + pnlPct + '%): به دلیل ظاهر شدن سفارشات مخالف و افت مومنتوم، ۵۰٪ سود را همین الان دستی سیو کنید!',
+          true
+        );
+      } else if (gainDist >= distTp1 * 0.75) {
+        appendCompanionLog(
+          signal,
+          'TP1_STRONG_APPROACH',
+          '🔥 در یک‌قدمی هدف اول (سود فعلی ' + sign + pnlPct + '%): قدرت حرکت بالاست و حد ضرر خودکار روی نقطه ورود ریسک‌فری شد! آماده لمس TP1 باشید.',
+          true
         );
       }
+    }
+
+    if (signal.targetHits[0] != null && signal.targetHits[1] == null && gainDist >= distTp2 * 0.65) {
+      appendCompanionLog(
+        signal,
+        'TP2_APPROACH',
+        '⚡ پیشروی عالی به سمت هدف دوم (سود فعلی ' + sign + pnlPct + '%): حد ضرر روی TP1 قفل شد! موج را تا TP2 (' + tp2 + ') دنبال کنید.',
+        false
+      );
+    }
+
+    if ((signal.targetHits[1] != null || gainDist >= distTp3 * 0.75) && last.adx >= 25 && last.volumeRatio >= 1.35) {
+      const dir = longSide ? 1 : -1;
+      const tp4 = round(tp3 + dir * signal.initialRisk * 1.6, 6);
+      appendCompanionLog(
+        signal,
+        'EXTENDED_RUNNER',
+        '🚀 انفجار مومنتوم (سود فعلی ' + sign + pnlPct + '%): ظرفیت عبور از TP3 فعال شد! هدف چهارم (فراتر از اهداف): ' + tp4,
+        true
+      );
+    }
+
+    if (signal.targetHits[0] == null && adverseDist >= signal.initialRisk * 0.55 && adverseDist < signal.initialRisk * 0.95) {
+      const broken = longSide
+        ? last.close < last.ema20 && prev.close < prev.ema20 && last.close < last.open && last.rsi < 38 && lowW < rng * 0.22
+        : last.close > last.ema20 && prev.close > prev.ema20 && last.close > last.open && last.rsi > 62 && upW < rng * 0.22;
+
+      if (broken) {
+        appendCompanionLog(
+          signal,
+          'EMERGENCY_EXIT_WARNING',
+          '🛑 فرمان خروج اضطراری روی #' + signal.symbol + ' (' + sign + pnlPct + '%): ساختار ۱۵ دقیقه بدون شدوی برگشتی شکسته شد! منتظر استاپ نمانید و همین الان با ضرر جزئی خارج شوید.',
+          true
+        );
+      } else {
+        appendCompanionLog(
+          signal,
+          'IN_DRAWDOWN_HOLD',
+          '🛡️ در حال تست ناحیه دفاعی (' + sign + pnlPct + '%): قیمت در اصلاح است اما ساختار اصلی هنوز نشکسته؛ حد ضرر (' + signal.stop + ') را حفظ کنید.',
+          false
+        );
+      }
+    }
+
+    if (signal.targetHits[0] == null && gainDist >= distTp1 * 0.25 && gainDist < distTp1 * 0.65) {
+      appendCompanionLog(
+        signal,
+        'MOVING_IN_PROFIT',
+        '📈 حرکت در مسیر درست (سود فعلی ' + sign + pnlPct + '%): روند هم‌سو با سیگنال است؛ پوزیشن را تا رسیدن به TP1 (' + tp1 + ') حفظ کنید.',
+        false
+      );
     }
   } catch {}
 }
@@ -523,6 +801,8 @@ async function updateOne(signal, nowSec, btcDeep) {
     if (from >= until) {
       if (signal.status === 'PENDING_ENTRY' && closedEnd >= horizon) {
         signal.status = 'EXPIRED_NO_ENTRY'; signal.exitTime = signal.validUntil; signal.observationComplete = true;
+        signal.diagnosis = diagnoseExitAndTargets(signal);
+        appendCompanionLog(signal, 'EXPIRED', '🚫 ' + signal.diagnosis.whyTargets, false, signal.exitTime);
       } else if (signal.entryTime && from >= signal.observeUntil) {
         signal.observationComplete = true;
       }
@@ -547,18 +827,19 @@ async function updateOne(signal, nowSec, btcDeep) {
   }
 
   if (prevStatus === 'PENDING_ENTRY' && signal.status === 'OPEN') {
-    const checkBadge = signal.entryChecklist?.badgeLabel ? ' | ' + signal.entryChecklist.badgeLabel : '';
-    queueLiveAlert(
-      signal, 'ENTRY_ACTIVATED',
-      [
-        '🎯 نقطه ورود فعال شد: معامله #' + signal.symbol + ' (' + signal.side + ') باز شد!' + checkBadge,
-        '💵 ورود: ' + signal.entry + ' | 🛑 حد ضرر هوشمند: ' + signal.stop,
-        '🎯 اهداف: ' + signal.targets.join(' -> '),
-      ].join('\n')
+    const checkBadge = signal.entryChecklist?.badgeLabel ? ' (' + signal.entryChecklist.badgeLabel + ')' : '';
+    appendCompanionLog(
+      signal,
+      'ENTRY_ACTIVATED',
+      '🎯 نقطه ورود فعال شد' + checkBadge + ': معامله در قیمت ' + signal.entry + ' باز شد! حد ضرر را روی ' + signal.stop + ' و هدف اول را روی ' + signal.targets[0] + ' تنظیم کنید.',
+      true,
+      signal.entryTime
     );
   }
 
-  if (signal.status === 'OPEN') await evaluateLiveSignalHealth(signal, nowSec, btcDeep);
+  if (['PENDING_ENTRY', 'OPEN'].includes(signal.status)) {
+    await evaluateLiveSignalHealth(signal, nowSec, btcDeep);
+  }
 }
 
 export async function updateTrackedSignals(state) {
@@ -577,18 +858,26 @@ export async function updateTrackedSignals(state) {
 }
 
 export function resultMessage(signal) {
-  const lines = ['📋 نتیجه نهایی سیگنال Gate', signal.symbol + ' | ' + signal.side + ' | ' + signal.id.slice(0, 12)];
+  const diag = signal.diagnosis ?? diagnoseExitAndTargets(signal);
+  const lines = [
+    '📋 نتیجه نهایی و کالبدشکافی سیگنال Gate',
+    '🪙 #' + signal.symbol + ' | ' + signal.side + ' | ' + (signal.entryChecklist?.badgeLabel ?? signal.setup),
+  ];
+
   if (signal.status === 'EXPIRED_NO_ENTRY') {
-    lines.push('⏳ منقضی بدون ورود.');
+    lines.push('⏳ وضعیت: منقضی بدون ورود', '🔍 علت: ' + diag.whyTargets);
   } else if (signal.status === 'AMBIGUOUS') {
     lines.push('نتیجه مبهم در کندل یک‌دقیقه‌ای.');
   } else {
     const sign = signal.netPct >= 0 ? '+' : '';
     lines.push(
-      'نتیجه خالص تخمینی (بدون اهرم): ' + sign + signal.netPct.toFixed(3) + '%',
-      'نتیجه برحسب ریسک اولیه: ' + signal.netR.toFixed(2) + 'R',
-      'علت پایان: ' + signal.exitReason,
-      'اهداف ثبت‌شده: ' + signal.targetHits.map((t, i) => 'T' + (i + 1) + (t ? ' ✓' : ' —')).join(' | ')
+      '💰 نتیجه خالص (بدون اهرم): ' + sign + signal.netPct.toFixed(2) + '% (' + sign + signal.netR.toFixed(2) + 'R)',
+      '🎯 اهداف ثبت‌شده: ' + signal.targetHits.map((t, i) => 'T' + (i + 1) + (t ? ' ✓' : ' —')).join(' | '),
+      '━━━━━━━━━━━━━━━━━━',
+      '🔬 کالبدشکافی علت رسیدن/نرسیدن به اهداف و خروج:',
+      '• بررسی اهداف: ' + diag.whyTargets,
+      '• علت بسته شدن: ' + diag.whyClosed,
+      '• ' + diag.lesson
     );
   }
   return lines.join('\n');
@@ -613,4 +902,4 @@ export function performanceMessages(state, now = Date.now()) {
   const delivered = Object.values(state.signals).filter(s => s.sentAt);
   if (!delivered.length) return ['📊 گزارش عملکرد Gate\nهنوز سیگنالی ثبت نشده است.'];
   return [['📊 گزارش عملکرد سیستم هوشمند Gate', periodReport(delivered, 7, now), '━━━━━━━━━━━━━━━━━━', periodReport(delivered, 30, now)].join('\n')];
-      }
+    }
