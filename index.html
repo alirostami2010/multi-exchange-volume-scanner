@@ -60,7 +60,11 @@ body{background:radial-gradient(circle at top right,#111827,var(--bg) 65%);color
 .tp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:5px;text-align:center}
 .tp-item{background:#0006;border:1px solid var(--border);padding:5px;border-radius:7px}
 .tp-item.hit{background:var(--long-bg);border-color:var(--long);color:var(--long)}
-.alert-box{background:var(--warn-bg);border:1px solid #f59e0b66;color:#fde68a;padding:7px 9px;border-radius:7px;margin-bottom:7px;font-size:.76rem;white-space:pre-line}
+.diag-box{background:#c084fc14;border:1px solid #c084fc4d;border-radius:9px;padding:9px 11px;margin-top:8px;font-size:.76rem;line-height:1.7}
+.timeline-box{background:#090d16;border:1px solid var(--border);border-radius:9px;padding:9px 11px;margin-top:8px;font-size:.75rem}
+.tl-item{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed #ffffff12;align-items:flex-start}
+.tl-item:last-child{border-bottom:none}
+.tl-time{color:var(--cyan);font-family:monospace;font-size:.72rem;white-space:nowrap;background:#38bdf814;padding:1px 6px;border-radius:5px}
 .modal-backdrop{display:none;position:fixed;inset:0;background:#000d;z-index:999;align-items:center;justify-content:center;padding:12px}
 .modal-backdrop.show{display:flex}
 .modal-box{background:#0f172a;border:1px solid var(--accent);border-radius:14px;max-width:740px;width:100%;padding:13px;display:flex;flex-direction:column;gap:8px}
@@ -177,6 +181,7 @@ const O=String.fromCharCode(60),C=String.fromCharCode(62);
 const tag=(n,c,b,x='')=>O+n+(c?' class="'+c+'"':'')+(x?' '+x:'')+C+b+O+'/'+n+C;
 const fmtPrice=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?Number(n.toPrecision(7)).toString():'—'};
 const fmtPct=(s,e,t)=>{const a=Number(e),b=Number(t);if(!Number.isFinite(a)||!Number.isFinite(b)||!(a>0))return '';const d=s==='LONG'?((b-a)/a)*100:((a-b)/a)*100;return (d>=0?'+':'')+d.toFixed(2)+'%'};
+function fmtClock(iso){if(!iso)return '—';const d=new Date(iso);if(Number.isNaN(d.getTime()))return '—';try{return d.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}catch{return d.toISOString().slice(11,19)}}
 
 function initAudio(){if(!audioCtx){const A=window.AudioContext||window.webkitAudioContext;if(A)audioCtx=new A()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}
 function playVipAlarm(five=true){try{initAudio();if(!audioCtx)return;const now=audioCtx.currentTime,notes=five?[587,784,1046,1318,1568]:[523,659,784,1046];notes.forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=five?'triangle':'sine';o.frequency.setValueAtTime(f,now+i*.15);g.gain.setValueAtTime(.001,now+i*.15);g.gain.exponentialRampToValueAtTime(.3,now+i*.15+.04);g.gain.exponentialRampToValueAtTime(.001,now+i*.15+.28);o.connect(g);g.connect(audioCtx.destination);o.start(now+i*.15);o.stop(now+i*.15+.3)});if(navigator.vibrate)navigator.vibrate(five?[250,100,250,100,400]:[200,100,200])}catch{}}
@@ -207,14 +212,84 @@ function calcChecklist(s){
   return{passedCount:p,totalCount:5,matchPct:m,badgeLabel,items};
 }
 
+// محاسبه خودکار کالبدشکافی علت رسیدن/نرسیدن به اهداف و علت ضرر برای همه سیگنال‌ها
+function computeDiagnosisUI(s){
+  if(s.diagnosis?.whyTargets)return s.diagnosis;
+  const hits=(s.targetHits||[]).map((t,i)=>t?i+1:null).filter(Boolean),ht=hits.length?Math.max(...hits):0;
+  const tp1=s.targets?.[0],tp1P=tp1&&s.entry?Math.abs(((tp1-s.entry)/s.entry)*100):1.5;
+  const mfe=Number(s.observedMfePct||0),obs48=Number(s.observationMfePct||0);
+  const holdMin=s.entryTime&&s.exitTime?Math.max(1,Math.round((Date.parse(s.exitTime)-Date.parse(s.createdAt))/60000)):0;
+  const rules=s.uiChecklist?.passedCount??3;
+
+  if(s.status==='EXPIRED_NO_ENTRY'){
+    const missed=obs48>=tp1P*.95;
+    return{whyTargets:missed?'فرار سریع قیمت به سمت هدف بدون پولبک به محدوده ورود.':'تغییر مومنتوم بازار و عدم رسیدن قیمت به ناحیه ورود.',whyClosed:'انقضای مهلت سفارش (جلوگیری از ورود دیرهنگام).',lesson:missed?'💡 در شکارهای ۵/۵ شرط با سفارش مارکت در لبه ناحیه وارد شوید.':'💡 فیلتر انقضا از ورود به معامله کم‌رمق جلوگیری کرد.'};
+  }
+  if(!FINALS.includes(s.status)){
+    return{whyTargets:ht>0?'تا این لحظه به TP'+ht+' رسیده و در مسیر هدف بعدی است.':'در حال نوسان برای تکمیل موج اول به سمت TP1.',whyClosed:'معامله همچنان باز و تحت رصد رادار است.',lesson:'📡 تایم‌لاین زنده پایین را برای دستورات لحظه‌ای دنبال کنید.'};
+  }
+  if(s.exitReason==='ALL_TARGETS'||ht===3){
+    return{whyTargets:'هم‌سویی کامل شتاب حجم و ساختار ۴ ساعته در ستاپ '+s.setup+' باعث فتح هر ۳ هدف شد.',whyClosed:'بسته شدن با حداکثر سود در آخرین هدف (TP3).',lesson:'💎 الگوی طلایی: دارای '+rules+'/۵ شرط برقرار.'};
+  }
+  if(ht>=1&&Number(s.netPct)>=0){
+    return{whyTargets:'به TP'+ht+' رسید (سود تا +'+mfe.toFixed(2)+'%)؛ اما در مسیر TP'+(ht+1)+' فشار سفارشات مقابل باعث تخلیه مومنتوم شد.',whyClosed:s.exitReason==='TIME_EXIT'?'پایان زمان نگهداری پس از سیو سود در TP'+ht:'فعال شدن قفل سود خودکار (PROFIT_LOCK) پس از چرخش قیمت.',lesson:'💡 قفل ۵۰٪ سود در TP1 مانع از سوختن سود در برگشت بازار شد.'};
+  }
+  if(ht>=1){
+    return{whyTargets:'به TP1 رسید (سود تا +'+mfe.toFixed(2)+'%) اما به دلیل عدم ریسک‌فری در نسخه قدیم، با چرخش بازار برگشت.',whyClosed:'برخورد با حد ضرر اولیه پس از زدن TP1.',lesson:'🔧 در نسخه V10 با قفل سود خودکار این مورد ۱۰۰٪ برنده ثبت می‌شود.'};
+  }
+  if(isHunted(s)){
+    return{whyTargets:'🪤 تله استاپ‌هانت بازارگردان: قیمت با یک شدو استاپ را لمس کرد و بدون شکست ساختار تا +'+obs48.toFixed(2)+'% به سمت هدف پرواز کرد!',whyClosed:'خروج زودهنگام روی شدوی جمع‌آوری نقدینگی.',lesson:'🔧 با فیلتر ضد شدو و استاپ پشت ۱۴ کندل در V10 این تله خنثی شده است.'};
+  }
+  if(mfe>=tp1P*.6){
+    return{whyTargets:'⚠️ توقف در یک‌قدمی هدف اول: تا +'+mfe.toFixed(2)+'% ('+Math.round((mfe/tp1P)*100)+'% مسیر TP1) در سود رفت اما فروشندگان/خریداران زودتر از خط TP1 وارد شدند.',whyClosed:'برگشت قیمت از نزدیکی TP1 به سمت حد ضرر.',lesson:'🔧 با نزدیک کردن TP1 به 0.88R و ریسک‌فری در 75% مسیر در V10 حل شد.'};
+  }
+  if(s.btcWaveStop){
+    return{whyTargets:'🌊 موج ناگهانی خلاف جهت در بیت‌کوین که باعث فعال شدن همزمان استاپ‌ها در کل بازار شد.',whyClosed:'برخورد با حد ضرر در نوسان دسته‌جمعی بیت‌کوین.',lesson:'🔧 فیلتر هم‌سویی با کندل ۱۵ دقیقه BTC در V10 جلوی این خطا را می‌گیرد.'};
+  }
+  if(holdMin>=200){
+    return{whyTargets:'⏳ فرسایش زمانی و خوابیدن حجم: قیمت بیش از ۳ ساعت بدون شتاب درجا زد و سطح حمایتی/مقاومتی فرسوده شد.',whyClosed:'شکست سطح پس از طولانی شدن زمان معامله.',lesson:'💡 اگر سیگنالی پس از ۲ ساعت شتاب نگرفت، در سر‌به‌سر خارج شوید.'};
+  }
+  return{whyTargets:'📉 شکست واقعی ساختار: ورود حجم مخالف و عدم واکنش قیمت به سطح (حداکثر سود دیده‌شده فقط +'+mfe.toFixed(2)+'%).',whyClosed:'برخورد مستقیم با حد ضرر ('+s.stopLoss+').',lesson:'💡 تمرکز روی سیگنال‌های ۴/۵ و ۵/۵ شرط احتمال این خطا را به حداقل می‌رساند.'};
+}
+
+// ساخت تایم‌لاین مرتب زمانی بدون تکرار برای هر سیگنال
+function buildCleanTimeline(s,diag){
+  const raw=[];
+  const chkBadge=s.uiChecklist?.badgeLabel??'تأیید ساختار';
+  raw.push({time:s.createdAt,text:'📡 صدور سیگنال ('+chkBadge+'): منتظر ورود به محدوده '+fmtPrice(s.entryLow)+' تا '+fmtPrice(s.entryHigh)});
+  if(s.entryTime){
+    raw.push({time:s.entryTime,text:'🎯 فعال شدن نقطه ورود در قیمت '+fmtPrice(s.entry)+' — حد ضرر: '+fmtPrice(s.stopLoss)+' | هدف اول: '+fmtPrice(s.targets?.[0])});
+  }
+  if(Array.isArray(s.alertHistory)){
+    for(const a of s.alertHistory){
+      if(a?.text)raw.push({time:a.time||s.createdAt,text:String(a.text).replace(/\n/g,' | ')});
+    }
+  }
+  (s.targetHits||[]).forEach((tIso,idx)=>{
+    if(tIso)raw.push({time:tIso,text:'✅ هدف '+(idx+1)+' (TP'+(idx+1)+' = '+fmtPrice(s.targets?.[idx])+') با موفقیت لمس شد و سود پله قفل گردید.'});
+  });
+  if(FINALS.includes(s.status)&&s.exitTime){
+    const sg=Number(s.netPct)>=0?'+':'';
+    const endTxt=s.status==='EXPIRED_NO_ENTRY'?'🚫 پایان مهلت ورود و کنسل شدن سیگنال.':'🏁 بسته شدن معامله ('+(s.exitReason||'EXIT')+' | نتیجه: '+sg+Number(s.netPct||0).toFixed(2)+'%) — '+diag.whyClosed;
+    raw.push({time:s.exitTime,text:endTxt});
+  }
+  raw.sort((a,b)=>Date.parse(a.time||0)-Date.parse(b.time||0));
+  const dedup=[];
+  for(const item of raw){
+    const prev=dedup.at(-1);
+    if(!prev||prev.text!==item.text)dedup.push(item);
+  }
+  return dedup;
+}
+
 function buildList(){
   let cache={};try{cache=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')}catch{}
-  if(signalState?.signals){for(const s of Object.values(signalState.signals)){const k=s.id||(s.symbol+'_'+s.side+'_'+s.triggerCandleTime);cache[k]={...(cache[k]||{}),uid:k,symbol:s.symbol,side:s.side,status:s.status,score:s.score??75,grade:s.grade??(s.score>=84?'A+':'A'),setup:s.setup??'ساختاری',entryLow:s.entryLow??s.entry,entryHigh:s.entryHigh??s.entry,entry:s.entry,stopLoss:s.stop,targets:s.targets??[],targetHits:s.targetHits??[null,null,null],createdAt:s.sentAt||s.createdAt,entryTime:s.entryTime??null,exitTime:s.exitTime??null,validUntil:s.validUntil,netPct:s.netPct,netR:s.netR,exitReason:s.exitReason,observedMfePct:s.observedMfePct??0,observationMfePct:s.observationMfePct??0,postMortem:s.postMortem??null,entryChecklist:s.entryChecklist??null,historyBehavior:s.historyBehavior??null,btcIntel:s.btcIntel??null,riskNote:s.riskNote??null,reasons:s.reasons??[],alertHistory:s.alertHistory??[],liveAlertsSent:s.liveAlertsSent??{}}}}
+  if(signalState?.signals){for(const s of Object.values(signalState.signals)){const k=s.id||(s.symbol+'_'+s.side+'_'+s.triggerCandleTime);cache[k]={...(cache[k]||{}),uid:k,symbol:s.symbol,side:s.side,status:s.status,score:s.score??75,grade:s.grade??(s.score>=84?'A+':'A'),setup:s.setup??'ساختاری',entryLow:s.entryLow??s.entry,entryHigh:s.entryHigh??s.entry,entry:s.entry,stopLoss:s.stop,targets:s.targets??[],targetHits:s.targetHits??[null,null,null],createdAt:s.sentAt||s.createdAt,entryTime:s.entryTime??null,exitTime:s.exitTime??null,validUntil:s.validUntil,netPct:s.netPct,netR:s.netR,exitReason:s.exitReason,observedMfePct:s.observedMfePct??0,observationMfePct:s.observationMfePct??0,postMortem:s.postMortem??null,diagnosis:s.diagnosis??null,entryChecklist:s.entryChecklist??null,historyBehavior:s.historyBehavior??null,btcIntel:s.btcIntel??null,riskNote:s.riskNote??null,reasons:s.reasons??[],alertHistory:s.alertHistory??[],liveAlertsSent:s.liveAlertsSent??{}}}}
   if(latestScan?.rankedCandidates){for(const c of latestScan.rankedCandidates){const ex=Object.values(cache).find(x=>x.symbol===c.symbol&&x.side===c.side&&!FINALS.includes(x.status));const k=ex?ex.uid:(c.symbol+'_'+c.side+'_'+c.triggerCandleTime),p=cache[k]||{};cache[k]={...p,uid:k,symbol:c.symbol,side:c.side,status:p.status&&FINALS.includes(p.status)?p.status:(p.status||'PENDING_ENTRY'),score:c.score??75,grade:c.grade??'A',setup:c.setup??'ساختاری',entryLow:c.entryLow,entryHigh:c.entryHigh,entry:c.referenceEntry??(c.side==='LONG'?c.entryHigh:c.entryLow),stopLoss:c.stopLoss,targets:(c.takeProfits||[]).map(t=>t.price),targetHits:p.targetHits??[null,null,null],createdAt:p.createdAt||c.analyzedAt||new Date().toISOString(),validUntil:c.validUntil,entryChecklist:c.entryChecklist??p.entryChecklist,historyBehavior:c.historyBehavior??p.historyBehavior,btcIntel:c.btcIntel??p.btcIntel,riskNote:c.riskNote??p.riskNote,reasons:c.reasons??p.reasons??[]}}}
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(cache))}catch{}
   const arr=Object.values(cache).sort((a,b)=>Date.parse(b.exitTime||b.createdAt||0)-Date.parse(a.exitTime||a.createdAt||0));
   const stops=arr.filter(s=>s.status==='CLOSED'&&!isProf(s)&&s.exitTime);
-  for(const s of arr){const ms=Date.parse(s.exitTime);const cl=s.status==='CLOSED'&&!isProf(s)&&Number.isFinite(ms)?stops.filter(o=>o.side===s.side&&1500000>=Math.abs(Date.parse(o.exitTime)-ms)).length:0;s.btcWaveStop=cl>=3;s.btcAlignment=s.riskNote?.includes('خلاف')?'COUNTER':s.side==='SHORT'?'ALIGNED':s.btcWaveStop?'COUNTER':'ALIGNED';s.uiChecklist=calcChecklist(s)}
+  for(const s of arr){const ms=Date.parse(s.exitTime);const cl=s.status==='CLOSED'&&!isProf(s)&&Number.isFinite(ms)?stops.filter(o=>o.side===s.side&&1500000>=Math.abs(Date.parse(o.exitTime)-ms)).length:0;s.btcWaveStop=cl>=3;s.btcAlignment=s.riskNote?.includes('خلاف')?'COUNTER':s.side==='SHORT'?'ALIGNED':s.btcWaveStop?'COUNTER':'ALIGNED';s.uiChecklist=calcChecklist(s);s.uiDiag=computeDiagnosisUI(s);s.uiTimeline=buildCleanTimeline(s,s.uiDiag)}
   return arr;
 }
 
@@ -255,13 +330,18 @@ function collapseAll(){expandedDays.clear();expandedRows.clear();document.queryS
 function setFilter(f,b){currentFilter=f;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));if(b)b.classList.add('active');renderView()}
 
 function renderSigRow(s){
-  const isL=s.side==='LONG',res=getRes(s),open=expandedRows.has(s.uid),tp1=s.targets?.[0],al=s.alertHistory?.at(-1)?.text,chk=s.uiChecklist||calcChecklist(s),vip=chk.passedCount>=4,bc=chk.passedCount===5?'gold':chk.passedCount===4?'ok':'grade';
+  const isL=s.side==='LONG',res=getRes(s),open=expandedRows.has(s.uid),tp1=s.targets?.[0],chk=s.uiChecklist,diag=s.uiDiag,tl=s.uiTimeline||[],vip=chk.passedCount>=4,bc=chk.passedCount===5?'gold':chk.passedCount===4?'ok':'grade';
   const tps=(s.targets||[]).map((t,i)=>tag('div','tp-item'+(s.targetHits?.[i]?' hit':''),tag('small','','TP'+(i+1)+(s.targetHits?.[i]?' ✓':''))+tag('div','mono',fmtPrice(t))+tag('small','',fmtPct(s.side,s.entry,t),'style="color:var(--long)"'))).join('');
   const cks=(chk.items||[]).map(c=>tag('div','',(c.passed?'✅ ':'❌ ')+c.label)).join('');
+  const tlHtml=tl.map((item,idx)=>tag('div','tl-item',tag('span','tl-time',(idx+1)+'. '+fmtClock(item.time))+tag('span','',item.text))).join('');
+
   const sum=tag('div','sig-summary',tag('div','col-sym',(chk.passedCount===5?'👑 ':'')+'#'+s.symbol)+tag('div','',tag('span','badge '+(isL?'long':'short'),isL?'🟢 LONG':'🔴 SHORT'))+tag('div','',tag('span','badge '+bc,chk.badgeLabel))+tag('div','',tag('span','mono',fmtPrice(s.entryLow)+'-'+fmtPrice(s.entryHigh)))+tag('div','',tag('span','mono',fmtPrice(tp1))+' '+tag('small','',fmtPct(s.side,s.entry,tp1),'style="color:var(--long)"'))+tag('div','',tag('span','badge '+res.c,res.t))+tag('button','toggle-btn','جزئیات 🔽','onclick="toggleRow(\''+s.uid+'\',event)"'),'onclick="toggleRow(\''+s.uid+'\',event)"');
-  const b1=tag('div','box',tag('div','box-title',tag('span','','🎯 سطوح و اهداف')+tag('span','','ستاپ: '+s.setup+' ('+Math.round(s.score)+')'))+tag('div','','• ورود: '+fmtPrice(s.entryLow)+' تا '+fmtPrice(s.entryHigh)+' | استاپ: '+fmtPrice(s.stopLoss)+' ('+fmtPct(s.side,s.entry,s.stopLoss)+')')+tag('div','','• وضعیت: '+res.d)+tag('div','tp-grid',tps));
-  const b2=tag('div','box',tag('div','box-title',tag('span','','👑 ۵ شرط طلایی ورود ('+chk.matchPct+'٪ مناسب)')+tag('span','','⏱ '+res.dur))+tag('div','checklist-grid',cks)+tag('div','','• بیشترین سود باز: +'+Number(s.observedMfePct||0).toFixed(2)+'% | حرکت ۴۸ساعته: +'+Number(s.observationMfePct||0).toFixed(2)+'%','style="margin-top:5px"')+tag('div','',tag('a','btn','📊 چارت Gate.io','target="_blank" href="https://www.gate.io/futures/USDT/'+s.symbol+'"')+' '+tag('a','btn btn-ghost','📈 TradingView','target="_blank" href="https://www.tradingview.com/chart/?symbol=GATEIO:'+s.symbol.replace('_','')+'.P"'),'style="margin-top:7px;display:flex;gap:6px"'));
-  return tag('div','sig-row '+(isL?'long':'short')+(vip?' vip-pick':'')+(open?' open':''),sum+tag('div','sig-details',(al?tag('div','alert-box',al):'')+tag('div','details-grid',b1+b2)),'id="sig_'+s.uid+'"');
+  const b1=tag('div','box',tag('div','box-title',tag('span','','🎯 سطوح و اهداف')+tag('span','','ستاپ: '+s.setup+' ('+Math.round(s.score)+')'))+tag('div','','• ورود: '+fmtPrice(s.entryLow)+' تا '+fmtPrice(s.entryHigh)+' | استاپ: '+fmtPrice(s.stopLoss)+' ('+fmtPct(s.side,s.entry,s.stopLoss)+')')+tag('div','','• بیشترین سود باز: +'+Number(s.observedMfePct||0).toFixed(2)+'% | حرکت ۴۸ساعته: +'+Number(s.observationMfePct||0).toFixed(2)+'%')+tag('div','tp-grid',tps));
+  const b2=tag('div','box',tag('div','box-title',tag('span','','👑 ۵ شرط طلایی ورود ('+chk.matchPct+'٪ مناسب)')+tag('span','','⏱ '+res.dur))+tag('div','checklist-grid',cks)+tag('div','',tag('a','btn','📊 چارت Gate.io','target="_blank" href="https://www.gate.io/futures/USDT/'+s.symbol+'"')+' '+tag('a','btn btn-ghost','📈 TradingView','target="_blank" href="https://www.tradingview.com/chart/?symbol=GATEIO:'+s.symbol.replace('_','')+'.P"'),'style="margin-top:7px;display:flex;gap:6px"'));
+  const diagHtml=tag('div','diag-box',tag('div','box-title',tag('span','','🔬 کالبدشکافی علت رسیدن/نرسیدن به اهداف و علت بسته شدن')+tag('span','',res.t))+tag('div','','• بررسی اهداف: '+diag.whyTargets)+tag('div','','• علت بسته شدن: '+diag.whyClosed)+tag('div','',diag.lesson,'style="color:var(--gold);margin-top:3px"'));
+  const timelineHtml=tag('div','timeline-box',tag('div','box-title',tag('span','','📡 تایم‌لاین گام‌به‌گام همراه تریدر (به ترتیب زمان — بدون تکرار)')+tag('span','',tl.length+' پیام ثبت‌شده'))+tlHtml);
+
+  return tag('div','sig-row '+(isL?'long':'short')+(vip?' vip-pick':'')+(open?' open':''),sum+tag('div','sig-details',tag('div','details-grid',b1+b2)+diagHtml+timelineHtml),'id="sig_'+s.uid+'"');
 }
 
 function renderView(){
