@@ -172,7 +172,7 @@ body{background:radial-gradient(circle at top right,#111827,var(--bg) 65%);color
   </div>
 </div>
 <script>
-const STORAGE_KEY='GATE_VIP_PERSISTENT_SIGNALS_V4',NOTIFIED_KEY='GATE_VIP_NOTIFIED_IDS_V1';
+const STORAGE_KEY='GATE_VIP_PERSISTENT_SIGNALS_V4',NOTIFIED_KEY='GATE_VIP_NOTIFIED_IDS_V1',RADAR_STATE_KEY='GATE_VIP_RADAR_ON';
 const RAW_BASE='https://raw.githubusercontent.com/alirostami2010/multi-exchange-volume-scanner/main/data/';
 const FINALS=['CLOSED','EXPIRED_NO_ENTRY','AMBIGUOUS','CANCELED'];
 let latestScan=null,signalState=null,currentFilter='DAILY_HISTORY',expandedRows=new Set(),expandedDays=new Set();
@@ -184,11 +184,16 @@ const fmtPct=(s,e,t)=>{const a=Number(e),b=Number(t);if(!Number.isFinite(a)||!Nu
 function fmtClock(iso){if(!iso)return '—';const d=new Date(iso);if(Number.isNaN(d.getTime()))return '—';try{return d.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}catch{return d.toISOString().slice(11,19)}}
 
 function initAudio(){if(!audioCtx){const A=window.AudioContext||window.webkitAudioContext;if(A)audioCtx=new A()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}
+function syncBellButtonUI(){const b=document.getElementById('soundToggleBtn');if(!b)return;if(audioRadarEnabled){b.classList.add('active');b.textContent='🔔 رادار صوتی فعال است'}else{b.classList.remove('active');b.textContent='🔕 فعال‌سازی نوتیفیکیشن و آژیر صوتی'}}
 function playVipAlarm(five=true){try{initAudio();if(!audioCtx)return;const now=audioCtx.currentTime,notes=five?[587,784,1046,1318,1568]:[523,659,784,1046];notes.forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=five?'triangle':'sine';o.frequency.setValueAtTime(f,now+i*.15);g.gain.setValueAtTime(.001,now+i*.15);g.gain.exponentialRampToValueAtTime(.3,now+i*.15+.04);g.gain.exponentialRampToValueAtTime(.001,now+i*.15+.28);o.connect(g);g.connect(audioCtx.destination);o.start(now+i*.15);o.stop(now+i*.15+.3)});if(navigator.vibrate)navigator.vibrate(five?[250,100,250,100,400]:[200,100,200])}catch{}}
-async function toggleAudioRadar(){initAudio();if('Notification'in window&&Notification.permission!=='granted'){try{await Notification.requestPermission()}catch{}}audioRadarEnabled=!audioRadarEnabled;const b=document.getElementById('soundToggleBtn');if(audioRadarEnabled){b.classList.add('active');b.textContent='🔔 رادار صوتی فعال است';try{if('wakeLock'in navigator&&!wakeLockObj)wakeLockObj=await navigator.wakeLock.request('screen')}catch{}playVipAlarm(false)}else{b.classList.remove('active');b.textContent='🔕 فعال‌سازی نوتیفیکیشن و آژیر صوتی'}}
+async function toggleAudioRadar(){initAudio();if('Notification'in window&&Notification.permission!=='granted'){try{await Notification.requestPermission()}catch{}}audioRadarEnabled=!audioRadarEnabled;try{localStorage.setItem(RADAR_STATE_KEY,audioRadarEnabled?'1':'0')}catch{}syncBellButtonUI();if(audioRadarEnabled){try{if('wakeLock'in navigator&&!wakeLockObj)wakeLockObj=await navigator.wakeLock.request('screen')}catch{}playVipAlarm(false)}}
 function saveAlertPrefs(){try{localStorage.setItem('GATE_VIP_MIN_RULES',document.getElementById('alertMinRules').value)}catch{}}
 function firePhoneAlert(title,body,five=true){playVipAlarm(five);const t=document.getElementById('vipToast');document.getElementById('toastTitle').textContent=title;document.getElementById('toastBody').textContent=body;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),14000);if('Notification'in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body,tag:'vip-'+Date.now(),renotify:true});n.onclick=()=>{window.focus();n.close()}}catch{}}}
-function testVipAlarm(){initAudio();const t='👑 تست شکار ۱۰۰٪ مناسب ورود (۵/۵ شرط)',b='ارز #SSV_USDT | LONG | ورود: 18.45 | TP1: 19.10 (+3.5%)';if('Notification'in window&&Notification.permission!=='granted')Notification.requestPermission().then(()=>firePhoneAlert(t,b,true));else firePhoneAlert(t,b,true)}
+function testVipAlarm(){initAudio();if(!audioRadarEnabled){audioRadarEnabled=true;try{localStorage.setItem(RADAR_STATE_KEY,'1')}catch{}syncBellButtonUI()}const t='👑 تست شکار ۱۰۰٪ مناسب ورود (۵/۵ شرط)',b='ارز #SSV_USDT | LONG | ورود: 18.45 | TP1: 19.10 (+3.5%)';if('Notification'in window&&Notification.permission!=='granted')Notification.requestPermission().then(()=>firePhoneAlert(t,b,true));else firePhoneAlert(t,b,true)}
+
+// بیدار کردن خودکار موتور صدا با اولین لمس صفحه پس از رفرش
+['click','touchstart','keydown'].forEach(ev=>window.addEventListener(ev,()=>{if(audioRadarEnabled)initAudio()},{passive:true}));
+
 function checkNewAlerts(activeList){let m={};try{m=JSON.parse(localStorage.getItem(NOTIFIED_KEY)||'{}')}catch{}const first=Object.keys(m).length===0,minR=Number(document.getElementById('alertMinRules')?.value||4);let fired=false;for(const s of activeList){if(!['PENDING_ENTRY','OPEN'].includes(s.status))continue;const chk=s.uiChecklist||calcChecklist(s),age=(Date.now()-Date.parse(s.createdAt||new Date().toISOString()))/60000;if(!m[s.uid]){m[s.uid]=Date.now();if(!first&&audioRadarEnabled&&chk.passedCount>=minR&&35>=age&&!fired){const tp1=s.targets?.[0];firePhoneAlert((chk.passedCount===5?'👑 شکار ۱۰۰٪ ورود (۵/۵): #':'⭐ سیگنال قوی ('+chk.passedCount+'/۵): #')+s.symbol,(s.side==='LONG'?'🟢 LONG':'🔴 SHORT')+' | ورود: '+fmtPrice(s.entryLow)+'-'+fmtPrice(s.entryHigh)+' | TP1: '+fmtPrice(tp1),chk.passedCount===5);fired=true}}}try{localStorage.setItem(NOTIFIED_KEY,JSON.stringify(m))}catch{}}
 
 function formatDuration(a,b){const s=Date.parse(a),e=b?Date.parse(b):Date.now();if(!Number.isFinite(s)||!Number.isFinite(e)||s>=e)return '۱ دقیقه';const m=Math.floor((e-s)/60000);if(59>=m)return m+' دقیقه';const h=Math.floor(m/60);return 23>=h?h+' ساعت و '+(m%60)+' دقیقه':Math.floor(h/24)+' روز و '+(h%24)+' ساعت'}
@@ -212,7 +217,6 @@ function calcChecklist(s){
   return{passedCount:p,totalCount:5,matchPct:m,badgeLabel,items};
 }
 
-// محاسبه خودکار کالبدشکافی علت رسیدن/نرسیدن به اهداف و علت ضرر برای همه سیگنال‌ها
 function computeDiagnosisUI(s){
   if(s.diagnosis?.whyTargets)return s.diagnosis;
   const hits=(s.targetHits||[]).map((t,i)=>t?i+1:null).filter(Boolean),ht=hits.length?Math.max(...hits):0;
@@ -252,7 +256,6 @@ function computeDiagnosisUI(s){
   return{whyTargets:'📉 شکست واقعی ساختار: ورود حجم مخالف و عدم واکنش قیمت به سطح (حداکثر سود دیده‌شده فقط +'+mfe.toFixed(2)+'%).',whyClosed:'برخورد مستقیم با حد ضرر ('+s.stopLoss+').',lesson:'💡 تمرکز روی سیگنال‌های ۴/۵ و ۵/۵ شرط احتمال این خطا را به حداقل می‌رساند.'};
 }
 
-// ساخت تایم‌لاین مرتب زمانی بدون تکرار برای هر سیگنال
 function buildCleanTimeline(s,diag){
   const raw=[];
   const chkBadge=s.uiChecklist?.badgeLabel??'تأیید ساختار';
@@ -402,7 +405,13 @@ async function loadAllData(){
   if(sc?.btcIntel){const b=sc.btcIntel,el=document.getElementById('btcRegimeText');el.textContent=b.regimeFa||b.regime;el.style.color=b.regime==='BULLISH'?'var(--long)':b.regime==='BEARISH'?'var(--short)':'var(--warn)';document.getElementById('btcMetrics').textContent='RSI 4H: '+(b.rsi4h??'—')+' | RSI 15m: '+(b.rsi15m??'—')+' | ADX: '+(b.adx4h??'—');document.getElementById('btcForecast').textContent='🧠 پیش‌بینی حرکت بعدی بیت‌کوین: '+(b.nextMoveForecast||'—')}
   renderView();
 }
-try{const sm=localStorage.getItem('GATE_VIP_MIN_RULES');if(sm)document.getElementById('alertMinRules').value=sm}catch{}
+try{
+  const sm=localStorage.getItem('GATE_VIP_MIN_RULES');if(sm)document.getElementById('alertMinRules').value=sm;
+  const savedRadar=localStorage.getItem(RADAR_STATE_KEY);
+  if(savedRadar==='1'||(savedRadar===null&&'Notification'in window&&Notification.permission==='granted')){
+    audioRadarEnabled=true;syncBellButtonUI();
+  }
+}catch{}
 loadAllData();setInterval(loadAllData,15000);
 </script>
 </body>
