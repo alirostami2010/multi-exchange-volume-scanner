@@ -1,14 +1,14 @@
 {
-  "updatedAt": "2026-11-29T04:23:25.998Z",
+  "updatedAt": "2026-11-29T04:27:05.370Z",
   "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 40.7,
-    "rsi15m": 52.4,
+    "rsi15m": 48.5,
     "adx4h": 19,
-    "nextMoveForecast": "🔄 فرسایش فروش؛ احتمال توقف ریزش و نوسان رو به بالا در کوتاه‌مدت."
+    "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
   },
   "stats": {
     "active": 970,
@@ -19,27 +19,44 @@
     "candidates": 0,
     "longCandidates": 0,
     "shortCandidates": 0,
-    "durationMs": 14900,
+    "durationMs": 14960,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 441
   },
   "rankedCandidates": [],
-  "nearMisses": [],
+  "nearMisses": [
+    {
+      "symbol": "ICP_USDT",
+      "side": "SHORT",
+      "score": 73,
+      "required": 76,
+      "scoreBreakdown": {
+        "trend": 22,
+        "setup": 18,
+        "trigger": 15,
+        "candleVolume": 12,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 0
+      }
+    }
+  ],
   "filterStats": {
     "LONG": {
       "COIN_4H_TREND": 39,
       "BTC_OPPOSITE_NO_ALPHA": 17
     },
     "SHORT": {
-      "NO_VALID_SETUP": 21,
+      "NO_VALID_SETUP": 13,
       "STRONG_VS_BTC": 4,
+      "PRICE_MOVED_AWAY": 4,
       "RSI_OVERSOLD": 5,
       "COIN_4H_TREND": 21,
       "BAD_RISK": 1,
-      "PRICE_CHASING": 1,
-      "PRICE_MOVED_AWAY": 1,
-      "BLOCKED_BY_MAJOR_4H_SUP": 1,
+      "PRICE_CHASING": 6,
+      "SCORE_LOW": 1,
       "FUNDING_CROWDED": 1
     },
     "GLOBAL": {
