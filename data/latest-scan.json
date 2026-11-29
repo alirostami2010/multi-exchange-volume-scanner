@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-11-29T08:39:46.602Z",
+  "updatedAt": "2026-11-29T08:43:56.051Z",
   "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 41.8,
-    "rsi15m": 23.4,
+    "rsi15m": 22.7,
     "adx4h": 19,
     "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
   },
@@ -19,7 +19,7 @@
     "candidates": 2,
     "longCandidates": 0,
     "shortCandidates": 2,
-    "durationMs": 14996,
+    "durationMs": 15146,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 446
@@ -31,41 +31,41 @@
       "side": "SHORT",
       "setup": "LiquiditySweep",
       "isIntrabar": true,
-      "intrabarProgressPct": 63,
+      "intrabarProgressPct": 91,
       "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
       "status": "SHORT_ENTRY",
       "statusLabel": "SHORT LiquiditySweep",
-      "price": 6.781,
-      "entryLow": 6.777521525280067,
-      "entryHigh": 6.794527401688628,
-      "referenceEntry": 6.781,
+      "price": 6.772,
+      "entryLow": 6.768521525280067,
+      "entryHigh": 6.785527401688628,
+      "referenceEntry": 6.772,
       "entry": {
-        "low": 6.777521525280067,
-        "high": 6.794527401688628,
-        "price": 6.781
+        "low": 6.768521525280067,
+        "high": 6.785527401688628,
+        "price": 6.772
       },
       "stopLoss": 6.891622497453936,
-      "stopLossPct": -1.63,
-      "tp1": 6.659240602240536,
+      "stopLossPct": -1.77,
+      "tp1": 6.6406,
       "tp2": 6.528,
-      "tp3": 6.413658657892798,
-      "tp1Pct": 1.8,
-      "tp2Pct": 3.73,
-      "tp3Pct": 5.42,
+      "tp3": 6.376791057892801,
+      "tp1Pct": 1.94,
+      "tp2Pct": 3.6,
+      "tp3Pct": 5.84,
       "takeProfits": [
         {
           "level": 1,
-          "price": 6.659240602240536,
-          "zoneLow": 6.659240602240536,
-          "zoneHigh": 6.659240602240536,
+          "price": 6.6406,
+          "zoneLow": 6.6406,
+          "zoneHigh": 6.6406,
           "source": "MAJOR_PIVOT",
           "timeframes": [
             "15m",
             "4h"
           ],
           "touches": 2,
-          "pct": 1.8,
-          "rrNet": 0.89
+          "pct": 1.94,
+          "rrNet": 0.9
         },
         {
           "level": 2,
@@ -77,57 +77,57 @@
             "4h"
           ],
           "touches": 2,
-          "pct": 3.73,
-          "rrNet": 1.96
+          "pct": 3.6,
+          "rrNet": 1.76
         },
         {
           "level": 3,
-          "price": 6.413658657892798,
-          "zoneLow": 6.413658657892798,
-          "zoneHigh": 6.413658657892798,
+          "price": 6.376791057892801,
+          "zoneLow": 6.376791057892801,
+          "zoneHigh": 6.376791057892801,
           "source": "STRUCTURAL_R",
           "timeframes": [
             "4h"
           ],
           "touches": 1,
-          "pct": 5.42,
-          "rrNet": 2.89
+          "pct": 5.84,
+          "rrNet": 2.91
         }
       ],
       "targetCount": 3,
-      "riskRewardToTp1": 0.89,
-      "riskRewardToTp2": 1.96,
-      "rr": 1.96,
-      "rsi15": 55.7,
+      "riskRewardToTp1": 0.9,
+      "riskRewardToTp2": 1.76,
+      "rr": 1.76,
+      "rsi15": 52.2,
       "rsi4h": 50.8,
       "adx4h": 17.2,
-      "volumeRatio15m": 2.74,
-      "fundingRate": -0.0006713,
+      "volumeRatio15m": 1.92,
+      "fundingRate": -0.0004725,
       "isSqueezeFuel": false,
-      "change24h": 0.03,
-      "quoteVolume24h": 3038019,
+      "change24h": 0.07,
+      "quoteVolume24h": 3038255,
       "triggerCandleTime": "2026-11-29T08:30:00.000Z",
-      "analyzedAt": "2026-11-29T08:39:31.289Z",
+      "analyzedAt": "2026-11-29T08:43:40.439Z",
       "validUntil": "2026-11-29T10:15:00.000Z",
       "riskNote": null,
       "reasons": [
         "شکار استاپ در سطح ماژور",
         "جمع‌آوری نقدینگی (Stop Hunt) + شدو برگشتی نزولی",
-        "شتاب حجم 2.7x"
+        "شتاب حجم 1.9x"
       ],
       "historyBehavior": {
         "resiliencePct": 49,
         "beta": 0.61,
-        "alpha4h": 1.59,
+        "alpha4h": 1.48,
         "whenBtcBullish": "اهرم 0.61x نسبت به صعود BTC",
         "whenBtcBearish": "مقاومت 49% در برابر ریزش‌های گذشته BTC",
-        "whenBtcNeutral": "آلفای ۴ ساعته: 1.59% نسبت به BTC"
+        "whenBtcNeutral": "آلفای ۴ ساعته: 1.48% نسبت به BTC"
       },
       "btcIntel": {
         "regime": "BEARISH",
         "regimeFa": "نزولی (Bearish)",
         "rsi4h": 41.8,
-        "rsi15m": 23.4,
+        "rsi15m": 22.7,
         "adx4h": 19,
         "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
       },
@@ -159,7 +159,7 @@
         "buySharePct": null,
         "sellSharePct": null,
         "netDelta": 0,
-        "windowEnd": "2026-11-29T08:39:00.000Z"
+        "windowEnd": "2026-11-29T08:43:00.000Z"
       },
       "volume": {
         "recent3m": {
@@ -172,7 +172,7 @@
           "buySharePct": null,
           "sellSharePct": null,
           "netDelta": 0,
-          "windowEnd": "2026-11-29T08:39:00.000Z"
+          "windowEnd": "2026-11-29T08:43:00.000Z"
         }
       },
       "dataQuality": {
@@ -186,8 +186,8 @@
         "entryInstruction": "🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.",
         "targetProjection": "📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود."
       },
-      "lastCheckedPrice": 6.781,
-      "priceCheckedAt": "2026-11-29T08:39:45.160Z",
+      "lastCheckedPrice": 6.769,
+      "priceCheckedAt": "2026-11-29T08:43:54.617Z",
       "rank": 1
     },
     {
@@ -200,29 +200,29 @@
       "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
       "status": "SHORT_ENTRY",
       "statusLabel": "SHORT EarlyIgnition",
-      "price": 0.07625,
-      "entryLow": 0.0761996332255811,
-      "entryHigh": 0.07652981541343834,
-      "referenceEntry": 0.07625,
+      "price": 0.07632,
+      "entryLow": 0.0762696332255811,
+      "entryHigh": 0.07659981541343834,
+      "referenceEntry": 0.07632,
       "entry": {
-        "low": 0.0761996332255811,
-        "high": 0.07652981541343834,
-        "price": 0.07625
+        "low": 0.0762696332255811,
+        "high": 0.07659981541343834,
+        "price": 0.07632
       },
-      "stopLoss": 0.077355625,
+      "stopLoss": 0.07742664,
       "stopLossPct": -1.45,
-      "tp1": 0.07500255,
-      "tp2": 0.07393009375,
+      "tp1": 0.07507140479999999,
+      "tp2": 0.07399796399999999,
       "tp3": 0.0721,
       "tp1Pct": 1.64,
       "tp2Pct": 3.04,
-      "tp3Pct": 5.44,
+      "tp3Pct": 5.53,
       "takeProfits": [
         {
           "level": 1,
-          "price": 0.07500255,
-          "zoneLow": 0.07500255,
-          "zoneHigh": 0.07500255,
+          "price": 0.07507140479999999,
+          "zoneLow": 0.07507140479999999,
+          "zoneHigh": 0.07507140479999999,
           "source": "MAJOR_PIVOT",
           "timeframes": [
             "15m",
@@ -234,9 +234,9 @@
         },
         {
           "level": 2,
-          "price": 0.07393009375,
-          "zoneLow": 0.07393009375,
-          "zoneHigh": 0.07393009375,
+          "price": 0.07399796399999999,
+          "zoneLow": 0.07399796399999999,
+          "zoneHigh": 0.07399796399999999,
           "source": "MAJOR_PIVOT",
           "timeframes": [
             "4h"
@@ -255,8 +255,8 @@
             "4h"
           ],
           "touches": 1,
-          "pct": 5.44,
-          "rrNet": 3.23
+          "pct": 5.53,
+          "rrNet": 3.28
         }
       ],
       "targetCount": 3,
@@ -269,10 +269,10 @@
       "volumeRatio15m": 20.7,
       "fundingRate": 0.00005,
       "isSqueezeFuel": false,
-      "change24h": -2.51,
-      "quoteVolume24h": 4903254,
+      "change24h": -2.43,
+      "quoteVolume24h": 4904294,
       "triggerCandleTime": "2026-11-29T08:15:00.000Z",
-      "analyzedAt": "2026-11-29T08:39:31.289Z",
+      "analyzedAt": "2026-11-29T08:43:40.439Z",
       "validUntil": "2026-11-29T10:00:00.000Z",
       "riskNote": null,
       "reasons": [
@@ -292,7 +292,7 @@
         "regime": "BEARISH",
         "regimeFa": "نزولی (Bearish)",
         "rsi4h": 41.8,
-        "rsi15m": 23.4,
+        "rsi15m": 22.7,
         "adx4h": 19,
         "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
       },
@@ -324,7 +324,7 @@
         "buySharePct": null,
         "sellSharePct": null,
         "netDelta": 0,
-        "windowEnd": "2026-11-29T08:39:00.000Z"
+        "windowEnd": "2026-11-29T08:43:00.000Z"
       },
       "volume": {
         "recent3m": {
@@ -337,7 +337,7 @@
           "buySharePct": null,
           "sellSharePct": null,
           "netDelta": 0,
-          "windowEnd": "2026-11-29T08:39:00.000Z"
+          "windowEnd": "2026-11-29T08:43:00.000Z"
         }
       },
       "dataQuality": {
@@ -351,8 +351,8 @@
         "entryInstruction": "🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.",
         "targetProjection": "📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود."
       },
-      "lastCheckedPrice": 0.07628,
-      "priceCheckedAt": "2026-11-29T08:39:45.160Z",
+      "lastCheckedPrice": 0.07632,
+      "priceCheckedAt": "2026-11-29T08:43:54.617Z",
       "rank": 2
     }
   ],
@@ -365,8 +365,9 @@
       "RSI_OVERSOLD": 26,
       "STRONG_VS_BTC": 4,
       "COIN_4H_TREND": 15,
-      "NO_VALID_SETUP": 6,
+      "PRICE_CHASING": 1,
       "FUNDING_CROWDED": 1,
+      "NO_VALID_SETUP": 5,
       "PRICE_MOVED_AWAY": 1
     },
     "GLOBAL": {
