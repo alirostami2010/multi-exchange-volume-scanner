@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ترمینال تحلیلی عملکرد و رادار هوشمند | Gate.io VIP Pro</title>
+  <title>ترمینال تحلیلی عملکرد و رادار هوشمند | Gate.io VIP V9</title>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root { --bg:#05070c; --card:rgba(14,19,30,0.95); --hover:rgba(30,41,59,0.8); --border:rgba(255,255,255,0.08); --text:#f1f5f9; --muted:#94a3b8; --long:#10b981; --long-bg:rgba(16,185,129,0.14); --short:#f43f5e; --short-bg:rgba(244,63,94,0.14); --accent:#6366f1; --warn:#f59e0b; --warn-bg:rgba(245,158,11,0.15); --purple:#c084fc; --purple-bg:rgba(192,132,252,0.14); --cyan:#38bdf8; }
+    :root { --bg:#05070c; --card:rgba(14,19,30,0.95); --hover:rgba(30,41,59,0.8); --border:rgba(255,255,255,0.08); --text:#f1f5f9; --muted:#94a3b8; --long:#10b981; --long-bg:rgba(16,185,129,0.14); --short:#f43f5e; --short-bg:rgba(244,63,94,0.14); --accent:#6366f1; --warn:#f59e0b; --warn-bg:rgba(245,158,11,0.16); --purple:#c084fc; --purple-bg:rgba(192,132,252,0.15); --cyan:#38bdf8; --gold:#fbbf24; --gold-bg:rgba(251,191,36,0.18); }
     * { box-sizing:border-box; margin:0; padding:0; font-family:'Vazirmatn',sans-serif; }
     body { background:radial-gradient(circle at top right,#111827,var(--bg) 65%); color:var(--text); min-height:100vh; padding:12px; }
     .container { max-width:1440px; margin:0 auto; }
@@ -44,9 +44,10 @@
     .sig-row,.day-row { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
     .sig-row.long { border-right:4px solid var(--long); }
     .sig-row.short { border-right:4px solid var(--short); }
+    .sig-row.vip-pick { border-color:rgba(251,191,36,0.45); }
     .day-row.pos { border-right:4px solid var(--long); }
     .day-row.neg { border-right:4px solid var(--short); }
-    .sig-summary { display:grid; grid-template-columns:130px 85px 95px 1.1fr 1fr 1.45fr 100px; align-items:center; gap:8px; padding:10px 13px; cursor:pointer; font-size:0.79rem; }
+    .sig-summary { display:grid; grid-template-columns:130px 82px 155px 1.05fr 0.95fr 1.35fr 95px; align-items:center; gap:8px; padding:10px 13px; cursor:pointer; font-size:0.78rem; }
     .day-summary { display:grid; grid-template-columns:165px 115px 1.15fr 1.35fr 1.15fr 120px 105px; align-items:center; gap:8px; padding:11px 14px; cursor:pointer; font-size:0.79rem; background:rgba(23,31,48,0.75); }
     .sig-summary:hover,.day-summary:hover { background:var(--hover); }
     .col-sym { font-weight:800; font-size:0.89rem; display:flex; align-items:center; gap:5px; white-space:nowrap; }
@@ -54,6 +55,7 @@
     .badge.long,.badge.ok { background:var(--long-bg); color:var(--long); }
     .badge.short { background:var(--short-bg); color:var(--short); }
     .badge.grade { background:var(--warn-bg); color:var(--warn); }
+    .badge.gold { background:var(--gold-bg); color:var(--gold); border:1px solid rgba(251,191,36,0.45); }
     .badge.setup { background:rgba(99,102,241,0.15); color:#a5b4fc; }
     .badge.cancel { background:rgba(148,163,184,0.14); color:var(--muted); }
     .badge.forensic { background:var(--purple-bg); color:var(--purple); border:1px solid rgba(192,132,252,0.35); }
@@ -61,17 +63,18 @@
     .muted-label { color:var(--muted); font-size:0.7rem; margin-left:3px; }
     .toggle-btn { justify-self:end; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:#cbd5e1; padding:5px 9px; border-radius:7px; font-size:0.72rem; font-weight:600; cursor:pointer; }
     .sig-row.open > .sig-summary .toggle-btn,.day-row.open > .day-summary .toggle-btn { background:var(--accent); color:#fff; border-color:var(--accent); }
-    .sig-details,.day-details { display:none; padding:12px; border-top:1px solid var(--border); background:rgba(6,9,16,0.8); }
+    .sig-details,.day-details { display:none; padding:12px; border-top:1px solid var(--border); background:rgba(6,9,16,0.82); }
     .sig-row.open > .sig-details,.day-row.open > .day-details { display:block; }
     .day-analytics-bar { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; margin-bottom:10px; padding:9px 11px; background:rgba(99,102,241,0.07); border:1px solid rgba(99,102,241,0.22); border-radius:9px; font-size:0.76rem; line-height:1.65; }
-    .details-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:10px; }
-    .box { background:rgba(255,255,255,0.025); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:0.78rem; line-height:1.65; }
+    .details-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(265px,1fr)); gap:10px; }
+    .box { background:rgba(255,255,255,0.025); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:0.78rem; line-height:1.68; }
     .box-title { font-weight:700; color:#a5b4fc; margin-bottom:5px; font-size:0.8rem; display:flex; justify-content:space-between; }
     .tp-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; text-align:center; }
     .tp-item { background:rgba(0,0,0,0.3); border:1px solid var(--border); padding:6px 4px; border-radius:8px; }
     .tp-item.hit { background:var(--long-bg); border-color:var(--long); color:var(--long); }
     .tp-item small { display:block; font-size:0.67rem; color:var(--muted); }
     .alert-box { background:var(--warn-bg); border:1px solid rgba(245,158,11,0.4); color:#fde68a; padding:8px 10px; border-radius:8px; margin-bottom:8px; font-size:0.78rem; white-space:pre-line; }
+    .checklist-grid { display:flex; flex-direction:column; gap:3px; margin-top:4px; font-size:0.76rem; }
     .modal-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:999; align-items:center; justify-content:center; padding:14px; }
     .modal-backdrop.show { display:flex; }
     .modal-box { background:#0f172a; border:1px solid var(--accent); border-radius:15px; max-width:760px; width:100%; padding:14px; display:flex; flex-direction:column; gap:8px; }
@@ -86,7 +89,7 @@
     <header class="header">
       <div class="brand">
         <div class="pulse"></div>
-        <h1>ترمینال تحلیلی عملکرد و رادار هوشمند (Gate.io VIP Pro)</h1>
+        <h1>ترمینال تحلیلی عملکرد و رادار هوشمند (Gate.io VIP V9)</h1>
       </div>
       <div class="meta-bar">
         <span id="lastUpdate">در حال همگام‌سازی...</span>
@@ -141,10 +144,10 @@
         </div>
 
         <div class="analytic-box">
-          <div class="analytic-title"><span>₿ ۴. تأثیر شرایط بیت‌کوین بر سود و ضرر</span><span>همبستگی بازار</span></div>
+          <div class="analytic-title"><span>₿ ۴. تأثیر بیت‌کوین و ۵ شرط ورود</span><span>همبستگی بازار</span></div>
           <div class="metric-row"><span>هم‌جهت با بیت‌کوین (تعداد و % سودده):</span><strong style="color:var(--long)" id="btcAlignedStat">—</strong></div>
           <div class="metric-row"><span>خلاف جهت بیت‌کوین (تعداد و % سودده):</span><strong style="color:var(--short)" id="btcCounterStat">—</strong></div>
-          <div class="metric-row"><span>ضرر ناشی از موج دسته‌جمعی BTC:</span><strong style="color:var(--warn)" id="btcWaveStopStat">—</strong></div>
+          <div class="metric-row"><span>نرخ برد سیگنال‌های ۴ و ۵ شرط (VIP):</span><strong style="color:var(--gold)" id="vipChecklistWinStat">—</strong></div>
           <div class="metric-row"><span>بهترین بازدهی در وضعیت BTC:</span><strong style="color:var(--cyan)" id="btcBestSide">—</strong></div>
         </div>
       </div>
@@ -152,11 +155,11 @@
 
     <div class="controls">
       <div class="tabs">
-        <button class="tab active" onclick="setFilter('DAILY_HISTORY',this)">📅 گزارش روزانه (لیست آبشاری مقایسه روزها)</button>
+        <button class="tab active" onclick="setFilter('DAILY_HISTORY',this)">📅 گزارش روزانه (مقایسه روزها)</button>
         <button class="tab" onclick="setFilter('ACTIVE',this)">📡 سیگنال‌های فعال (<span id="tabActiveNum">0</span>)</button>
+        <button class="tab" onclick="setFilter('VIP_5_OF_5',this)">👑 منتخب ورود (۴ و ۵ شرط از ۵ شرط)</button>
         <button class="tab" onclick="setFilter('FORENSIC_HUNTED',this)">🔬 کالبدشکافی استاپ‌هانت</button>
         <button class="tab" onclick="setFilter('RADAR_ALERTS',this)">🚨 هشدارهای رادار</button>
-        <button class="tab" onclick="setFilter('GRADE_A_PLUS',this)">⭐ فقط درجه A+</button>
         <button class="tab" onclick="setFilter('NEAR_MISS',this)">👀 در آستانه سیگنال</button>
       </div>
       <div class="right-tools">
@@ -181,13 +184,14 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'GATE_VIP_PERSISTENT_SIGNALS_V3';
+    const STORAGE_KEY = 'GATE_VIP_PERSISTENT_SIGNALS_V4';
     const RAW_GITHUB_BASE = 'https://raw.githubusercontent.com/alirostami2010/multi-exchange-volume-scanner/main/data/';
     const FINAL_STATUSES = ['CLOSED', 'EXPIRED_NO_ENTRY', 'AMBIGUOUS', 'CANCELED'];
     let latestScan = null, signalState = null, currentFilter = 'DAILY_HISTORY';
     let expandedRows = new Set(), expandedDays = new Set();
 
-    const hTag = s => s.replace(/\[\[/g, '\x3c').replace(/\]\]/g, '\x3e');
+    const O = '\x3c', C = '\x3e';
+    const tag = (name, cls, body, extra = '') => O + name + (cls ? ' class="' + cls + '"' : '') + (extra ? ' ' + extra : '') + C + body + O + '/' + name + C;
     const fmtPrice = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Number(n.toPrecision(7)).toString() : '—'; };
     const fmtPct = (side, entry, target) => {
       const e = Number(entry), t = Number(target);
@@ -224,7 +228,7 @@
     }
 
     function isProfitableSignal(item) {
-      return Number(item.netPct) > 0 || item.targetHits?.[0] != null || item.exitReason === 'ALL_TARGETS';
+      return Number(item.netPct) > 0 || item.targetHits?.[0] != null || item.exitReason === 'ALL_TARGETS' || item.exitReason === 'PROFIT_LOCK_STOP';
     }
 
     function isStopHuntedWinner(item) {
@@ -236,6 +240,32 @@
         if (item.observationMfePct >= needed * 0.95) return true;
       }
       return false;
+    }
+
+    function computeEntryChecklistForUI(s) {
+      if (s.entryChecklist && s.entryChecklist.items) return s.entryChecklist;
+      const stopPct = s.entry > 0 && s.stopLoss > 0 ? Math.abs(((s.entry - s.stopLoss) / s.entry) * 100) : 0;
+      const tp1 = s.targets?.[0];
+      const tp1Pct = s.entry > 0 && tp1 > 0 ? Math.abs(((tp1 - s.entry) / s.entry) * 100) : 0;
+      const hb = s.historyBehavior || {};
+
+      const c1 = s.btcAlignment !== 'COUNTER' || (hb.resiliencePct ?? 0) >= 65;
+      const c2 = ['LiquiditySweep', 'EarlyIgnition'].includes(s.setup) && Number(s.score || 0) >= 84;
+      const c3 = Number(s.score || 0) >= 82;
+      const c4 = stopPct >= 1.35 && stopPct <= 3.8 && tp1Pct <= Math.max(3.2, stopPct * 1.45);
+      const c5 = Number(s.score || 0) >= 88 || Boolean(s.isSqueezeFuel) || Math.abs(Number(hb.alpha4h || 0)) >= 0.5;
+
+      const items = [
+        { id: 1, passed: c1, label: 'هم‌سویی با فاز لحظه‌ای بیت‌کوین' },
+        { id: 2, passed: c2, label: 'ستاپ نخبگان (Sweep/Ignition) و امتیاز بالای ۸۴' },
+        { id: 3, passed: c3, label: 'شتاب حجم و جریان سفارشات زنده هم‌جهت' },
+        { id: 4, passed: c4, label: 'فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول' },
+        { id: 5, passed: c5, label: 'قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز' },
+      ];
+      const passedCount = items.filter(i => i.passed).length;
+      const matchPct = passedCount * 20;
+      const badgeLabel = passedCount === 5 ? '👑 ۵/۵ شرط (۱۰۰٪ ورود)' : passedCount === 4 ? '⭐ ۴/۵ شرط (۸۰٪ ورود)' : passedCount === 3 ? '✅ ۳/۵ شرط (۶۰٪ ورود)' : '⚠️ ' + passedCount + '/۵ شرط (' + matchPct + '٪)';
+      return { passedCount, totalCount: 5, matchPct, badgeLabel, items };
     }
 
     function annotateBtcMarketImpact(list) {
@@ -254,6 +284,7 @@
         } else {
           s.btcAlignment = s.side === 'SHORT' ? 'ALIGNED' : s.btcWaveStop ? 'COUNTER' : 'ALIGNED';
         }
+        s.uiChecklist = computeEntryChecklistForUI(s);
       }
     }
 
@@ -266,7 +297,7 @@
           const key = s.id || (s.symbol + '_' + s.side + '_' + s.triggerCandleTime);
           cache[key] = {
             ...(cache[key] || {}), uid: key, symbol: s.symbol, side: s.side, status: s.status,
-            score: s.score ?? 75, grade: s.grade ?? (s.score >= 82 ? 'A+' : 'A'), setup: s.setup ?? 'ساختاری',
+            score: s.score ?? 75, grade: s.grade ?? (s.score >= 84 ? 'A+' : 'A'), setup: s.setup ?? 'ساختاری',
             entryLow: s.entryLow ?? s.entry, entryHigh: s.entryHigh ?? s.entry, entry: s.entry, stopLoss: s.stop,
             targets: s.targets ?? [], targetHits: s.targetHits ?? [null, null, null],
             createdAt: s.sentAt || s.createdAt, entryTime: s.entryTime ?? null, exitTime: s.exitTime ?? null,
@@ -274,6 +305,7 @@
             observedMfePct: s.observedMfePct ?? 0, observedMaePct: s.observedMaePct ?? 0,
             observationMfePct: s.observationMfePct ?? 0, beyondFinalTargetPct: s.beyondFinalTargetPct ?? 0,
             postMortem: s.postMortem ?? null, liveInsight: s.liveInsight ?? null,
+            entryChecklist: s.entryChecklist ?? null,
             historyBehavior: s.historyBehavior ?? null, btcIntel: s.btcIntel ?? null,
             riskNote: s.riskNote ?? null, reasons: s.reasons ?? [],
             alertHistory: s.alertHistory ?? [], liveAlertsSent: s.liveAlertsSent ?? {},
@@ -289,12 +321,13 @@
           cache[key] = {
             ...prev, uid: key, symbol: c.symbol, side: c.side,
             status: prev.status && FINAL_STATUSES.includes(prev.status) ? prev.status : (prev.status || 'PENDING_ENTRY'),
-            score: c.score ?? 75, grade: c.grade ?? (c.score >= 82 ? 'A+' : 'A'), setup: c.setup ?? 'ساختاری',
+            score: c.score ?? 75, grade: c.grade ?? (c.score >= 84 ? 'A+' : 'A'), setup: c.setup ?? 'ساختاری',
             entryLow: c.entryLow, entryHigh: c.entryHigh,
             entry: c.referenceEntry ?? (c.side === 'LONG' ? c.entryHigh : c.entryLow), stopLoss: c.stopLoss,
             targets: (c.takeProfits || []).map(t => t.price), targetHits: prev.targetHits ?? [null, null, null],
             createdAt: prev.createdAt || c.analyzedAt || new Date().toISOString(), validUntil: c.validUntil,
-            liveInsight: c.liveInsight ?? prev.liveInsight, historyBehavior: c.historyBehavior ?? prev.historyBehavior,
+            liveInsight: c.liveInsight ?? prev.liveInsight, entryChecklist: c.entryChecklist ?? prev.entryChecklist,
+            historyBehavior: c.historyBehavior ?? prev.historyBehavior,
             btcIntel: c.btcIntel ?? prev.btcIntel, riskNote: c.riskNote ?? prev.riskNote, reasons: c.reasons ?? prev.reasons ?? [],
           };
         }
@@ -321,59 +354,45 @@
       const tp2Count = closed.filter(s => s.targetHits?.[1] != null).length;
       const tp3Count = closed.filter(s => s.targetHits?.[2] != null || s.exitReason === 'ALL_TARGETS').length;
 
-      const longs = closed.filter(s => s.side === 'LONG');
-      const shorts = closed.filter(s => s.side === 'SHORT');
-      const longProfits = longs.filter(isProfitableSignal).length;
-      const shortProfits = shorts.filter(isProfitableSignal).length;
+      const longs = closed.filter(s => s.side === 'LONG'), shorts = closed.filter(s => s.side === 'SHORT');
+      const longProfits = longs.filter(isProfitableSignal).length, shortProfits = shorts.filter(isProfitableSignal).length;
       const longNet = longs.reduce((sum, s) => sum + Number(s.netPct || 0), 0);
       const shortNet = shorts.reduce((sum, s) => sum + Number(s.netPct || 0), 0);
       const longTp1 = longs.filter(s => s.targetHits?.[0] != null || Number(s.netPct) > 0).length;
       const shortTp1 = shorts.filter(s => s.targetHits?.[0] != null || Number(s.netPct) > 0).length;
 
-      const aligned = closed.filter(s => s.btcAlignment === 'ALIGNED');
-      const counter = closed.filter(s => s.btcAlignment === 'COUNTER');
-      const alignedProfits = aligned.filter(isProfitableSignal).length;
-      const counterProfits = counter.filter(isProfitableSignal).length;
-      const btcWaveStops = pureLosses.filter(s => s.btcWaveStop).length;
+      const aligned = closed.filter(s => s.btcAlignment === 'ALIGNED'), counter = closed.filter(s => s.btcAlignment === 'COUNTER');
+      const alignedProfits = aligned.filter(isProfitableSignal).length, counterProfits = counter.filter(isProfitableSignal).length;
+      const vipClosed = closed.filter(s => (s.uiChecklist?.passedCount ?? 0) >= 4);
+      const vipWins = vipClosed.filter(isProfitableSignal).length;
 
       return {
         total: items.length, closedCount: closed.length,
-        reachedProfitCount: reachedProfit.length,
-        reachedProfitPct: closed.length ? Math.round((reachedProfit.length / denom) * 100) : 0,
+        reachedProfitCount: reachedProfit.length, reachedProfitPct: closed.length ? Math.round((reachedProfit.length / denom) * 100) : 0,
         lossesCount: pureLosses.length, huntedCount: hunted.length, canceledCount: canceled.length,
-        trueAccuracyCount: reachedProfit.length + hunted.length,
-        trueAccuracyPct: closed.length ? Math.round(((reachedProfit.length + hunted.length) / denom) * 100) : 0,
+        trueAccuracyCount: reachedProfit.length + hunted.length, trueAccuracyPct: closed.length ? Math.round(((reachedProfit.length + hunted.length) / denom) * 100) : 0,
         netPct, netR,
         tp1Pct: closed.length ? Math.round((tp1Count / denom) * 100) : 0,
         tp2Pct: closed.length ? Math.round((tp2Count / denom) * 100) : 0,
         tp3Pct: closed.length ? Math.round((tp3Count / denom) * 100) : 0,
         tp1Count, tp2Count, tp3Count,
-        longsCount: longs.length, longProfits,
-        longProfitPct: longs.length ? Math.round((longProfits / longs.length) * 100) : 0,
+        longsCount: longs.length, longProfits, longProfitPct: longs.length ? Math.round((longProfits / longs.length) * 100) : 0,
         longTp1Pct: longs.length ? Math.round((longTp1 / longs.length) * 100) : 0, longNet,
-        shortsCount: shorts.length, shortProfits,
-        shortProfitPct: shorts.length ? Math.round((shortProfits / shorts.length) * 100) : 0,
+        shortsCount: shorts.length, shortProfits, shortProfitPct: shorts.length ? Math.round((shortProfits / shorts.length) * 100) : 0,
         shortTp1Pct: shorts.length ? Math.round((shortTp1 / shorts.length) * 100) : 0, shortNet,
-        alignedCount: aligned.length, alignedProfits,
-        alignedWinPct: aligned.length ? Math.round((alignedProfits / aligned.length) * 100) : 0,
-        counterCount: counter.length, counterProfits,
-        counterWinPct: counter.length ? Math.round((counterProfits / counter.length) * 100) : 0,
-        btcWaveStops,
+        alignedCount: aligned.length, alignedProfits, alignedWinPct: aligned.length ? Math.round((alignedProfits / aligned.length) * 100) : 0,
+        counterCount: counter.length, counterProfits, counterWinPct: counter.length ? Math.round((counterProfits / counter.length) * 100) : 0,
+        vipClosedCount: vipClosed.length, vipWins, vipWinPct: vipClosed.length ? Math.round((vipWins / vipClosed.length) * 100) : 0,
       };
     }
 
     function renderDailyChart(dailyGroups) {
       const box = document.getElementById('chartContainer');
-      const days = Array.from(dailyGroups.entries())
-        .map(([dateKey, items]) => ({ dateKey, m: computeMetricsForList(items) }))
-        .filter(d => d.m.closedCount > 0)
-        .reverse();
-
-      if (days.length === 0) {
-        box.innerHTML = hTag('[[div style="padding:70px;text-align:center;color:var(--muted);font-size:0.8rem;"]]در انتظار ثبت اولین روز معاملاتی...[[/div]]');
+      const days = Array.from(dailyGroups.entries()).map(([dateKey, items]) => ({ dateKey, m: computeMetricsForList(items) })).filter(d => d.m.closedCount > 0).reverse();
+      if (!days.length) {
+        box.innerHTML = tag('div', 'empty', 'در انتظار ثبت اولین روز معاملاتی...');
         return;
       }
-
       const w = 680, h = 185, padX = 45, padY = 26, baseBottom = h - padY, chartH = baseBottom - 24;
       const stepX = days.length > 1 ? (w - padX * 2) / (days.length - 1) : 0;
       let bars = '', linePts = [], labels = '';
@@ -381,25 +400,18 @@
       days.forEach((d, idx) => {
         const x = days.length === 1 ? w / 2 : padX + idx * stepX;
         const winPct = d.m.reachedProfitPct;
-        const barH = Math.max(5, (winPct / 100) * chartH);
-        const barY = baseBottom - barH;
+        const barH = Math.max(5, (winPct / 100) * chartH), barY = baseBottom - barH;
         const color = winPct >= 50 ? '#10b981' : winPct >= 30 ? '#f59e0b' : '#f43f5e';
-
-        bars += hTag('[[rect x="' + (x - 14) + '" y="' + barY + '" width="28" height="' + barH + '" rx="4" fill="' + color + '" opacity="0.8"]][[title]]' +
-          d.dateKey + ' | سودده: ' + d.m.reachedProfitCount + ' از ' + d.m.closedCount + ' (' + winPct + '%)[[/title]][[/rect]]');
-
-        const cy = baseBottom - (d.m.tp1Pct / 100) * chartH;
-        linePts.push(x + ',' + cy);
-        labels += hTag('[[text x="' + x + '" y="' + (h - 6) + '" fill="#94a3b8" font-size="10" text-anchor="middle"]]' + d.dateKey.slice(5) + '[[/text]]');
-        labels += hTag('[[text x="' + x + '" y="' + (barY - 6) + '" fill="#f1f5f9" font-size="10" font-weight="bold" text-anchor="middle"]]' + winPct + '% (' + d.m.reachedProfitCount + '/' + d.m.closedCount + ')[[/text]]');
+        bars += O + 'rect x="' + (x - 14) + '" y="' + barY + '" width="28" height="' + barH + '" rx="4" fill="' + color + '" opacity="0.8"' + C + O + 'title' + C + d.dateKey + ' | سودده: ' + d.m.reachedProfitCount + '/' + d.m.closedCount + O + '/title' + C + O + '/rect' + C;
+        linePts.push(x + ',' + (baseBottom - (d.m.tp1Pct / 100) * chartH));
+        labels += O + 'text x="' + x + '" y="' + (h - 6) + '" fill="#94a3b8" font-size="10" text-anchor="middle"' + C + d.dateKey.slice(5) + O + '/text' + C;
+        labels += O + 'text x="' + x + '" y="' + (barY - 6) + '" fill="#f1f5f9" font-size="10" font-weight="bold" text-anchor="middle"' + C + winPct + '% (' + d.m.reachedProfitCount + '/' + d.m.closedCount + ')' + O + '/text' + C;
       });
 
-      const poly = linePts.length > 1 ? hTag('[[polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="' + linePts.join(' ') + '" /]]') : '';
-      const dots = linePts.map(pt => { const p = pt.split(','); return hTag('[[circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="#38bdf8" /]]'); }).join('');
-
-      box.innerHTML = hTag('[[svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%"]]' +
-        '[[line x1="0" y1="' + (baseBottom - chartH * 0.5) + '" x2="' + w + '" y2="' + (baseBottom - chartH * 0.5) + '" stroke="rgba(255,255,255,0.1)" stroke-dasharray="4 4" /]]' +
-        bars + poly + dots + labels + '[[/svg]]');
+      const poly = linePts.length > 1 ? O + 'polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="' + linePts.join(' ') + '" /' + C : '';
+      const dots = linePts.map(pt => { const p = pt.split(','); return O + 'circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="#38bdf8" /' + C; }).join('');
+      const midLine = O + 'line x1="0" y1="' + (baseBottom - chartH * 0.5) + '" x2="' + w + '" y2="' + (baseBottom - chartH * 0.5) + '" stroke="rgba(255,255,255,0.1)" stroke-dasharray="4 4" /' + C;
+      box.innerHTML = O + 'svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%"' + C + midLine + bars + poly + dots + labels + O + '/svg' + C;
     }
 
     function updateTopAnalyticsPanels(all) {
@@ -427,13 +439,10 @@
       document.getElementById('shortWinStat').textContent = m.shortProfits + ' از ' + m.shortsCount + ' (' + m.shortProfitPct + '% سودده)';
       document.getElementById('shortNetStat').textContent = 'TP1: ' + m.shortTp1Pct + '% | ' + sSign + m.shortNet.toFixed(1) + '%';
 
-      const wavePct = m.lossesCount ? Math.round((m.btcWaveStops / m.lossesCount) * 100) : 0;
       document.getElementById('btcAlignedStat').textContent = m.alignedProfits + ' از ' + m.alignedCount + ' (' + m.alignedWinPct + '% سودده)';
       document.getElementById('btcCounterStat').textContent = m.counterProfits + ' از ' + m.counterCount + ' (' + m.counterWinPct + '% سودده)';
-      document.getElementById('btcWaveStopStat').textContent = m.btcWaveStops + ' مورد (' + wavePct + '% از کل استاپ‌ها)';
-      document.getElementById('btcBestSide').textContent = m.shortProfitPct >= m.longProfitPct
-        ? 'SHORT هم‌جهت با BTC (' + m.shortProfitPct + '% سودده)'
-        : 'LONG هم‌جهت با BTC (' + m.longProfitPct + '% سودده)';
+      document.getElementById('vipChecklistWinStat').textContent = m.vipWins + ' از ' + m.vipClosedCount + ' (' + m.vipWinPct + '% سودده)';
+      document.getElementById('btcBestSide').textContent = m.shortProfitPct >= m.longProfitPct ? 'SHORT هم‌جهت با BTC (' + m.shortProfitPct + '% سودده)' : 'LONG هم‌جهت با BTC (' + m.longProfitPct + '% سودده)';
     }
 
     function getResolutionSummary(item) {
@@ -446,8 +455,8 @@
       }
       if (item.status === 'CLOSED') {
         const net = Number(item.netPct ?? 0), sign = net >= 0 ? '+' : '';
-        if (item.exitReason === 'ALL_TARGETS' || (net > 0 && hits.length > 0)) {
-          return { badgeClass: 'ok', badgeText: '✅ ' + (hits.length ? highestTp : 'سودده') + ' (' + sign + net.toFixed(2) + '%)', detailText: 'اهداف زده‌شده: ' + highestTp + ' | مدت زمان: ' + duration, duration };
+        if (item.exitReason === 'ALL_TARGETS' || (net > 0 && hits.length > 0) || item.exitReason === 'PROFIT_LOCK_STOP') {
+          return { badgeClass: 'ok', badgeText: '✅ ' + (hits.length ? highestTp : 'قفل سود') + ' (' + sign + net.toFixed(2) + '%)', detailText: 'اهداف زده‌شده: ' + highestTp + ' | مدت زمان: ' + duration, duration };
         }
         if (hits.length > 0) {
           return { badgeClass: 'grade', badgeText: '🎯 ' + highestTp + ' زده شد (برگشت)', detailText: 'به ' + highestTp + ' رسید (سود تا +' + Number(item.observedMfePct || 0).toFixed(2) + '%) طی ' + duration, duration };
@@ -455,7 +464,7 @@
         if (isStopHuntedWinner(item)) {
           return { badgeClass: 'forensic', badgeText: '🪤 استاپ‌هانت -> هدف', detailText: 'پس از ' + duration + ' استاپ خورد اما در پایش ۴۸ ساعته تا +' + Number(item.observationMfePct || 0).toFixed(2) + '% در جهت هدف رشد کرد!', duration };
         }
-        return { badgeClass: 'short', badgeText: '🛑 حد ضرر (' + sign + net.toFixed(2) + '%)', detailText: 'خروج پس از ' + duration + (item.btcWaveStop ? ' ⚠️ (موج دسته‌جمعی BTC)' : ''), duration };
+        return { badgeClass: 'short', badgeText: '🛑 حد ضرر (' + sign + net.toFixed(2) + '%)', detailText: 'خروج پس از ' + duration, duration };
       }
       const activeDur = formatDuration(item.createdAt, null);
       return {
@@ -499,48 +508,57 @@
     function renderSignalRowHtml(item) {
       const isLong = item.side === 'LONG', res = getResolutionSummary(item), isOpen = expandedRows.has(item.uid);
       const tp1 = item.targets?.[0], latestAlert = item.alertHistory?.at(-1)?.text;
+      const chk = item.uiChecklist || computeEntryChecklistForUI(item);
+      const isVip = chk.passedCount >= 4;
+      const chkBadgeClass = chk.passedCount === 5 ? 'gold' : chk.passedCount === 4 ? 'ok' : 'grade';
 
       const tpsHtml = (item.targets || []).map((t, i) =>
-        '[[div class="tp-item ' + (item.targetHits?.[i] ? 'hit' : '') + '"]]' +
-        '[[small]]TP' + (i + 1) + ' ' + (item.targetHits?.[i] ? '✓' : '') + '[[/small]]' +
-        '[[div class="mono"]]' + fmtPrice(t) + '[[/div]]' +
-        '[[small style="color:var(--long)"]]' + fmtPct(item.side, item.entry, t) + '[[/small]][[/div]]'
+        tag('div', 'tp-item ' + (item.targetHits?.[i] ? 'hit' : ''),
+          tag('small', '', 'TP' + (i + 1) + ' ' + (item.targetHits?.[i] ? '✓' : '')) +
+          tag('div', 'mono', fmtPrice(t)) +
+          tag('small', '', fmtPct(item.side, item.entry, t), 'style="color:var(--long)"')
+        )
       ).join('');
 
-      return hTag(
-        '[[div class="sig-row ' + (isLong ? 'long' : 'short') + ' ' + (isOpen ? 'open' : '') + '" id="sig_' + item.uid + '"]]' +
-          '[[div class="sig-summary" onclick="toggleSignalRow(\'' + item.uid + '\',event)"]]' +
-            '[[div class="col-sym"]]#' + item.symbol + (item.btcWaveStop ? ' ₿' : '') + '[[/div]]' +
-            '[[div]][[span class="badge ' + (isLong ? 'long' : 'short') + '"]]' + (isLong ? '🟢 LONG' : '🔴 SHORT') + '[[/span]][[/div]]' +
-            '[[div]][[span class="badge grade"]]' + item.grade + ' (' + Math.round(item.score) + ')[[/span]][[/div]]' +
-            '[[div]][[span class="muted-label"]]ورود:[[/span]][[span class="mono"]]' + fmtPrice(item.entryLow) + '-' + fmtPrice(item.entryHigh) + '[[/span]][[/div]]' +
-            '[[div]][[span class="muted-label"]]TP1:[[/span]][[span class="mono"]]' + fmtPrice(tp1) + '[[/span]] [[small style="color:var(--long)"]]' + fmtPct(item.side, item.entry, tp1) + '[[/small]][[/div]]' +
-            '[[div]][[span class="badge ' + res.badgeClass + '"]]' + res.badgeText + '[[/span]][[/div]]' +
-            '[[button class="toggle-btn" onclick="toggleSignalRow(\'' + item.uid + '\',event)"]]جزئیات 🔽[[/button]]' +
-          '[[/div]]' +
-          '[[div class="sig-details"]]' +
-            (latestAlert ? '[[div class="alert-box"]]' + latestAlert + '[[/div]]' : '') +
-            '[[div class="details-grid"]]' +
-              '[[div class="box"]]' +
-                '[[div class="box-title"]][[span]]🎯 سطوح و اهداف قیمتی[[/span]][[span]]ستاپ: ' + item.setup + '[[/span]][[/div]]' +
-                '[[div]]• ورود: [[span class="mono"]]' + fmtPrice(item.entryLow) + '[[/span]] تا [[span class="mono"]]' + fmtPrice(item.entryHigh) + '[[/span]] | حد ضرر: [[span class="mono" style="color:var(--short)"]]' + fmtPrice(item.stopLoss) + ' (' + fmtPct(item.side, item.entry, item.stopLoss) + ')[[/span]][[/div]]' +
-                '[[div]]• نتیجه و مدت: ' + res.detailText + '[[/div]]' +
-                '[[div class="tp-grid"]]' + tpsHtml + '[[/div]]' +
-              '[[/div]]' +
-              '[[div class="box"]]' +
-                '[[div class="box-title"]][[span]]🧠 تحلیل حرکت و تأثیر بیت‌کوین[[/span]][[span]]⏱ ' + res.duration + '[[/span]][[/div]]' +
-                '[[div]]• بیشترین سود در زمان باز بودن (MFE): [[span class="mono" style="color:var(--long)"]]+' + Number(item.observedMfePct || 0).toFixed(2) + '%[[/span]] | حرکت ۴۸ ساعته: [[span class="mono" style="color:var(--purple)"]]+' + Number(item.observationMfePct || 0).toFixed(2) + '%[[/span]][[/div]]' +
-                '[[div]]• نسبت به BTC: ' + (item.btcAlignment === 'COUNTER' ? '⚠️ خلاف جهت روند بیت‌کوین' : '✅ هم‌راستا با شرایط بیت‌کوین') + (item.btcWaveStop ? ' (استاپ در موج دسته‌جمعی BTC)' : '') + '[[/div]]' +
-                (item.reasons?.length ? '[[div]]• دلایل: ' + item.reasons.join(' • ') + '[[/div]]' : '') +
-                '[[div style="margin-top:8px;display:flex;gap:8px;"]]' +
-                  '[[a class="btn" target="_blank" href="https://www.gate.io/futures/USDT/' + item.symbol + '"]]📊 چارت Gate.io[[/a]]' +
-                  '[[a class="btn btn-ghost" target="_blank" href="https://www.tradingview.com/chart/?symbol=GATEIO:' + item.symbol.replace('_', '') + '.P"]]📈 TradingView[[/a]]' +
-                '[[/div]]' +
-              '[[/div]]' +
-            '[[/div]]' +
-          '[[/div]]' +
-        '[[/div]]'
+      const chkItemsHtml = (chk.items || []).map(c => tag('div', '', (c.passed ? '✅ ' : '❌ ') + c.label)).join('');
+
+      const summaryHtml = tag('div', 'sig-summary',
+        tag('div', 'col-sym', (chk.passedCount === 5 ? '👑 ' : '') + '#' + item.symbol) +
+        tag('div', '', tag('span', 'badge ' + (isLong ? 'long' : 'short'), isLong ? '🟢 LONG' : '🔴 SHORT')) +
+        tag('div', '', tag('span', 'badge ' + chkBadgeClass, chk.badgeLabel)) +
+        tag('div', '', tag('span', 'muted-label', 'ورود:') + tag('span', 'mono', fmtPrice(item.entryLow) + '-' + fmtPrice(item.entryHigh))) +
+        tag('div', '', tag('span', 'muted-label', 'TP1:') + tag('span', 'mono', fmtPrice(tp1)) + ' ' + tag('small', '', fmtPct(item.side, item.entry, tp1), 'style="color:var(--long)"')) +
+        tag('div', '', tag('span', 'badge ' + res.badgeClass, res.badgeText)) +
+        tag('button', 'toggle-btn', 'جزئیات 🔽', 'onclick="toggleSignalRow(\'' + item.uid + '\',event)"'),
+        'onclick="toggleSignalRow(\'' + item.uid + '\',event)"'
       );
+
+      const box1 = tag('div', 'box',
+        tag('div', 'box-title', tag('span', '', '🎯 سطوح و اهداف قیمتی') + tag('span', '', 'ستاپ: ' + item.setup + ' (' + Math.round(item.score) + ')')) +
+        tag('div', '', '• ورود: ' + tag('span', 'mono', fmtPrice(item.entryLow)) + ' تا ' + tag('span', 'mono', fmtPrice(item.entryHigh)) + ' | حد ضرر: ' + tag('span', 'mono', fmtPrice(item.stopLoss) + ' (' + fmtPct(item.side, item.entry, item.stopLoss) + ')', 'style="color:var(--short)"')) +
+        tag('div', '', '• نتیجه و مدت: ' + res.detailText) +
+        tag('div', 'tp-grid', tpsHtml)
+      );
+
+      const links = tag('div', '',
+        tag('a', 'btn', '📊 چارت Gate.io', 'target="_blank" href="https://www.gate.io/futures/USDT/' + item.symbol + '"') + ' ' +
+        tag('a', 'btn btn-ghost', '📈 TradingView', 'target="_blank" href="https://www.tradingview.com/chart/?symbol=GATEIO:' + item.symbol.replace('_', '') + '.P"'),
+        'style="margin-top:8px;display:flex;gap:8px;"'
+      );
+
+      const box2 = tag('div', 'box',
+        tag('div', 'box-title', tag('span', '', '👑 چک‌لیست ۵ شرط طلایی ورود (' + chk.matchPct + '٪ مناسب ورود)') + tag('span', '', '⏱ ' + res.duration)) +
+        tag('div', 'checklist-grid', chkItemsHtml) +
+        tag('div', '', '• بیشترین سود باز (MFE): ' + tag('span', 'mono', '+' + Number(item.observedMfePct || 0).toFixed(2) + '%', 'style="color:var(--long)"') + ' | حرکت ۴۸ ساعته: ' + tag('span', 'mono', '+' + Number(item.observationMfePct || 0).toFixed(2) + '%', 'style="color:var(--purple)"'), 'style="margin-top:6px;border-top:1px dashed var(--border);padding-top:5px;"') +
+        links
+      );
+
+      const detailsHtml = tag('div', 'sig-details',
+        (latestAlert ? tag('div', 'alert-box', latestAlert) : '') +
+        tag('div', 'details-grid', box1 + box2)
+      );
+
+      return tag('div', 'sig-row ' + (isLong ? 'long' : 'short') + (isVip ? ' vip-pick' : '') + (isOpen ? ' open' : ''), summaryHtml + detailsHtml, 'id="sig_' + item.uid + '"');
     }
 
     function renderView() {
@@ -561,7 +579,7 @@
       if (currentFilter === 'DAILY_HISTORY') {
         const filteredResolved = resolvedAll.filter(s => !query || s.symbol.toUpperCase().includes(query));
         if (!filteredResolved.length) {
-          container.innerHTML = hTag('[[div class="empty"]]هنوز سیگنالی تعیین تکلیف نشده است.[[/div]]');
+          container.innerHTML = tag('div', 'empty', 'هنوز سیگنالی تعیین تکلیف نشده است.');
           return;
         }
         const groups = new Map();
@@ -571,76 +589,67 @@
           groups.get(dk).push(item);
         }
 
-        let html = '[[div class="list-container"]]';
+        let rowsHtml = '';
         for (const [dateKey, items] of groups.entries()) {
           const dm = computeMetricsForList(items);
           const sign = dm.netPct >= 0 ? '+' : '';
           const isDayOpen = expandedDays.has(dateKey);
 
-          html +=
-            '[[div class="day-row ' + (dm.reachedProfitPct >= 50 || dm.netPct >= 0 ? 'pos' : 'neg') + ' ' + (isDayOpen ? 'open' : '') + '" id="day_' + dateKey + '"]]' +
-              '[[div class="day-summary" onclick="toggleDayRow(\'' + dateKey + '\',event)"]]' +
-                '[[div class="col-sym"]]📅 ' + formatShortPersianDate(dateKey) + '[[/div]]' +
-                '[[div]][[span class="badge setup"]]بسته: ' + dm.closedCount + ' | کنسل: ' + dm.canceledCount + '[[/span]][[/div]]' +
-                '[[div]][[span class="badge ' + (dm.reachedProfitPct >= 50 ? 'ok' : 'grade') + '"]]✅ سودده: ' + dm.reachedProfitCount + ' از ' + dm.closedCount + ' (' + dm.reachedProfitPct + '%)[[/span]][[/div]]' +
-                '[[div]]' +
-                  '[[span class="muted-label"]]اهداف:[[/span]]' +
-                  '[[span class="mono" style="color:var(--long)"]]T1:' + dm.tp1Count + '(' + dm.tp1Pct + '%)[[/span]] • ' +
-                  '[[span class="mono" style="color:var(--cyan)"]]T2:' + dm.tp2Count + '(' + dm.tp2Pct + '%)[[/span]] • ' +
-                  '[[span class="mono" style="color:var(--purple)"]]T3:' + dm.tp3Count + '(' + dm.tp3Pct + '%)[[/span]]' +
-                '[[/div]]' +
-                '[[div]]' +
-                  '[[span style="color:var(--long)"]]L:' + dm.longProfits + '/' + dm.longsCount + '(' + dm.longProfitPct + '%)[[/span]] | ' +
-                  '[[span style="color:var(--short)"]]S:' + dm.shortProfits + '/' + dm.shortsCount + '(' + dm.shortProfitPct + '%)[[/span]]' +
-                '[[/div]]' +
-                '[[div]][[span class="badge ' + (dm.netPct >= 0 ? 'ok' : 'short') + '"]]بازده: ' + sign + dm.netPct.toFixed(1) + '%[[/span]][[/div]]' +
-                '[[button class="toggle-btn" onclick="toggleDayRow(\'' + dateKey + '\',event)"]]جزئیات روز 🔽[[/button]]' +
-              '[[/div]]' +
-              '[[div class="day-details"]]' +
-                '[[div class="day-analytics-bar"]]' +
-                  '[[div]]🎯 تفکیک اهداف روز: TP1: ' + dm.tp1Count + ' ارز (' + dm.tp1Pct + '%) | TP2: ' + dm.tp2Count + ' ارز (' + dm.tp2Pct + '%) | فول‌تارگت TP3: ' + dm.tp3Count + ' ارز (' + dm.tp3Pct + '%) | 🪤 استاپ‌هانتِ سودده: ' + dm.huntedCount + ' (دقت واقعی جهت: ' + dm.trueAccuracyPct + '%)[[/div]]' +
-                  '[[div]]⚖️ مقایسه LONG و SHORT: 🟢 LONG: ' + dm.longProfits + ' سودده از ' + dm.longsCount + ' (' + dm.longProfitPct + '%) | 🔴 SHORT: ' + dm.shortProfits + ' سودده از ' + dm.shortsCount + ' (' + dm.shortProfitPct + '%)[[/div]]' +
-                  '[[div]]₿ تأثیر بیت‌کوین در این روز: هم‌جهت با BTC: ' + dm.alignedProfits + '/' + dm.alignedCount + ' سودده (' + dm.alignedWinPct + '%) | خلاف جهت BTC: ' + dm.counterProfits + '/' + dm.counterCount + ' سودده (' + dm.counterWinPct + '%) | استاپ موج دسته‌جمعی BTC: ' + dm.btcWaveStops + ' مورد[[/div]]' +
-                '[[/div]]' +
-                '[[div class="list-container"]]' + items.map(renderSignalRowHtml).join('') + '[[/div]]' +
-              '[[/div]]' +
-            '[[/div]]';
+          const daySum = tag('div', 'day-summary',
+            tag('div', 'col-sym', '📅 ' + formatShortPersianDate(dateKey)) +
+            tag('div', '', tag('span', 'badge setup', 'بسته: ' + dm.closedCount + ' | کنسل: ' + dm.canceledCount)) +
+            tag('div', '', tag('span', 'badge ' + (dm.reachedProfitPct >= 50 ? 'ok' : 'grade'), '✅ سودده: ' + dm.reachedProfitCount + ' از ' + dm.closedCount + ' (' + dm.reachedProfitPct + '%)')) +
+            tag('div', '', tag('span', 'muted-label', 'اهداف:') + tag('span', 'mono', 'T1:' + dm.tp1Count + '(' + dm.tp1Pct + '%)', 'style="color:var(--long)"') + ' • ' + tag('span', 'mono', 'T2:' + dm.tp2Count + '(' + dm.tp2Pct + '%)', 'style="color:var(--cyan)"') + ' • ' + tag('span', 'mono', 'T3:' + dm.tp3Count + '(' + dm.tp3Pct + '%)', 'style="color:var(--purple)"')) +
+            tag('div', '', tag('span', '', 'L:' + dm.longProfits + '/' + dm.longsCount + '(' + dm.longProfitPct + '%)', 'style="color:var(--long)"') + ' | ' + tag('span', '', 'S:' + dm.shortProfits + '/' + dm.shortsCount + '(' + dm.shortProfitPct + '%)', 'style="color:var(--short)"')) +
+            tag('div', '', tag('span', 'badge ' + (dm.netPct >= 0 ? 'ok' : 'short'), 'بازده: ' + sign + dm.netPct.toFixed(1) + '%')) +
+            tag('button', 'toggle-btn', 'جزئیات روز 🔽', 'onclick="toggleDayRow(\'' + dateKey + '\',event)"'),
+            'onclick="toggleDayRow(\'' + dateKey + '\',event)"'
+          );
+
+          const dayBar = tag('div', 'day-analytics-bar',
+            tag('div', '', '🎯 تفکیک اهداف روز: TP1: ' + dm.tp1Count + ' (' + dm.tp1Pct + '%) | TP2: ' + dm.tp2Count + ' (' + dm.tp2Pct + '%) | TP3: ' + dm.tp3Count + ' (' + dm.tp3Pct + '%) | 👑 برد سیگنال‌های ۴ و ۵ شرط: ' + dm.vipWins + '/' + dm.vipClosedCount + ' (' + dm.vipWinPct + '%)') +
+            tag('div', '', '⚖️ مقایسه LONG و SHORT: 🟢 LONG: ' + dm.longProfits + '/' + dm.longsCount + ' (' + dm.longProfitPct + '%) | 🔴 SHORT: ' + dm.shortProfits + '/' + dm.shortsCount + ' (' + dm.shortProfitPct + '%)') +
+            tag('div', '', '₿ تأثیر بیت‌کوین: هم‌جهت با BTC: ' + dm.alignedProfits + '/' + dm.alignedCount + ' (' + dm.alignedWinPct + '%) | خلاف جهت BTC: ' + dm.counterProfits + '/' + dm.counterCount + ' (' + dm.counterWinPct + '%)')
+          );
+
+          const dayDet = tag('div', 'day-details', dayBar + tag('div', 'list-container', items.map(renderSignalRowHtml).join('')));
+          rowsHtml += tag('div', 'day-row ' + (dm.reachedProfitPct >= 50 || dm.netPct >= 0 ? 'pos' : 'neg') + (isDayOpen ? ' open' : ''), daySum + dayDet, 'id="day_' + dateKey + '"');
         }
-        html += '[[/div]]';
-        container.innerHTML = hTag(html);
+        container.innerHTML = tag('div', 'list-container', rowsHtml);
         return;
       }
 
       if (currentFilter === 'NEAR_MISS') {
         const misses = (latestScan?.nearMisses || []).filter(m => !query || m.symbol.includes(query));
         container.innerHTML = misses.length
-          ? hTag('[[div class="list-container"]]' + misses.map(m =>
-              '[[div class="sig-row ' + (m.side === 'LONG' ? 'long' : 'short') + '"]][[div class="sig-summary"]]' +
-              '[[div class="col-sym"]]#' + m.symbol + '[[/div]]' +
-              '[[div]][[span class="badge ' + (m.side === 'LONG' ? 'long' : 'short') + '"]]' + m.side + '[[/span]][[/div]]' +
-              '[[div]][[span class="badge grade"]]امتیاز ' + m.score + '/' + m.required + '[[/span]][[/div]]' +
-              '[[div style="grid-column:span 3;color:var(--muted);"]]در آستانه صدور سیگنال[[/div]]' +
-              '[[a class="btn" target="_blank" href="https://www.gate.io/futures/USDT/' + m.symbol + '"]]📈 چارت[[/a]][[/div]][[/div]]'
-            ).join('') + '[[/div]]')
-          : hTag('[[div class="empty"]]موردی در آستانه سیگنال نیست.[[/div]]');
+          ? tag('div', 'list-container', misses.map(m =>
+              tag('div', 'sig-row ' + (m.side === 'LONG' ? 'long' : 'short'),
+                tag('div', 'sig-summary',
+                  tag('div', 'col-sym', '#' + m.symbol) +
+                  tag('div', '', tag('span', 'badge ' + (m.side === 'LONG' ? 'long' : 'short'), m.side)) +
+                  tag('div', '', tag('span', 'badge grade', 'امتیاز ' + m.score + '/' + m.required)) +
+                  tag('div', '', 'در آستانه صدور سیگنال', 'style="grid-column:span 3;color:var(--muted);"') +
+                  tag('a', 'btn', '📈 چارت', 'target="_blank" href="https://www.gate.io/futures/USDT/' + m.symbol + '"')
+                )
+              )
+            ).join(''))
+          : tag('div', 'empty', 'موردی در آستانه سیگنال نیست.');
         return;
       }
 
       if (currentFilter === 'FORENSIC_HUNTED') {
         const fl = resolvedAll.filter(s => (!query || s.symbol.includes(query)) && isStopHuntedWinner(s));
-        container.innerHTML = fl.length
-          ? hTag('[[div class="list-container"]]') + fl.map(renderSignalRowHtml).join('') + hTag('[[/div]]')
-          : hTag('[[div class="empty"]]موردی یافت نشد.[[/div]]');
+        container.innerHTML = fl.length ? tag('div', 'list-container', fl.map(renderSignalRowHtml).join('')) : tag('div', 'empty', 'موردی یافت نشد.');
         return;
       }
 
       let activeList = all.filter(s => !FINAL_STATUSES.includes(s.status) && (!query || s.symbol.includes(query)));
       if (currentFilter === 'RADAR_ALERTS') activeList = activeList.filter(s => Object.keys(s.liveAlertsSent || {}).length > 0);
-      else if (currentFilter === 'GRADE_A_PLUS') activeList = activeList.filter(s => s.grade === 'A+' || s.score >= 82);
+      else if (currentFilter === 'VIP_5_OF_5') {
+        activeList = activeList.filter(s => (s.uiChecklist?.passedCount ?? 0) >= 4).sort((a, b) => (b.uiChecklist?.passedCount ?? 0) - (a.uiChecklist?.passedCount ?? 0));
+      }
 
-      container.innerHTML = activeList.length
-        ? hTag('[[div class="list-container"]]') + activeList.map(renderSignalRowHtml).join('') + hTag('[[/div]]')
-        : hTag('[[div class="empty"]]سیگنال فعالی با این فیلتر وجود ندارد.[[/div]]');
+      container.innerHTML = activeList.length ? tag('div', 'list-container', activeList.map(renderSignalRowHtml).join('')) : tag('div', 'empty', 'سیگنال فعالی با این فیلتر وجود ندارد.');
     }
 
     async function copyReportForAI() {
@@ -651,7 +660,8 @@
         const stopPct = s.entry > 0 && s.stopLoss > 0 ? +(Math.abs((s.entry - s.stopLoss) / s.entry) * 100).toFixed(2) : 0;
         const tp1Pct = s.entry > 0 && tp1 > 0 ? +(Math.abs((tp1 - s.entry) / s.entry) * 100).toFixed(2) : 0;
         const hitsStr = (s.targetHits || []).map((h, i) => (h ? 'T' + (i + 1) : '')).filter(Boolean).join(',') || 'none';
-        lines.push([s.symbol, s.side, s.setup, Math.round(s.score || 0), s.status, s.exitReason || '—', s.netPct != null ? +Number(s.netPct).toFixed(2) : '—', stopPct + '%', tp1Pct + '%', +(s.observedMfePct || 0).toFixed(2) + '%', +(s.observationMfePct || 0).toFixed(2) + '%', hitsStr].join('|'));
+        const rules = (s.uiChecklist?.passedCount ?? 0) + '/5';
+        lines.push([s.symbol, s.side, s.setup, Math.round(s.score || 0), rules, s.status, s.exitReason || '—', s.netPct != null ? +Number(s.netPct).toFixed(2) : '—', stopPct + '%', tp1Pct + '%', +(s.observedMfePct || 0).toFixed(2) + '%', +(s.observationMfePct || 0).toFixed(2) + '%', hitsStr].join('|'));
       }
       const full = lines.join('\n');
       document.getElementById('aiReportText').value = full;
@@ -685,4 +695,4 @@
     setInterval(loadAllData, 25000);
   </script>
 </body>
-</html>
+  </html>
