@@ -1,203 +1,37 @@
 {
-  "updatedAt": "2026-11-29T10:25:28.569Z",
+  "updatedAt": "2026-11-29T10:28:57.688Z",
   "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 41.8,
-    "rsi15m": 21.2,
+    "rsi15m": 20.2,
     "adx4h": 19,
     "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
   },
   "stats": {
     "active": 970,
-    "liquid": 55,
-    "scanned": 55,
-    "success": 55,
+    "liquid": 56,
+    "scanned": 56,
+    "success": 56,
     "failed": 0,
-    "candidates": 1,
+    "candidates": 0,
     "longCandidates": 0,
-    "shortCandidates": 1,
-    "durationMs": 14869,
-    "newSignalsSent": 1,
-    "liveRadarUpdatesSent": 0,
+    "shortCandidates": 0,
+    "durationMs": 15010,
+    "newSignalsSent": 0,
+    "liveRadarUpdatesSent": 1,
     "trackedRecords": 447
   },
-  "rankedCandidates": [
-    {
-      "symbol": "PEOPLE_USDT",
-      "contract": "PEOPLE_USDT",
-      "side": "SHORT",
-      "setup": "EarlyIgnition",
-      "isIntrabar": true,
-      "intrabarProgressPct": 68,
-      "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
-      "status": "SHORT_ENTRY",
-      "statusLabel": "SHORT EarlyIgnition",
-      "price": 0.004743,
-      "entryLow": 0.004736101122517121,
-      "entryHigh": 0.004781327097127103,
-      "referenceEntry": 0.004743,
-      "entry": {
-        "low": 0.004736101122517121,
-        "high": 0.004781327097127103,
-        "price": 0.004743
-      },
-      "stopLoss": 0.00488771706802617,
-      "stopLossPct": -3.05,
-      "tp1": 0.00459857418013697,
-      "tp2": 0.00442,
-      "tp3": 0.004277302289118871,
-      "tp1Pct": 3.05,
-      "tp2Pct": 6.81,
-      "tp3Pct": 9.82,
-      "takeProfits": [
-        {
-          "level": 1,
-          "price": 0.00459857418013697,
-          "zoneLow": 0.00459857418013697,
-          "zoneHigh": 0.00459857418013697,
-          "source": "MAJOR_PIVOT",
-          "timeframes": [
-            "15m",
-            "4h"
-          ],
-          "touches": 2,
-          "pct": 3.05,
-          "rrNet": 0.89
-        },
-        {
-          "level": 2,
-          "price": 0.00442,
-          "zoneLow": 0.00442,
-          "zoneHigh": 0.00442,
-          "source": "MAJOR_PIVOT",
-          "timeframes": [
-            "4h"
-          ],
-          "touches": 2,
-          "pct": 6.81,
-          "rrNet": 2.05
-        },
-        {
-          "level": 3,
-          "price": 0.004277302289118871,
-          "zoneLow": 0.004277302289118871,
-          "zoneHigh": 0.004277302289118871,
-          "source": "STRUCTURAL_R",
-          "timeframes": [
-            "4h"
-          ],
-          "touches": 1,
-          "pct": 9.82,
-          "rrNet": 2.98
-        }
-      ],
-      "targetCount": 3,
-      "riskRewardToTp1": 0.89,
-      "riskRewardToTp2": 2.05,
-      "rr": 2.05,
-      "rsi15": 39.3,
-      "rsi4h": 48.6,
-      "adx4h": 20.1,
-      "volumeRatio15m": 1.94,
-      "fundingRate": -0.000238,
-      "isSqueezeFuel": false,
-      "change24h": -2.43,
-      "quoteVolume24h": 1692636,
-      "triggerCandleTime": "2026-11-29T10:15:00.000Z",
-      "analyzedAt": "2026-11-29T10:25:12.790Z",
-      "validUntil": "2026-11-29T12:00:00.000Z",
-      "riskNote": null,
-      "reasons": [
-        "آغاز حرکت انفجاری",
-        "انفجار حجم از فشردگی",
-        "شتاب حجم 1.9x"
-      ],
-      "historyBehavior": {
-        "resiliencePct": 48,
-        "beta": 1.47,
-        "alpha4h": 1.55,
-        "whenBtcBullish": "اهرم 1.47x نسبت به صعود BTC",
-        "whenBtcBearish": "مقاومت 48% در برابر ریزش‌های گذشته BTC",
-        "whenBtcNeutral": "آلفای ۴ ساعته: 1.55% نسبت به BTC"
-      },
-      "btcIntel": {
-        "regime": "BEARISH",
-        "regimeFa": "نزولی (Bearish)",
-        "rsi4h": 41.8,
-        "rsi15m": 21.2,
-        "adx4h": 19,
-        "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
-      },
-      "score": 83,
-      "rankScore": 83,
-      "scoreBreakdown": {
-        "trend": 22,
-        "setup": 26,
-        "trigger": 17,
-        "candleVolume": 12,
-        "liveFlow": 0,
-        "firstTargetRR": 6,
-        "squeezeBonus": 0,
-        "alphaBonus": 0
-      },
-      "costAssumptions": {
-        "feeRatePerSide": 0.0006,
-        "slippageRatePerSide": 0.0003,
-        "fundingIncludedInRR": false
-      },
-      "grade": "A+",
-      "recent3m": {
-        "available": true,
-        "sampleComplete": true,
-        "sampleTruncated": false,
-        "tradesObserved": 0,
-        "buyNotional": 0,
-        "sellNotional": 0,
-        "buySharePct": null,
-        "sellSharePct": null,
-        "netDelta": 0,
-        "windowEnd": "2026-11-29T10:25:00.000Z"
-      },
-      "volume": {
-        "recent3m": {
-          "available": true,
-          "sampleComplete": true,
-          "sampleTruncated": false,
-          "tradesObserved": 0,
-          "buyNotional": 0,
-          "sellNotional": 0,
-          "buySharePct": null,
-          "sellSharePct": null,
-          "netDelta": 0,
-          "windowEnd": "2026-11-29T10:25:00.000Z"
-        }
-      },
-      "dataQuality": {
-        "recent3mComplete": true
-      },
-      "tradesObserved": 0,
-      "liveInsight": {
-        "confidencePct": 78,
-        "manipulationStatus": "🛡️ ساختار تایید شده؛ حد ضرر با فاصله امن از شدوهای بازارگردان تنظیم شد.",
-        "movePhase": "⚡ [شکار در کندل جاری] 🚀 آماده حرکت اصلی به سمت اهداف",
-        "entryInstruction": "🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.",
-        "targetProjection": "📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود."
-      },
-      "lastCheckedPrice": 0.00474,
-      "priceCheckedAt": "2026-11-29T10:25:26.650Z",
-      "rank": 1
-    }
-  ],
+  "rankedCandidates": [],
   "nearMisses": [],
   "filterStats": {
     "LONG": {
-      "BTC_15M_DUMPING_NOW": 54
+      "BTC_15M_DUMPING_NOW": 55
     },
     "SHORT": {
-      "RSI_OVERSOLD": 27,
+      "RSI_OVERSOLD": 28,
       "STRONG_VS_BTC": 2,
       "COIN_4H_TREND": 17,
       "FUNDING_CROWDED": 1,
