@@ -2210633,6 +2210633,174 @@
       "scoreRaw": 97,
       "timestamp": "2026-11-29T01:34:40.488Z",
       "recordType": "SCANNER_CANDIDATE"
+    },
+    {
+      "symbol": "ZEC_USDT",
+      "contract": "ZEC_USDT",
+      "side": "SHORT",
+      "setup": "LiquiditySweep",
+      "isIntrabar": false,
+      "intrabarProgressPct": 100,
+      "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
+      "status": "SHORT_ENTRY",
+      "statusLabel": "SHORT LiquiditySweep",
+      "price": 720.15,
+      "entryLow": 719.7158784524455,
+      "entryHigh": 721.8382504627118,
+      "referenceEntry": 720.15,
+      "entry": {
+        "low": 719.7158784524455,
+        "high": 721.8382504627118,
+        "price": 720.15
+      },
+      "stopLoss": 730.592175,
+      "stopLossPct": -1.45,
+      "tp1": 708.368346,
+      "tp2": 698.2394362499999,
+      "tp3": 672.99,
+      "tp1Pct": 1.64,
+      "tp2Pct": 3.04,
+      "tp3Pct": 6.55,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 708.368346,
+          "zoneLow": 708.368346,
+          "zoneHigh": 708.368346,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "15m",
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 1.64,
+          "rrNet": 0.89
+        },
+        {
+          "level": 2,
+          "price": 698.2394362499999,
+          "zoneLow": 698.2394362499999,
+          "zoneHigh": 698.2394362499999,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 3.04,
+          "rrNet": 1.76
+        },
+        {
+          "level": 3,
+          "price": 672.99,
+          "zoneLow": 672.99,
+          "zoneHigh": 672.99,
+          "source": "STRUCTURAL_R",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 1,
+          "pct": 6.55,
+          "rrNet": 3.91
+        }
+      ],
+      "targetCount": 3,
+      "riskRewardToTp1": 0.89,
+      "riskRewardToTp2": 1.76,
+      "rr": 1.76,
+      "rsi15": 54.6,
+      "rsi4h": 44.7,
+      "adx4h": 22.6,
+      "volumeRatio15m": 1.44,
+      "fundingRate": -0.0000628,
+      "isSqueezeFuel": false,
+      "change24h": -4.94,
+      "quoteVolume24h": 85990722,
+      "triggerCandleTime": "2026-11-29T01:15:00.000Z",
+      "analyzedAt": "2026-11-29T01:37:45.198Z",
+      "validUntil": "2026-11-29T03:00:00.000Z",
+      "riskNote": null,
+      "reasons": [
+        "شکار استاپ در سطح ماژور",
+        "جمع‌آوری نقدینگی (Stop Hunt) + شدو برگشتی نزولی",
+        "شتاب حجم 1.4x"
+      ],
+      "historyBehavior": {
+        "resiliencePct": 75,
+        "beta": 2.73,
+        "alpha4h": 1.02,
+        "whenBtcBullish": "اهرم 2.73x نسبت به صعود BTC",
+        "whenBtcBearish": "مقاومت 75% در برابر ریزش‌های گذشته BTC",
+        "whenBtcNeutral": "آلفای ۴ ساعته: 1.02% نسبت به BTC"
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "نزولی (Bearish)",
+        "rsi4h": 41.4,
+        "rsi15m": 36.5,
+        "adx4h": 18.6,
+        "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
+      },
+      "score": 97,
+      "rankScore": 97,
+      "scoreBreakdown": {
+        "trend": 30,
+        "setup": 28,
+        "trigger": 25,
+        "candleVolume": 8,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 0
+      },
+      "costAssumptions": {
+        "feeRatePerSide": 0.0006,
+        "slippageRatePerSide": 0.0003,
+        "fundingIncludedInRR": false
+      },
+      "grade": "A+",
+      "recent3m": {
+        "available": true,
+        "sampleComplete": false,
+        "sampleTruncated": true,
+        "tradesObserved": 0,
+        "buyNotional": 0,
+        "sellNotional": 0,
+        "buySharePct": null,
+        "sellSharePct": null,
+        "netDelta": 0,
+        "windowEnd": "2026-11-29T01:37:00.000Z"
+      },
+      "volume": {
+        "recent3m": {
+          "available": true,
+          "sampleComplete": false,
+          "sampleTruncated": true,
+          "tradesObserved": 0,
+          "buyNotional": 0,
+          "sellNotional": 0,
+          "buySharePct": null,
+          "sellSharePct": null,
+          "netDelta": 0,
+          "windowEnd": "2026-11-29T01:37:00.000Z"
+        }
+      },
+      "dataQuality": {
+        "recent3mComplete": false
+      },
+      "tradesObserved": 0,
+      "liveInsight": {
+        "confidencePct": 91,
+        "manipulationStatus": "✅ کلک بازارگردان (Stop Hunt) انجام شده؛ حد ضرر پشت ساختار امن قرار گرفت.",
+        "movePhase": "🔒 [کلوز ۱۵ دقیقه] 🚀 آماده حرکت اصلی به سمت اهداف",
+        "entryInstruction": "🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.",
+        "targetProjection": "📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود."
+      },
+      "lastCheckedPrice": 719.94,
+      "priceCheckedAt": "2026-11-29T01:38:00.161Z",
+      "rank": 1,
+      "scoreRaw": 97,
+      "timestamp": "2026-11-29T01:38:00.571Z",
+      "recordType": "SCANNER_CANDIDATE"
     }
   ],
   "summaries": {
@@ -2220527,10 +2220695,10 @@
       "lowestPrice": 695.87,
       "bestRank": 1,
       "bestScore": 100,
-      "observations": 39,
+      "observations": 40,
       "maxFavorableObservedPct": 0,
-      "lastSeenAt": "2026-11-29T01:34:40.488Z",
-      "lastPrice": 722.36,
+      "lastSeenAt": "2026-11-29T01:38:00.571Z",
+      "lastPrice": 719.94,
       "lastScore": 97
     },
     "AMD_USDT:SHORT": {
@@ -2225013,7 +2225181,7 @@
       "side": "SHORT",
       "score": 97,
       "rank": 1,
-      "updatedAt": "2026-11-29T01:34:40.488Z"
+      "updatedAt": "2026-11-29T01:38:00.571Z"
     },
     "AMD_USDT:SHORT": {
       "symbol": "AMD_USDT",
@@ -2239317,12 +2239485,12 @@
     }
   },
   "scanMeta": {
-    "timestamp": "2026-11-29T01:34:40.488Z",
+    "timestamp": "2026-11-29T01:38:00.571Z",
     "candidateCount": 1,
     "ranks": {
       "ZEC_USDT:SHORT": 1
     }
   },
-  "updatedAt": "2026-11-29T01:34:40.488Z",
+  "updatedAt": "2026-11-29T01:38:00.571Z",
   "schemaVersion": 2
 }
