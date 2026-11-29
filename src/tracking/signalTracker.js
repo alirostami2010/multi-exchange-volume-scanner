@@ -90,17 +90,10 @@ export function canRegister(state, candidate, strategy) {
   if (activeSignals.some(s => s.symbol === candidate.symbol && s.side === candidate.side)) {
     return false;
   }
-
-  if (isStrongSignal(candidate)) {
-    return true;
-  }
+  if (isStrongSignal(candidate)) return true;
 
   const activeWeakCount = activeSignals.filter(s => !isStrongSignal(s)).length;
-  if (activeWeakCount >= MAX_WEAK_SIGNALS) {
-    return false;
-  }
-
-  return true;
+  return activeWeakCount < MAX_WEAK_SIGNALS;
 }
 
 export function createSignal(candidate, strategy, config = {}) {
@@ -113,12 +106,8 @@ export function createSignal(candidate, strategy, config = {}) {
 
   const weights =
     targets.length === 3
-      ? proProtectionEnabled
-        ? [0.5, 0.3, 0.2]
-        : [0.4, 0.4, 0.2]
-      : targets.length === 2
-      ? [0.5, 0.5]
-      : [1];
+      ? proProtectionEnabled ? [0.5, 0.3, 0.2] : [0.4, 0.4, 0.2]
+      : targets.length === 2 ? [0.5, 0.5] : [1];
 
   if (
     !positive(entry) ||
@@ -237,58 +226,39 @@ function updateProTrailingStop(signal, candle) {
   if (!signal.proProtectionEnabled) return;
   const long = signal.side === 'LONG';
   const costOffset = signal.entry * 0.002;
-  const exactBePrice = long ? signal.entry + costOffset : signal.entry - costOffset;
+  const exactBe = long ? signal.entry + costOffset : signal.entry - costOffset;
 
-  // ۱. اگر TP2 زده شد، حد ضرر را بین TP1 و TP2 قفل کن
   if (signal.targetHits[1] != null && signal.targets[0] != null) {
-    const midTp1Tp2 = (signal.targets[0] + signal.targets[1]) / 2;
-    signal.activeStop = long
-      ? Math.max(signal.activeStop ?? signal.stop, midTp1Tp2)
-      : Math.min(signal.activeStop ?? signal.stop, midTp1Tp2);
+    const mid = (signal.targets[0] + signal.targets[1]) / 2;
+    signal.activeStop = long ? Math.max(signal.activeStop ?? signal.stop, mid) : Math.min(signal.activeStop ?? signal.stop, mid);
     return;
   }
 
-  // ۲. اگر TP1 زده شد:
-  // اگر قیمت ۶۰٪ مسیر بین TP1 تا TP2 را هم طی کرد (مثل PEPE و HYPE)، حد ضرر را بیاور روی خودِ TP1!
   if (signal.targetHits[0] != null) {
-    const tp1 = signal.targets[0];
-    const tp2 = signal.targets[1];
+    const tp1 = signal.targets[0], tp2 = signal.targets[1];
     if (tp1 != null && tp2 != null) {
-      const distTp1ToTp2 = Math.abs(tp2 - tp1);
-      const favBeyondTp1 = long ? candle.high - tp1 : tp1 - candle.low;
-      if (favBeyondTp1 >= distTp1ToTp2 * 0.58) {
-        signal.activeStop = long
-          ? Math.max(signal.activeStop ?? signal.stop, tp1)
-          : Math.min(signal.activeStop ?? signal.stop, tp1);
+      const dist = Math.abs(tp2 - tp1);
+      const fav = long ? candle.high - tp1 : tp1 - candle.low;
+      if (fav >= dist * 0.58) {
+        signal.activeStop = long ? Math.max(signal.activeStop ?? signal.stop, tp1) : Math.min(signal.activeStop ?? signal.stop, tp1);
         return;
       }
-      if (favBeyondTp1 >= distTp1ToTp2 * 0.25) {
-        signal.activeStop = long
-          ? Math.max(signal.activeStop ?? signal.stop, exactBePrice)
-          : Math.min(signal.activeStop ?? signal.stop, exactBePrice);
+      if (fav >= dist * 0.25) {
+        signal.activeStop = long ? Math.max(signal.activeStop ?? signal.stop, exactBe) : Math.min(signal.activeStop ?? signal.stop, exactBe);
         return;
       }
     }
-
-    const cushionStop = long
-      ? signal.entry - signal.initialRisk * 0.18
-      : signal.entry + signal.initialRisk * 0.18;
-
-    signal.activeStop = long
-      ? Math.max(signal.activeStop ?? signal.stop, cushionStop)
-      : Math.min(signal.activeStop ?? signal.stop, cushionStop);
+    const cushion = long ? signal.entry - signal.initialRisk * 0.18 : signal.entry + signal.initialRisk * 0.18;
+    signal.activeStop = long ? Math.max(signal.activeStop ?? signal.stop, cushion) : Math.min(signal.activeStop ?? signal.stop, cushion);
     return;
   }
 
-  // ۳. قبل از لمس TP1: اگر قیمت تا ۷۵٪ مسیر TP1 پیش رفت (مثل INIT_USDT)، درجا معامله را ریسک‌فری کن!
   const tp1 = signal.targets[0];
   if (tp1 != null) {
     const dist = Math.abs(tp1 - signal.entry);
     const fav = long ? candle.high - signal.entry : signal.entry - candle.low;
     if (fav >= dist * 0.75) {
-      signal.activeStop = long
-        ? Math.max(signal.activeStop ?? signal.stop, exactBePrice)
-        : Math.min(signal.activeStop ?? signal.stop, exactBePrice);
+      signal.activeStop = long ? Math.max(signal.activeStop ?? signal.stop, exactBe) : Math.min(signal.activeStop ?? signal.stop, exactBe);
     }
   }
 }
@@ -412,13 +382,8 @@ export function processCandle(signal, candle) {
 
   if (stopHit) {
     const fill = getEffectiveStop(signal);
-    const isBreakevenOrBetter =
-      signal.proProtectionEnabled &&
-      (signal.side === 'LONG' ? fill >= signal.entry * 0.999 : fill <= signal.entry * 1.001);
-    const tag =
-      (signal.targetHits[0] != null && signal.proProtectionEnabled) || isBreakevenOrBetter
-        ? 'PROFIT_LOCK_STOP'
-        : 'STOP';
+    const isBe = signal.proProtectionEnabled && (signal.side === 'LONG' ? fill >= signal.entry * 0.999 : fill <= signal.entry * 1.001);
+    const tag = (signal.targetHits[0] != null && signal.proProtectionEnabled) || isBe ? 'PROFIT_LOCK_STOP' : 'STOP';
     recordExit(signal, fill, signal.remaining, tag, end);
     finalize(signal, tag, end);
     return;
@@ -444,4 +409,210 @@ export function processCandle(signal, candle) {
 
 async function auditPostStopAndExpiredSignals(state, nowSec) {
   const list = Object.values(state.signals).filter(s => {
-    if (!['CLOSED', 'EXPIRED_NO_ENTRY'].includes(s.status)) 
+    if (!['CLOSED', 'EXPIRED_NO_ENTRY'].includes(s.status)) return false;
+    const isStop = s.status === 'CLOSED' && (s.exitReason === 'STOP' || s.exitReason === 'STOP_GAP' || s.netPct < 0);
+    const isExp = s.status === 'EXPIRED_NO_ENTRY';
+    if (!isStop && !isExp) return false;
+    const base = Date.parse(s.exitTime || s.createdAt) / 1000;
+    return Number.isFinite(base) && !s.postMortem?.complete && nowSec - base >= 900;
+  });
+
+  for (const signal of list.slice(0, 10)) {
+    try {
+      const startSec = Math.floor(Date.parse(signal.createdAt) / 1000 / 900) * 900;
+      const raw15 = await requestGate('candlesticks', {
+        contract: signal.symbol, interval: '15m', from: startSec, to: Math.min(Math.floor(nowSec), startSec + 192 * 900),
+      });
+      const candles = closedCandles(raw15, 900, nowSec);
+      if (candles.length < 2) continue;
+
+      const longSide = signal.side === 'LONG';
+      const exitSec = Date.parse(signal.exitTime || signal.createdAt) / 1000;
+      const post = candles.filter(c => c.time + 900 >= exitSec);
+      if (!post.length) continue;
+
+      const hi = Math.max(...post.map(c => c.high)), lo = Math.min(...post.map(c => c.low));
+      const reached = (signal.targets || []).map(tp => (longSide ? hi >= tp : lo <= tp));
+      const highestTp = reached.lastIndexOf(true) + 1;
+      const worst = longSide ? lo : hi;
+      const overDist = longSide ? Math.max(0, signal.stop - worst) : Math.max(0, worst - signal.stop);
+      const overR = signal.initialRisk > 0 ? round(overDist / signal.initialRisk, 2) : 0;
+      const intact = overR <= 0.95;
+      const hitTp1Before = signal.targetHits?.[0] != null;
+
+      signal.postMortem = {
+        auditedAt: new Date().toISOString(),
+        complete: (nowSec - exitSec) / 3600 >= 18 || highestTp === signal.targets.length,
+        highestTpReached: Math.max(highestTp, hitTp1Before ? 1 : 0),
+        overshootR: overR,
+        structureIntact: intact,
+        hitTp1BeforeStop: hitTp1Before,
+        stopHuntedThenWon: signal.status === 'CLOSED' && (hitTp1Before || (highestTp >= 1 && intact)),
+        reversedAfterStopAny: signal.status === 'CLOSED' && highestTp >= 1,
+        missedEntryThenWon: signal.status === 'EXPIRED_NO_ENTRY' && highestTp >= 1 && !(longSide ? lo <= signal.stop : hi >= signal.stop),
+      };
+    } catch {}
+  }
+}
+
+async function evaluateLiveSignalHealth(signal, nowSec, btcDeep) {
+  if (signal.status !== 'OPEN') return;
+  try {
+    const raw15 = await requestGate('candlesticks', { contract: signal.symbol, interval: '15m', limit: 65 });
+    const c15closed = closedCandles(raw15, 900, nowSec);
+    if (c15closed.length < 30) return;
+
+    const live15 = extractDevelopingCandle(raw15, c15closed, 900, nowSec);
+    const c15 = indicators(live15 ? [...c15closed, live15] : c15closed);
+    const last = c15.at(-1), prev = c15.at(-2);
+    const curPrice = last.close, longSide = signal.side === 'LONG';
+    const pnlPct = round(direction(signal, curPrice), 2), sign = pnlPct >= 0 ? '+' : '';
+
+    for (let i = 0; i < signal.targets.length - 1; i++) {
+      if (signal.targetHits[i] != null) {
+        queueLiveAlert(
+          signal, 'TP_HIT_' + (i + 1),
+          [
+            '✅ آپدیت لحظه‌ای سیگنال: هدف ' + (i + 1) + ' (TP' + (i + 1) + ') با موفقیت زده شد!',
+            '🪙 ارز: #' + signal.symbol + ' | جهت: ' + signal.side + ' | قیمت هدف: ' + signal.targets[i],
+            '🛡️ سیستم محافظ سود: ۵۰٪ سود قفل شد و حد ضرر باقی‌مانده در منطقه امن (' + round(getEffectiveStop(signal), 6) + ') قرار گرفت!',
+            '₿ وضعیت BTC: ' + (btcDeep?.regimeFa ?? '—') + ' — ' + (btcDeep?.nextMoveForecast ?? ''),
+          ].join('\n')
+        );
+      }
+    }
+
+    const tp1 = signal.targets[0];
+    const distTp1 = Math.abs(tp1 - signal.entry);
+    const gainDist = longSide ? curPrice - signal.entry : signal.entry - curPrice;
+    const rng = last.high - last.low;
+    const lowW = Math.min(last.open, last.close) - last.low, upW = last.high - Math.max(last.open, last.close);
+
+    if (signal.targetHits[0] == null && gainDist >= distTp1 * 0.65 && gainDist < distTp1) {
+      const stalling = longSide
+        ? last.close < last.open && last.macdHist < prev.macdHist && (upW > rng * 0.38 || last.rsi < prev.rsi - 2.5)
+        : last.close > last.open && last.macdHist > prev.macdHist && (lowW > rng * 0.38 || last.rsi > prev.rsi + 2.5);
+
+      if (stalling) {
+        queueLiveAlert(
+          signal, 'TP1_WEAKNESS',
+          [
+            '⚠️ هشدار لحظه‌ای: کاهش شتاب در نزدیکی هدف اول (TP1) روی #' + signal.symbol,
+            '💰 قیمت فعلی: ' + curPrice + ' (سود: ' + sign + pnlPct + '%)',
+            '🛡️ فرمان رادار: پیشنهاد می‌شود ۵۰٪ سود را همین الان دستی سیو کنید و استاپ مابقی را به نقطه ورود بیاورید.',
+          ].join('\n')
+        );
+      }
+    }
+  } catch {}
+}
+
+function trackingNeeded(s) {
+  return s.status === 'PENDING_ENTRY' || s.status === 'OPEN' || Boolean(s.entryTime && !s.observationComplete && ['CLOSED', 'AMBIGUOUS'].includes(s.status));
+}
+
+async function updateOne(signal, nowSec, btcDeep) {
+  if (!trackingNeeded(signal)) return;
+  const prevStatus = signal.status;
+  const closedEnd = Math.floor(nowSec / MINUTE) * MINUTE;
+
+  for (let page = 0; page < EVALUATION.maxPagesPerSignalPerRun; page++) {
+    const from = signal.nextMinute;
+    if (!Number.isFinite(from)) throw new Error('Missing cursor');
+    const horizon = signal.entryTime ? signal.observeUntil : Math.floor(Date.parse(signal.validUntil) / 1000 / MINUTE) * MINUTE;
+    const until = Math.min(closedEnd, horizon, from + 500 * MINUTE);
+
+    if (from >= until) {
+      if (signal.status === 'PENDING_ENTRY' && closedEnd >= horizon) {
+        signal.status = 'EXPIRED_NO_ENTRY'; signal.exitTime = signal.validUntil; signal.observationComplete = true;
+      } else if (signal.entryTime && from >= signal.observeUntil) {
+        signal.observationComplete = true;
+      }
+      break;
+    }
+
+    const raw = await requestGate('candlesticks', { contract: signal.symbol, interval: '1m', from, to: until - 1 });
+    const candles = closedCandles(raw, MINUTE, nowSec).filter(c => c.time >= from && c.time < until);
+    const byTime = new Map(candles.map(c => [c.time, c]));
+
+    for (let time = from; time < until; time += MINUTE) {
+      const candle = byTime.get(time);
+      if (!candle) {
+        signal.dataIssue = { type: 'MISSING_MINUTE', time: new Date(time * 1000).toISOString(), checkedAt: new Date().toISOString() };
+        return;
+      }
+      processCandle(signal, candle);
+      signal.nextMinute = time + MINUTE;
+      signal.dataIssue = null;
+      if (!trackingNeeded(signal)) break;
+    }
+  }
+
+  if (prevStatus === 'PENDING_ENTRY' && signal.status === 'OPEN') {
+    const checkBadge = signal.entryChecklist?.badgeLabel ? ' | ' + signal.entryChecklist.badgeLabel : '';
+    queueLiveAlert(
+      signal, 'ENTRY_ACTIVATED',
+      [
+        '🎯 نقطه ورود فعال شد: معامله #' + signal.symbol + ' (' + signal.side + ') باز شد!' + checkBadge,
+        '💵 ورود: ' + signal.entry + ' | 🛑 حد ضرر هوشمند: ' + signal.stop,
+        '🎯 اهداف: ' + signal.targets.join(' -> '),
+      ].join('\n')
+    );
+  }
+
+  if (signal.status === 'OPEN') await evaluateLiveSignalHealth(signal, nowSec, btcDeep);
+}
+
+export async function updateTrackedSignals(state) {
+  const nowSec = Date.now() / 1000;
+  const hasOpen = Object.values(state.signals).some(s => s.status === 'OPEN' || s.status === 'PENDING_ENTRY');
+  const btcDeep = hasOpen ? await analyzeBtcDeep(nowSec) : null;
+
+  for (const signal of Object.values(state.signals)) {
+    try { await updateOne(signal, nowSec, btcDeep); }
+    catch (e) { signal.dataIssue = { type: 'FETCH_ERROR', message: e.message, checkedAt: new Date().toISOString() }; }
+    await saveSignalState(state);
+  }
+
+  await auditPostStopAndExpiredSignals(state, nowSec);
+  await saveSignalState(state);
+}
+
+export function resultMessage(signal) {
+  const lines = ['📋 نتیجه نهایی سیگنال Gate', signal.symbol + ' | ' + signal.side + ' | ' + signal.id.slice(0, 12)];
+  if (signal.status === 'EXPIRED_NO_ENTRY') {
+    lines.push('⏳ منقضی بدون ورود.');
+  } else if (signal.status === 'AMBIGUOUS') {
+    lines.push('نتیجه مبهم در کندل یک‌دقیقه‌ای.');
+  } else {
+    const sign = signal.netPct >= 0 ? '+' : '';
+    lines.push(
+      'نتیجه خالص تخمینی (بدون اهرم): ' + sign + signal.netPct.toFixed(3) + '%',
+      'نتیجه برحسب ریسک اولیه: ' + signal.netR.toFixed(2) + 'R',
+      'علت پایان: ' + signal.exitReason,
+      'اهداف ثبت‌شده: ' + signal.targetHits.map((t, i) => 'T' + (i + 1) + (t ? ' ✓' : ' —')).join(' | ')
+    );
+  }
+  return lines.join('\n');
+}
+
+const pct = (c, t) => (t > 0 ? ((c / t) * 100).toFixed(1) + '%' : '—');
+
+function periodReport(signals, days, now) {
+  const since = now - days * DAY * 1000;
+  const issued = signals.filter(s => s.sentAt && Date.parse(s.sentAt) >= since);
+  const closed = issued.filter(s => s.status === 'CLOSED');
+  const wins = closed.filter(s => s.netPct > 0.000001 || s.targetHits?.[0] != null);
+  const losses = closed.filter(s => !wins.includes(s));
+  return [
+    'بازه: ' + days + ' روز اخیر | ارسال‌شده: ' + issued.length + ' | بسته‌شده: ' + closed.length,
+    '✅ به سود رسیده: ' + wins.length + ' (' + pct(wins.length, closed.length) + ')',
+    '❌ حد ضرر: ' + losses.length + ' (' + pct(losses.length, closed.length) + ')',
+  ].join('\n');
+}
+
+export function performanceMessages(state, now = Date.now()) {
+  const delivered = Object.values(state.signals).filter(s => s.sentAt);
+  if (!delivered.length) return ['📊 گزارش عملکرد Gate\nهنوز سیگنالی ثبت نشده است.'];
+  return [['📊 گزارش عملکرد سیستم هوشمند Gate', periodReport(delivered, 7, now), '━━━━━━━━━━━━━━━━━━', periodReport(delivered, 30, now)].join('\n')];
+      }
