@@ -2216009,6 +2216009,174 @@
       "scoreRaw": 83,
       "timestamp": "2026-11-29T07:54:29.663Z",
       "recordType": "SCANNER_CANDIDATE"
+    },
+    {
+      "symbol": "FARTCOIN_USDT",
+      "contract": "FARTCOIN_USDT",
+      "side": "SHORT",
+      "setup": "EarlyIgnition",
+      "isIntrabar": true,
+      "intrabarProgressPct": 85,
+      "strategyVersion": "gate-structural-ls-v8.5-sniper-pro",
+      "status": "SHORT_ENTRY",
+      "statusLabel": "SHORT EarlyIgnition",
+      "price": 0.0762,
+      "entryLow": 0.0761496332255816,
+      "entryHigh": 0.07647981541343557,
+      "referenceEntry": 0.0762,
+      "entry": {
+        "low": 0.0761496332255816,
+        "high": 0.07647981541343557,
+        "price": 0.0762
+      },
+      "stopLoss": 0.07730490000000001,
+      "stopLossPct": -1.45,
+      "tp1": 0.07495336799999999,
+      "tp2": 0.073881615,
+      "tp3": 0.0721,
+      "tp1Pct": 1.64,
+      "tp2Pct": 3.04,
+      "tp3Pct": 5.38,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 0.07495336799999999,
+          "zoneLow": 0.07495336799999999,
+          "zoneHigh": 0.07495336799999999,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "15m",
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 1.64,
+          "rrNet": 0.89
+        },
+        {
+          "level": 2,
+          "price": 0.073881615,
+          "zoneLow": 0.073881615,
+          "zoneHigh": 0.073881615,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 3.04,
+          "rrNet": 1.76
+        },
+        {
+          "level": 3,
+          "price": 0.0721,
+          "zoneLow": 0.0721,
+          "zoneHigh": 0.0721,
+          "source": "STRUCTURAL_R",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 1,
+          "pct": 5.38,
+          "rrNet": 3.19
+        }
+      ],
+      "targetCount": 3,
+      "riskRewardToTp1": 0.89,
+      "riskRewardToTp2": 1.76,
+      "rr": 1.76,
+      "rsi15": 38.3,
+      "rsi4h": 36.7,
+      "adx4h": 19.5,
+      "volumeRatio15m": 24.03,
+      "fundingRate": 0.00005,
+      "isSqueezeFuel": false,
+      "change24h": -2.74,
+      "quoteVolume24h": 4886117,
+      "triggerCandleTime": "2026-11-29T08:15:00.000Z",
+      "analyzedAt": "2026-11-29T08:27:47.606Z",
+      "validUntil": "2026-11-29T10:00:00.000Z",
+      "riskNote": null,
+      "reasons": [
+        "آغاز حرکت انفجاری",
+        "انفجار حجم از فشردگی",
+        "شتاب حجم 24.0x"
+      ],
+      "historyBehavior": {
+        "resiliencePct": 67,
+        "beta": 1.66,
+        "alpha4h": 0.15,
+        "whenBtcBullish": "اهرم 1.66x نسبت به صعود BTC",
+        "whenBtcBearish": "مقاومت 67% در برابر ریزش‌های گذشته BTC",
+        "whenBtcNeutral": "آلفای ۴ ساعته: 0.15% نسبت به BTC"
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "نزولی (Bearish)",
+        "rsi4h": 41.8,
+        "rsi15m": 23.8,
+        "adx4h": 19,
+        "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
+      },
+      "score": 83,
+      "rankScore": 83,
+      "scoreBreakdown": {
+        "trend": 22,
+        "setup": 26,
+        "trigger": 17,
+        "candleVolume": 12,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 0
+      },
+      "costAssumptions": {
+        "feeRatePerSide": 0.0006,
+        "slippageRatePerSide": 0.0003,
+        "fundingIncludedInRR": false
+      },
+      "grade": "A+",
+      "recent3m": {
+        "available": true,
+        "sampleComplete": false,
+        "sampleTruncated": true,
+        "tradesObserved": 0,
+        "buyNotional": 0,
+        "sellNotional": 0,
+        "buySharePct": null,
+        "sellSharePct": null,
+        "netDelta": 0,
+        "windowEnd": "2026-11-29T08:27:00.000Z"
+      },
+      "volume": {
+        "recent3m": {
+          "available": true,
+          "sampleComplete": false,
+          "sampleTruncated": true,
+          "tradesObserved": 0,
+          "buyNotional": 0,
+          "sellNotional": 0,
+          "buySharePct": null,
+          "sellSharePct": null,
+          "netDelta": 0,
+          "windowEnd": "2026-11-29T08:27:00.000Z"
+        }
+      },
+      "dataQuality": {
+        "recent3mComplete": false
+      },
+      "tradesObserved": 0,
+      "liveInsight": {
+        "confidencePct": 78,
+        "manipulationStatus": "🛡️ ساختار تایید شده؛ حد ضرر با فاصله امن از شدوهای بازارگردان تنظیم شد.",
+        "movePhase": "⚡ [شکار در کندل جاری] 🚀 آماده حرکت اصلی به سمت اهداف",
+        "entryInstruction": "🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.",
+        "targetProjection": "📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود."
+      },
+      "lastCheckedPrice": 0.07626,
+      "priceCheckedAt": "2026-11-29T08:28:01.488Z",
+      "rank": 1,
+      "scoreRaw": 83,
+      "timestamp": "2026-11-29T08:28:02.010Z",
+      "recordType": "SCANNER_CANDIDATE"
     }
   ],
   "summaries": {
@@ -2225075,14 +2225243,14 @@
       "firstDiscoveredAt": "2026-11-26T12:18:49.496Z",
       "firstDiscoveryPrice": 0.08158,
       "highestPrice": 0.08331,
-      "lowestPrice": 0.0805,
-      "bestRank": 2,
+      "lowestPrice": 0.07626,
+      "bestRank": 1,
       "bestScore": 93,
-      "observations": 20,
-      "maxFavorableObservedPct": 1.32385388575631,
-      "lastSeenAt": "2026-11-27T19:25:05.802Z",
-      "lastPrice": 0.08098,
-      "lastScore": 82
+      "observations": 21,
+      "maxFavorableObservedPct": 6.521206177984807,
+      "lastSeenAt": "2026-11-29T08:28:02.010Z",
+      "lastPrice": 0.07626,
+      "lastScore": 83
     },
     "ENA_USDT:SHORT": {
       "symbol": "ENA_USDT",
@@ -2230062,9 +2230230,9 @@
     "FARTCOIN_USDT:SHORT": {
       "symbol": "FARTCOIN_USDT",
       "side": "SHORT",
-      "score": 82,
-      "rank": 2,
-      "updatedAt": "2026-11-27T19:25:05.802Z"
+      "score": 83,
+      "rank": 1,
+      "updatedAt": "2026-11-29T08:28:02.010Z"
     },
     "ENA_USDT:SHORT": {
       "symbol": "ENA_USDT",
@@ -2244781,10 +2244949,12 @@
     }
   },
   "scanMeta": {
-    "timestamp": "2026-11-29T08:23:50.929Z",
-    "candidateCount": 0,
-    "ranks": {}
+    "timestamp": "2026-11-29T08:28:02.010Z",
+    "candidateCount": 1,
+    "ranks": {
+      "FARTCOIN_USDT:SHORT": 1
+    }
   },
-  "updatedAt": "2026-11-29T08:23:50.929Z",
+  "updatedAt": "2026-11-29T08:28:02.010Z",
   "schemaVersion": 2
 }
