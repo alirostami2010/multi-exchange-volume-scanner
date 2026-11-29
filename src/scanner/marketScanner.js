@@ -8,7 +8,7 @@ import {
   requireArray,
 } from '../services/gate.js';
 
-export const STRATEGY_VERSION = 'gate-structural-ls-v9-vip-checklist';
+export const STRATEGY_VERSION = 'gate-structural-ls-v10-velocity';
 
 const NON_CRYPTO_BLACKLIST = new Set([
   'XAU','XAUT','PAXG','XAG','XPT','CL','BZ','NG','SPY','QQQ','TQQQX','SQQQ','SOXL','SOXS','UVXY',
@@ -28,7 +28,7 @@ export const CONFIG = Object.freeze({
   ENABLE_LONG: true,
   ENABLE_SHORT: true,
   ENABLE_INTRABAR_15M: true,
-  MIN_INTRABAR_ELAPSED_SECONDS: 300,
+  MIN_INTRABAR_ELAPSED_SECONDS: 210,
   MIN_QUOTE_VOLUME_24H: 1500000,
   SCAN_LIMIT: 0,
   TOP_COUNT: 50,
@@ -46,26 +46,30 @@ export const CONFIG = Object.freeze({
   TRADE_LIMIT: 1000,
   MIN_RECENT_BUY_NOTIONAL: 1800,
   MIN_RECENT_SELL_NOTIONAL: 1800,
-  MAX_RSI_LONG_ENTRY: 64,
-  MAX_RSI_LONG_4H: 70,
-  MIN_RSI_SHORT_ENTRY: 36,
-  MIN_RSI_SHORT_4H: 30,
+  MAX_RSI_LONG_ENTRY: 66,
+  MAX_RSI_LONG_IGNITION: 75,
+  MAX_RSI_LONG_4H: 74,
+  MIN_RSI_SHORT_ENTRY: 34,
+  MIN_RSI_SHORT_IGNITION: 25,
+  MIN_RSI_SHORT_4H: 26,
   MAX_FUNDING_RATE_LONG: 0.0007,
   MIN_FUNDING_RATE_SHORT: -0.0007,
+  MIN_NATR_15M_PCT: 0.55,
   MIN_RR_TP1: 0.72,
   MIN_RR_TP2: 1.45,
   MIN_SINGLE_TARGET_RR: 1.45,
   MIN_COUNTER_BTC_RR: 1.85,
-  STOP_ATR_BUFFER: 0.9,
-  MIN_STOP_ATR: 1.25,
+  STOP_ATR_BUFFER: 0.85,
+  MIN_STOP_ATR: 1.2,
   MAX_STOP_ATR: 4.2,
   MIN_STOP_PCT: 1.45,
   MAX_STOP_PCT: 4.5,
-  MAX_DISTANCE_EMA_ATR: 1.4,
-  MAX_TRIGGER_DRIFT_ATR: 0.75,
-  MAX_TRIGGER_DRIFT_PCT: 1.8,
+  MAX_DISTANCE_EMA_ATR: 1.6,
+  MAX_DISTANCE_EMA_IGNITION_ATR: 2.35,
+  MAX_TRIGGER_DRIFT_ATR: 0.9,
+  MAX_TRIGGER_DRIFT_PCT: 2.2,
   ENTRY_ZONE_ATR: 0.55,
-  MAX_ENTRY_ZONE_PCT: 0.85,
+  MAX_ENTRY_ZONE_PCT: 0.9,
   ENTRY_VALID_MINUTES: 90,
   FEE_RATE_PER_SIDE: 0.0006,
   SLIPPAGE_RATE_PER_SIDE: 0.0003,
@@ -304,7 +308,6 @@ function buildMajorTargets(c15, c4, entry, stop, risk, atr, longSide) {
     if (Math.abs(fr - entry) <= maxTp1) tp1 = fr;
   }
 
-  // تنظیم بهینه TP2 روی 1.68R تا معاملاتی مثل PEPE و HYPE که تا 2R پیش می‌روند، هدف دوم را هم ۱۰۰٪ قفل کنند!
   let tp2 = entry + dir * (risk * 1.68 + costBuf);
   let tp3 = entry + dir * (risk * 2.95 + costBuf);
   const higher = valid.filter(z => Math.abs((longSide ? z.low : z.high) - entry) >= Math.abs(tp1 - entry) + risk * 0.65);
@@ -346,7 +349,6 @@ function riskReward(longSide, entry, stop, target) {
   return r > 0 ? rw / r : null;
 }
 
-// ==================== ارزیاب ۵ شرط طلایی ورود (مبتنی بر کالبدشکافی برنده‌های TP2/TP3) ====================
 function evaluateEntryChecklist(candidate, flow, context) {
   const longSide = candidate.side === 'LONG';
   const hb = candidate.historyBehavior || {};
@@ -354,37 +356,32 @@ function evaluateEntryChecklist(candidate, flow, context) {
   const tp1AbsPct = Math.abs(Number(candidate.tp1Pct || 0));
   const volRatio = Number(candidate.volumeRatio15m || 1);
 
-  // شرط ۱: هم‌سویی با فاز و کندل لحظه‌ای بیت‌کوین
   const alignedWithBtc =
     (longSide && context.regime === 'BULLISH') ||
     (!longSide && context.regime === 'BEARISH') ||
     (context.regime === 'NEUTRAL' && hb.resiliencePct >= 60) ||
     hb.resiliencePct >= 68;
 
-  // شرط ۲: ستاپ نخبگان (LiquiditySweep یا EarlyIgnition) با امتیاز >= 84 (که در گزارش شما ۹۲٪ برد داشتند!)
   const eliteSetupAndScore =
-    ['LiquiditySweep', 'EarlyIgnition'].includes(candidate.setup) &&
+    ['VelocityExplosion', 'EarlyIgnition', 'LiquiditySweep'].includes(candidate.setup) &&
     Number(candidate.score || 0) >= 84;
 
-  // شرط ۳: تایید ورود پول زنده و شتاب حجم (Volume >= 1.4x و سفارشات ۳ دقیقه اخیر هم‌سو)
   const flowShare = longSide ? flow?.buySharePct : flow?.sellSharePct;
-  const strongVolumeAndFlow =
-    volRatio >= 1.4 && (!flow?.sampleComplete || (flowShare ?? 55) >= 52);
+  const highVelocityExplosion =
+    (volRatio >= 1.65 || candidate.setup === 'VelocityExplosion' || candidate.setup === 'EarlyIgnition') &&
+    (!flow?.sampleComplete || (flowShare ?? 55) >= 53);
 
-  // شرط ۴: استاندارد طلایی حد ضرر (1.4% تا 3.6%) و هدف اول سریع‌الوصول (زیر 2.6%)
-  const optimalStopAndTp1 =
-    stopAbsPct >= 1.4 && stopAbsPct <= 3.6 && tp1AbsPct <= 2.65;
+  const optimalStopAndTp1 = stopAbsPct >= 1.4 && stopAbsPct <= 3.6 && tp1AbsPct <= 2.65;
 
-  // شرط ۵: قدرت مستقل (آلفا نسبت به BTC) یا سوخت شورت/لانگ اسکوییز
   const hasIndependentAlpha =
     Boolean(candidate.isSqueezeFuel) ||
-    (longSide ? Number(hb.alpha4h || 0) >= 0.4 : Number(hb.alpha4h || 0) <= -0.4) ||
+    (longSide ? Number(hb.alpha4h || 0) >= 0.45 : Number(hb.alpha4h || 0) <= -0.45) ||
     Number(candidate.adx4h || 0) >= 24;
 
   const items = [
     { id: 1, passed: alignedWithBtc, label: 'هم‌سویی با فاز لحظه‌ای بیت‌کوین' },
-    { id: 2, passed: eliteSetupAndScore, label: 'ستاپ نخبگان (Sweep/Ignition) و امتیاز بالای ۸۴' },
-    { id: 3, passed: strongVolumeAndFlow, label: 'شتاب حجم و جریان سفارشات زنده هم‌جهت' },
+    { id: 2, passed: eliteSetupAndScore, label: 'ستاپ نخبگان (انفجار/استاپ‌هانت) و امتیاز بالای ۸۴' },
+    { id: 3, passed: highVelocityExplosion, label: '⚡ سرعت و شتاب انفجاری (هدف‌زنی سریع بدون درجا زدن)' },
     { id: 4, passed: optimalStopAndTp1, label: 'فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول' },
     { id: 5, passed: hasIndependentAlpha, label: 'قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز' },
   ];
@@ -395,7 +392,7 @@ function evaluateEntryChecklist(candidate, flow, context) {
   let verdictTitle = '';
   let badgeLabel = '';
   if (passedCount === 5) {
-    verdictTitle = '👑 ۱۰۰٪ مناسب ورود (۵ از ۵ شرط برقرار — شکار الماس VIP)';
+    verdictTitle = '👑 ۱۰۰٪ مناسب ورود (۵ از ۵ شرط برقرار — شکار انفجاری VIP)';
     badgeLabel = '👑 ۵/۵ شرط (۱۰۰٪ ورود)';
   } else if (passedCount === 4) {
     verdictTitle = '⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)';
@@ -404,18 +401,11 @@ function evaluateEntryChecklist(candidate, flow, context) {
     verdictTitle = '✅ ۶۰٪ مناسب ورود (۳ از ۵ شرط برقرار — ورود با حجم استاندارد)';
     badgeLabel = '✅ ۳/۵ شرط (۶۰٪ ورود)';
   } else {
-    verdictTitle = '⚠️ ' + matchPct + '٪ مناسب ورود (' + passedCount + ' از ۵ شرط — ریسک بالا / حجم کم)';
+    verdictTitle = '⚠️ ' + matchPct + '٪ مناسب ورود (' + passedCount + ' از ۵ شرط)';
     badgeLabel = '⚠️ ' + passedCount + '/۵ شرط (' + matchPct + '٪)';
   }
 
-  return {
-    passedCount,
-    totalCount: 5,
-    matchPct,
-    verdictTitle,
-    badgeLabel,
-    items,
-  };
+  return { passedCount, totalCount: 5, matchPct, verdictTitle, badgeLabel, items };
 }
 
 function analyze(market, c15, c4, context, side, isIntrabar = false) {
@@ -435,11 +425,18 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
   if (any([!positive(price), !positive(atr), ![last.rsi, previous.rsi, trend.rsi, trend.adx, trend.plusDI, trend.minusDI].every(Number.isFinite)])) {
     return fail('BAD_PRICE_OR_INDICATOR');
   }
-  if (isIntrabar && (!last.volumeRatio || last.volumeRatio < 1.5)) return null;
+
+  // فیلتر حذف ارزهای خواب‌آلود و کم‌نوسان (که ۲۴ ساعت درجا می‌زنند و TIME_EXIT می‌شوند!)
+  const natrPct = (atr / price) * 100;
+  if (natrPct < CONFIG.MIN_NATR_15M_PCT) {
+    return fail('LOW_VOLATILITY_SLEEPY_COIN');
+  }
+
+  if (isIntrabar && (!last.volumeRatio || last.volumeRatio < 1.55)) return null;
 
   const macroAligned = longSide
-    ? (trend.close > trend.ema50 && trend.ema20 >= trend.ema50 * 0.995) || (trend.close > trend.ema20 && trend.rsi > prevTrend.rsi && trend.rsi < 64 && last.volumeRatio >= 1.5)
-    : (trend.close < trend.ema50 && trend.ema20 <= trend.ema50 * 1.005) || (trend.close < trend.ema20 && trend.rsi < prevTrend.rsi && trend.rsi > 36 && last.volumeRatio >= 1.5);
+    ? (trend.close > trend.ema50 && trend.ema20 >= trend.ema50 * 0.995) || (trend.close > trend.ema20 && trend.rsi > prevTrend.rsi && trend.rsi < 66 && last.volumeRatio >= 1.55)
+    : (trend.close < trend.ema50 && trend.ema20 <= trend.ema50 * 1.005) || (trend.close < trend.ema20 && trend.rsi < prevTrend.rsi && trend.rsi > 34 && last.volumeRatio >= 1.55);
   if (!macroAligned) return fail('COIN_4H_TREND');
 
   const historyBehavior = analyzeHistoricalBehavior(c15, c4, context.btc15, context.btc4, longSide);
@@ -455,11 +452,6 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
     if (!longSide && historyBehavior.alpha4h > 1.8) return fail('STRONG_VS_BTC');
   }
 
-  if (longSide && any([last.rsi > CONFIG.MAX_RSI_LONG_ENTRY, trend.rsi > CONFIG.MAX_RSI_LONG_4H])) return fail('RSI_OVERBOUGHT');
-  if (!longSide && any([last.rsi < CONFIG.MIN_RSI_SHORT_ENTRY, trend.rsi < CONFIG.MIN_RSI_SHORT_4H])) return fail('RSI_OVERSOLD');
-
-  const drift = Math.abs(price - last.close);
-  if (any([drift > atr * CONFIG.MAX_TRIGGER_DRIFT_ATR, (drift / last.close) * 100 > CONFIG.MAX_TRIGGER_DRIFT_PCT])) return fail('PRICE_MOVED_AWAY');
   if (any([longSide && funding > CONFIG.MAX_FUNDING_RATE_LONG, !longSide && funding < CONFIG.MIN_FUNDING_RATE_SHORT])) return fail('FUNDING_CROWDED');
 
   const swingWindow = c15.slice(-30, -1);
@@ -467,48 +459,93 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
   const recent12 = c15.slice(-13, -1);
   const minorLow = Math.min(...recent12.map(c => c.low)), minorHigh = Math.max(...recent12.map(c => c.high));
 
-  const rejectCandle = rejectionPattern(c15, longSide), engulfCandle = engulfing(c15, longSide);
-  const hasVolume = last.volumeRatio != null && last.volumeRatio >= 1.35;
+  const candleRange = last.high - last.low;
+  const candleBody = Math.abs(last.close - last.open);
+  const bodyRatio = candleRange > 0 ? candleBody / candleRange : 0;
+  const expansionRatio = atr > 0 ? candleRange / atr : 1;
 
-  const liquiditySweep = longSide
-    ? (last.low < minorLow || previous.low < minorLow) && last.close > minorLow && price >= minorLow && (rejectCandle || engulfCandle || last.close > last.open) && (hasVolume || previous.volumeRatio >= 1.4)
-    : (last.high > minorHigh || previous.high > minorHigh) && last.close < minorHigh && price <= minorHigh && (rejectCandle || engulfCandle || last.close < last.open) && (hasVolume || previous.volumeRatio >= 1.4);
+  const rejectCandle = rejectionPattern(c15, longSide), engulfCandle = engulfing(c15, longSide);
+  const hasVolume = last.volumeRatio != null && last.volumeRatio >= 1.4;
+
+  // ==================== موتور ۱: شکارچی حرکت‌های سنگین و انفجاری سریع (VelocityExplosion) ====================
+  // شکست سقف/کف اخیر با کندل قدرت (بدنه پر) + حجم انفجاری (>= 2x) + انبساط نوسان (شروع رالی سریع!)
+  const velocityExplosion =
+    last.volumeRatio >= 2.0 &&
+    bodyRatio >= 0.58 &&
+    expansionRatio >= 1.15 &&
+    expansionRatio <= 2.8 &&
+    (longSide
+      ? last.close > minorHigh && last.close > last.open && last.close > last.ema20 && last.macdHist > previous.macdHist
+      : last.close < minorLow && last.close < last.open && last.close < last.ema20 && last.macdHist < previous.macdHist);
+
+  // موتور ۲: انفجار از فشردگی (EarlyIgnition)
+  const earlyIgnition =
+    minorHigh - minorLow <= atr * 2.8 &&
+    last.volumeRatio >= 1.75 &&
+    (longSide
+      ? last.close > minorHigh && last.close - minorHigh <= atr * 0.9 && last.close > last.ema50
+      : last.close < minorLow && minorLow - last.close <= atr * 0.9 && last.close < last.ema50);
+
+  const isMomentumBreakout = velocityExplosion || earlyIgnition;
+
+  // اعمال هوشمند سقف RSI: برای حرکت‌های انفجاری سقف RSI تا 75/25 باز است تا شکارهای سنگین رد نشوند!
+  const maxRsiAllowed = isMomentumBreakout ? CONFIG.MAX_RSI_LONG_IGNITION : CONFIG.MAX_RSI_LONG_ENTRY;
+  const minRsiAllowed = isMomentumBreakout ? CONFIG.MIN_RSI_SHORT_IGNITION : CONFIG.MIN_RSI_SHORT_ENTRY;
+
+  if (longSide && any([last.rsi > maxRsiAllowed, trend.rsi > CONFIG.MAX_RSI_LONG_4H])) return fail('RSI_OVERBOUGHT');
+  if (!longSide && any([last.rsi < minRsiAllowed, trend.rsi < CONFIG.MIN_RSI_SHORT_4H])) return fail('RSI_OVERSOLD');
+
+  const drift = Math.abs(price - last.close);
+  if (any([drift > atr * CONFIG.MAX_TRIGGER_DRIFT_ATR, (drift / last.close) * 100 > CONFIG.MAX_TRIGGER_DRIFT_PCT])) return fail('PRICE_MOVED_AWAY');
+
+  // موتور ۳: شکار استاپ‌هانت با شرط داشتن شتاب (LiquiditySweep)
+  const liquiditySweep =
+    (longSide
+      ? (last.low < minorLow || previous.low < minorLow) && last.close > minorLow && price >= minorLow && (rejectCandle || engulfCandle || (last.close > last.open && bodyRatio >= 0.5))
+      : (last.high > minorHigh || previous.high > minorHigh) && last.close < minorHigh && price <= minorHigh && (rejectCandle || engulfCandle || (last.close < last.open && bodyRatio >= 0.5))) &&
+    (hasVolume || previous.volumeRatio >= 1.45) &&
+    expansionRatio >= 0.9;
 
   const hardBreakdown = longSide ? last.close < swingLow - atr * 0.2 : last.close > swingHigh + atr * 0.2;
-  if (hardBreakdown && !liquiditySweep) return fail(longSide ? 'SUPPORT_BROKEN' : 'RESISTANCE_BROKEN');
+  if (hardBreakdown && !liquiditySweep && !isMomentumBreakout) return fail(longSide ? 'SUPPORT_BROKEN' : 'RESISTANCE_BROKEN');
 
   const distEma = longSide ? price - last.ema20 : last.ema20 - price;
-  if (!liquiditySweep && distEma > atr * CONFIG.MAX_DISTANCE_EMA_ATR) return fail('PRICE_CHASING');
+  const maxEmaDist = isMomentumBreakout ? CONFIG.MAX_DISTANCE_EMA_IGNITION_ATR : CONFIG.MAX_DISTANCE_EMA_ATR;
+  if (!liquiditySweep && distEma > atr * maxEmaDist) return fail('PRICE_CHASING');
 
   const nearStruct = longSide ? Math.abs(last.low - swingLow) <= atr * 0.65 && last.close > swingLow : Math.abs(last.high - swingHigh) <= atr * 0.65 && last.close < swingHigh;
   const emaTouch = longSide ? last.low <= last.ema20 + atr * 0.25 && last.close >= last.ema20 && last.ema20 > last.ema50 : last.high >= last.ema20 - atr * 0.25 && last.close <= last.ema20 && last.ema20 < last.ema50;
   const correction = c15.slice(-5, -1).some(c => (longSide ? c.close < c.ema9 || c.close < c.open : c.close > c.ema9 || c.close > c.open));
   const dirCandle = longSide ? last.close > last.open && last.close >= previous.close : last.close < last.open && last.close <= previous.close;
-  const pullback = correction && any([nearStruct, emaTouch]) && dirCandle && (rejectCandle || engulfCandle) && hasVolume;
+
+  // سخت‌گیری روی Pullback: فقط پولبک‌هایی که شتاب حجم بالای 1.5x و کندل برگشتی قوی دارند قبول شوند تا درجا نزنند!
+  const pullback = correction && any([nearStruct, emaTouch]) && dirCandle && (rejectCandle || engulfCandle) && last.volumeRatio >= 1.5 && expansionRatio >= 0.95;
 
   const beforeBreak = c15.slice(-25, -2);
   const breakLvl = longSide ? Math.max(...beforeBreak.map(c => c.high)) : Math.min(...beforeBreak.map(c => c.low));
-  const retest = (previous.volumeRatio >= 1.4 || last.volumeRatio >= 1.55) && (longSide
+  const retest = (previous.volumeRatio >= 1.45 || last.volumeRatio >= 1.6) && (longSide
     ? previous.close > breakLvl && last.low <= breakLvl + atr * 0.35 && last.close > breakLvl && price - breakLvl <= atr
     : previous.close < breakLvl && last.high >= breakLvl - atr * 0.35 && last.close < breakLvl && breakLvl - price <= atr);
 
-  const earlyIgnition = (minorHigh - minorLow <= atr * 2.6) && last.volumeRatio >= 1.9 && (longSide
-    ? last.close > minorHigh && last.close - minorHigh <= atr * 0.75 && last.close > last.ema50
-    : last.close < minorLow && minorLow - last.close <= atr * 0.75 && last.close < last.ema50);
-
-  if (isIntrabar && !any([liquiditySweep, earlyIgnition])) return null;
-  if (!any([liquiditySweep, pullback, retest, earlyIgnition])) return fail('NO_VALID_SETUP');
+  if (isIntrabar && !any([velocityExplosion, earlyIgnition, liquiditySweep])) return null;
+  if (!any([velocityExplosion, earlyIgnition, liquiditySweep, retest, pullback])) return fail('NO_VALID_SETUP');
 
   const cross = longSide ? previous.macdHist <= 0 && last.macdHist > 0 : previous.macdHist >= 0 && last.macdHist < 0;
-  const rsiTurn = longSide ? last.rsi >= 34 && last.rsi <= 62 && last.rsi >= previous.rsi + 2 : last.rsi >= 38 && last.rsi <= 66 && last.rsi <= previous.rsi - 2;
+  const rsiTurn = longSide ? last.rsi >= 34 && last.rsi <= 68 && last.rsi >= previous.rsi + 2 : last.rsi >= 32 && last.rsi <= 66 && last.rsi <= previous.rsi - 2;
   const emaTrig = longSide ? previous.close <= previous.ema9 && last.close > last.ema9 : previous.close >= previous.ema9 && last.close < last.ema9;
 
-  if (!any([liquiditySweep, earlyIgnition, retest, cross, rsiTurn, engulfCandle, rejectCandle, emaTrig])) return fail('NO_15M_TRIGGER');
+  if (!any([velocityExplosion, earlyIgnition, liquiditySweep, retest, cross, rsiTurn, engulfCandle, rejectCandle, emaTrig])) return fail('NO_15M_TRIGGER');
 
   let stopStruct;
-  if (liquiditySweep) stopStruct = longSide ? Math.min(last.low, previous.low, minorLow) : Math.max(last.high, previous.high, minorHigh);
-  else if (retest || earlyIgnition) stopStruct = longSide ? Math.min(last.low, previous.low, breakLvl - atr * 0.45) : Math.max(last.high, previous.high, breakLvl + atr * 0.45);
-  else stopStruct = longSide ? Math.min(...c15.slice(-14).map(c => c.low)) : Math.max(...c15.slice(-14).map(c => c.high));
+  if (velocityExplosion || earlyIgnition) {
+    stopStruct = longSide ? Math.min(last.low, previous.low) : Math.max(last.high, previous.high);
+  } else if (liquiditySweep) {
+    stopStruct = longSide ? Math.min(last.low, previous.low, minorLow) : Math.max(last.high, previous.high, minorHigh);
+  } else if (retest) {
+    stopStruct = longSide ? Math.min(last.low, previous.low, breakLvl - atr * 0.45) : Math.max(last.high, previous.high, breakLvl + atr * 0.45);
+  } else {
+    stopStruct = longSide ? Math.min(...c15.slice(-14).map(c => c.low)) : Math.max(...c15.slice(-14).map(c => c.high));
+  }
 
   const rawStop = stopStruct + (longSide ? -1 : 1) * atr * CONFIG.STOP_ATR_BUFFER;
   const minSafe = Math.max(atr * CONFIG.MIN_STOP_ATR, price * (CONFIG.MIN_STOP_PCT / 100));
@@ -516,8 +553,8 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
 
   const zoneW = Math.min(atr * CONFIG.ENTRY_ZONE_ATR, (price * CONFIG.MAX_ENTRY_ZONE_PCT) / 100);
   const anchor = longSide ? Math.min(price, Math.max(last.ema9, price - zoneW)) : Math.max(price, Math.min(last.ema9, price + zoneW));
-  const entryLow = longSide ? Math.min(anchor, price - zoneW * 0.7) : price - zoneW * 0.18;
-  const entryHigh = longSide ? price + zoneW * 0.18 : Math.max(anchor, price + zoneW * 0.7);
+  const entryLow = longSide ? Math.min(anchor, price - zoneW * 0.7) : price - zoneW * 0.2;
+  const entryHigh = longSide ? price + zoneW * 0.2 : Math.max(anchor, price + zoneW * 0.7);
 
   const entry = price, risk = longSide ? entry - stop : stop - entry;
   if (any([!positive(stop), !positive(entryLow), longSide ? stop >= entryLow : stop <= entryHigh, risk > atr * CONFIG.MAX_STOP_ATR, (risk / entry) * 100 > CONFIG.MAX_STOP_PCT])) {
@@ -545,9 +582,9 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
   const strength = longSide ? trend.plusDI > trend.minusDI : trend.minusDI > trend.plusDI;
   const emaAligned = longSide ? trend.ema20 > trend.ema50 : trend.ema20 < trend.ema50;
   const trendScore = 12 + (emaAligned ? 10 : 5) + (trend.adx >= 18 && strength ? 8 : 0);
-  const setupScore = liquiditySweep ? 28 : earlyIgnition ? 26 : retest ? 24 : nearStruct && emaTouch ? 22 : 18;
-  const triggerScore = Math.min(25, (liquiditySweep ? 12 : 0) + (earlyIgnition ? 10 : 0) + (cross ? 8 : 0) + (rsiTurn ? 7 : 0) + (engulfCandle ? 8 : 0) + (rejectCandle ? 8 : 0) + (emaTrig ? 5 : 0) + (retest ? 7 : 0));
-  const volumeScore = last.volumeRatio >= 1.8 ? 12 : last.volumeRatio >= 1.3 ? 8 : 3;
+  const setupScore = velocityExplosion ? 30 : earlyIgnition ? 28 : liquiditySweep ? 27 : retest ? 24 : 20;
+  const triggerScore = Math.min(25, (velocityExplosion ? 14 : 0) + (earlyIgnition ? 12 : 0) + (liquiditySweep ? 11 : 0) + (cross ? 8 : 0) + (rsiTurn ? 7 : 0) + (engulfCandle ? 8 : 0) + (rejectCandle ? 8 : 0) + (emaTrig ? 5 : 0));
+  const volumeScore = last.volumeRatio >= 2.2 ? 14 : last.volumeRatio >= 1.6 ? 11 : 6;
   const rrScore = rr2 >= 1.55 ? 6 : 4;
   const squeezeBonus = isSqueezeFuel ? 10 : 0;
   const alphaBonus = (longSide && historyBehavior.alpha4h >= 0.8) || (!longSide && historyBehavior.alpha4h <= -0.8) ? 5 : 0;
@@ -555,11 +592,12 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
   let required = longSide
     ? oppositeBTC ? CONFIG.MIN_LONG_SCORE_BEARISH : context.regime === 'NEUTRAL' ? CONFIG.MIN_LONG_SCORE_NEUTRAL : CONFIG.MIN_LONG_SCORE
     : oppositeBTC ? CONFIG.MIN_SHORT_SCORE_BULLISH : context.regime === 'NEUTRAL' ? CONFIG.MIN_SHORT_SCORE_NEUTRAL : CONFIG.MIN_SHORT_SCORE;
-  if (isIntrabar) required += 4;
+  if (isIntrabar) required += 3;
 
-  const setup = liquiditySweep ? 'LiquiditySweep' : earlyIgnition ? 'EarlyIgnition' : retest ? (longSide ? 'BreakoutRetest' : 'BreakdownRetest') : 'Pullback';
+  const setup = velocityExplosion ? 'VelocityExplosion' : earlyIgnition ? 'EarlyIgnition' : liquiditySweep ? 'LiquiditySweep' : retest ? (longSide ? 'BreakoutRetest' : 'BreakdownRetest') : 'Pullback';
   const dirFa = longSide ? 'صعودی' : 'نزولی';
   const trigReasons = [
+    velocityExplosion ? '⚡ انفجار شتاب و شکست پرقدرت ساختار' : null,
     alphaBonus > 0 ? '💎 قدرت مستقل از BTC (آلفا ' + historyBehavior.alpha4h + '%)' : null,
     isSqueezeFuel ? (longSide ? '🔥 سوخت شورت‌اسکوییز' : '🔥 سوخت لانگ‌اسکوییز') : null,
     liquiditySweep ? 'جمع‌آوری نقدینگی (Stop Hunt)' : null,
@@ -568,7 +606,13 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
     engulfCandle ? 'کندل پوشای ' + dirFa : null,
   ].filter(Boolean);
 
-  const setupReason = liquiditySweep ? 'شکار استاپ در سطح ماژور' : earlyIgnition ? 'آغاز حرکت انفجاری' : retest ? 'شکست ساختار و پولبک' : 'پولبک هوشمند به سطح کلیدی';
+  const setupReason = velocityExplosion
+    ? 'شروع حرکت سنگین و سریع (شکست مومنتوم)'
+    : earlyIgnition
+    ? 'آغاز حرکت انفجاری از فشردگی'
+    : liquiditySweep
+    ? 'شکار استاپ در سطح ماژور'
+    : 'پولبک پرشتاب به سطح کلیدی';
   const score = trendScore + setupScore + triggerScore + volumeScore + rrScore + squeezeBonus + alphaBonus;
 
   return {
@@ -598,14 +642,15 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
 
 function buildLiveSignalIntelligence(c, flow, checklist) {
   const longSide = c.side === 'LONG';
-  const tag = c.isIntrabar ? '⚡ [شکار در کندل جاری] ' : '🔒 [کلوز ۱۵ دقیقه] ';
+  const isFast = c.setup === 'VelocityExplosion' || c.setup === 'EarlyIgnition' || Number(c.volumeRatio15m || 1) >= 1.9;
+  const speedTag = isFast ? '⚡ [سرعت حرکت: انفجاری و سریع — هدف‌زنی در ۳۰ تا ۹۰ دقیقه] ' : '🔒 [سرعت حرکت: موجی استاندارد] ';
   const manipulationStatus = c.setup === 'LiquiditySweep'
     ? '✅ کلک بازارگردان (Stop Hunt) انجام شده؛ حد ضرر پشت ساختار امن قرار گرفت.'
-    : '🛡️ ساختار تایید شده؛ حد ضرر با فاصله امن از شدوهای بازارگردان تنظیم شد.';
-  const movePhase = tag + '🚀 آماده حرکت اصلی به سمت اهداف';
+    : '🚀 شکست پرقدرت ساختار با ورود مستقیم حجم نهنگ‌ها؛ احتمال درجا زدن بسیار پایین است.';
+  const movePhase = speedTag;
   const flowOk = flow?.sampleComplete && (longSide ? flow.buySharePct >= 54 : flow.sellSharePct >= 54);
   const entryInstruction = checklist.verdictTitle + (flowOk ? ' | سفارشات زنده هم‌سو' : '');
-  const targetProjection = '📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ پله‌به‌پله تا TP3 تریل می‌شود.';
+  const targetProjection = '📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ تا TP3 تریل می‌شود.';
   return {
     confidencePct: checklist.matchPct,
     passedRules: checklist.passedCount,
@@ -628,9 +673,9 @@ export function formatInitialAiReport(c) {
     '👑 ارزیابی شرایط ورود دستی: ' + ai.verdictTitle,
     checkLines,
     '━━━━━━━━━━━━━━━━━━',
-    '🧠 رادار هوش مصنوعی تک‌تیرانداز (Sniper V9)',
-    '🔄 فاز حرکت: ' + ai.movePhase,
-    '🪤 کلک بازارگردان: ' + ai.manipulationStatus,
+    '🧠 رادار شکارچی شتاب (Velocity V10)',
+    '🔄 سرعت و فاز: ' + ai.movePhase,
+    '🪤 وضعیت ساختار: ' + ai.manipulationStatus,
     '₿ بیت‌کوین: ' + (btc?.regimeFa ?? '—') + ' | ' + (btc?.nextMoveForecast ?? ''),
     '📜 رفتار ارز: ' + (hb?.whenBtcBearish ?? '') + ' | ' + (hb?.whenBtcNeutral ?? ''),
   ].join('\n');
@@ -746,7 +791,7 @@ async function scanOne(market, context) {
   }
 
   const confirmed = flow.sampleComplete && (longSide ? flow.buyNotional >= CONFIG.MIN_RECENT_BUY_NOTIONAL && flow.buySharePct >= 54 : flow.sellNotional >= CONFIG.MIN_RECENT_SELL_NOTIONAL && flow.sellSharePct >= 54);
-  const liveScore = confirmed ? 6 : 0;
+  const liveScore = confirmed ? 8 : 0;
   candidate.score += liveScore; candidate.rankScore = candidate.score; candidate.scoreBreakdown.liveFlow = liveScore;
 
   if (candidate.score < candidate._required) {
@@ -810,7 +855,6 @@ export async function scanGateMarkets() {
     } catch { candidates = []; }
   }
 
-  // اولویت رتبه‌بندی ابتدا با بیشترین شرط برقرار شده (۵ از ۵) و سپس امتیاز کل
   candidates.sort((a, b) => {
     const cDiff = (b.entryChecklist?.passedCount ?? 0) - (a.entryChecklist?.passedCount ?? 0);
     if (cDiff !== 0) return cDiff;
@@ -832,4 +876,4 @@ export async function scanGateMarkets() {
       durationMs: Date.now() - started,
     },
   };
-    }
+}
