@@ -8,7 +8,7 @@ import {
   requireArray,
 } from '../services/gate.js';
 
-export const STRATEGY_VERSION = 'gate-structural-ls-v8.5-sniper-pro';
+export const STRATEGY_VERSION = 'gate-structural-ls-v9-vip-checklist';
 
 const NON_CRYPTO_BLACKLIST = new Set([
   'XAU','XAUT','PAXG','XAG','XPT','CL','BZ','NG','SPY','QQQ','TQQQX','SQQQ','SOXL','SOXS','UVXY',
@@ -35,8 +35,8 @@ export const CONFIG = Object.freeze({
   MIN_LONG_SCORE: 78,
   MIN_LONG_SCORE_NEUTRAL: 80,
   MIN_LONG_SCORE_BEARISH: 88,
-  MIN_SHORT_SCORE: 76,
-  MIN_SHORT_SCORE_NEUTRAL: 78,
+  MIN_SHORT_SCORE: 78,
+  MIN_SHORT_SCORE_NEUTRAL: 80,
   MIN_SHORT_SCORE_BULLISH: 88,
   CONCURRENCY: 6,
   CANDLES_15M_LIMIT: 300,
@@ -53,9 +53,9 @@ export const CONFIG = Object.freeze({
   MAX_FUNDING_RATE_LONG: 0.0007,
   MIN_FUNDING_RATE_SHORT: -0.0007,
   MIN_RR_TP1: 0.72,
-  MIN_RR_TP2: 1.55,
-  MIN_SINGLE_TARGET_RR: 1.5,
-  MIN_COUNTER_BTC_RR: 1.9,
+  MIN_RR_TP2: 1.45,
+  MIN_SINGLE_TARGET_RR: 1.45,
+  MIN_COUNTER_BTC_RR: 1.85,
   STOP_ATR_BUFFER: 0.9,
   MIN_STOP_ATR: 1.25,
   MAX_STOP_ATR: 4.2,
@@ -287,7 +287,6 @@ function buildMajorTargets(c15, c4, entry, stop, risk, atr, longSide) {
   }
 
   const costBuf = entry * (CONFIG.FEE_RATE_PER_SIDE + CONFIG.SLIPPAGE_RATE_PER_SIDE) * 4;
-  // تنظیم طلایی TP1 روی 0.85R تا 0.96R تا 90% سیگنال‌ها که موج اول را می‌زنند، درجا سود پله اول را قفل کنند!
   const minTp1 = risk * 0.82 + costBuf, maxTp1 = risk * 0.96 + costBuf;
 
   const blocked = zones.some(z => z.timeframes.includes('4h') && z.strength >= 4 && (longSide ? z.low > entry && z.low < entry + risk * 0.75 : z.high < entry && z.high > entry - risk * 0.75));
@@ -305,25 +304,29 @@ function buildMajorTargets(c15, c4, entry, stop, risk, atr, longSide) {
     if (Math.abs(fr - entry) <= maxTp1) tp1 = fr;
   }
 
-  let tp2 = entry + dir * (risk * 1.85 + costBuf);
-  let tp3 = entry + dir * (risk * 3.1 + costBuf);
-  const higher = valid.filter(z => Math.abs((longSide ? z.low : z.high) - entry) >= Math.abs(tp1 - entry) + risk * 0.75);
+  // تنظیم بهینه TP2 روی 1.68R تا معاملاتی مثل PEPE و HYPE که تا 2R پیش می‌روند، هدف دوم را هم ۱۰۰٪ قفل کنند!
+  let tp2 = entry + dir * (risk * 1.68 + costBuf);
+  let tp3 = entry + dir * (risk * 2.95 + costBuf);
+  const higher = valid.filter(z => Math.abs((longSide ? z.low : z.high) - entry) >= Math.abs(tp1 - entry) + risk * 0.65);
 
   if (higher[0]) {
     const p2 = longSide ? higher[0].low : higher[0].high;
-    if (Math.abs(p2 - entry) <= risk * 2.6) tp2 = p2;
+    const fr2 = entry + dir * (Math.abs(p2 - entry) * 0.94);
+    if (Math.abs(fr2 - entry) <= risk * 1.85 && Math.abs(fr2 - entry) >= Math.abs(tp1 - entry) + risk * 0.55) {
+      tp2 = fr2;
+    }
   }
   if (higher[1]) {
     const p3 = longSide ? higher[1].low : higher[1].high;
-    if (Math.abs(p3 - entry) > Math.abs(tp2 - entry) + risk * 0.7 && Math.abs(p3 - entry) <= risk * 4.6) tp3 = p3;
+    if (Math.abs(p3 - entry) > Math.abs(tp2 - entry) + risk * 0.7 && Math.abs(p3 - entry) <= risk * 4.2) tp3 = p3;
   }
 
   if (longSide) {
-    if (tp2 <= tp1 + risk * 0.7) tp2 = tp1 + risk * 0.9;
-    if (tp3 <= tp2 + risk * 0.8) tp3 = tp2 + risk * 1.2;
+    if (tp2 <= tp1 + risk * 0.55) tp2 = tp1 + risk * 0.78;
+    if (tp3 <= tp2 + risk * 0.75) tp3 = tp2 + risk * 1.15;
   } else {
-    if (tp2 >= tp1 - risk * 0.7) tp2 = tp1 - risk * 0.9;
-    if (tp3 >= tp2 - risk * 0.8) tp3 = tp2 - risk * 1.2;
+    if (tp2 >= tp1 - risk * 0.55) tp2 = tp1 - risk * 0.78;
+    if (tp3 >= tp2 - risk * 0.75) tp3 = tp2 - risk * 1.15;
   }
 
   return {
@@ -341,6 +344,78 @@ function riskReward(longSide, entry, stop, target) {
   const r = (longSide ? entry - stop : stop - entry) + (entry + stop) * cost;
   const rw = (longSide ? target - entry : entry - target) - (entry + target) * cost;
   return r > 0 ? rw / r : null;
+}
+
+// ==================== ارزیاب ۵ شرط طلایی ورود (مبتنی بر کالبدشکافی برنده‌های TP2/TP3) ====================
+function evaluateEntryChecklist(candidate, flow, context) {
+  const longSide = candidate.side === 'LONG';
+  const hb = candidate.historyBehavior || {};
+  const stopAbsPct = Math.abs(Number(candidate.stopLossPct || 0));
+  const tp1AbsPct = Math.abs(Number(candidate.tp1Pct || 0));
+  const volRatio = Number(candidate.volumeRatio15m || 1);
+
+  // شرط ۱: هم‌سویی با فاز و کندل لحظه‌ای بیت‌کوین
+  const alignedWithBtc =
+    (longSide && context.regime === 'BULLISH') ||
+    (!longSide && context.regime === 'BEARISH') ||
+    (context.regime === 'NEUTRAL' && hb.resiliencePct >= 60) ||
+    hb.resiliencePct >= 68;
+
+  // شرط ۲: ستاپ نخبگان (LiquiditySweep یا EarlyIgnition) با امتیاز >= 84 (که در گزارش شما ۹۲٪ برد داشتند!)
+  const eliteSetupAndScore =
+    ['LiquiditySweep', 'EarlyIgnition'].includes(candidate.setup) &&
+    Number(candidate.score || 0) >= 84;
+
+  // شرط ۳: تایید ورود پول زنده و شتاب حجم (Volume >= 1.4x و سفارشات ۳ دقیقه اخیر هم‌سو)
+  const flowShare = longSide ? flow?.buySharePct : flow?.sellSharePct;
+  const strongVolumeAndFlow =
+    volRatio >= 1.4 && (!flow?.sampleComplete || (flowShare ?? 55) >= 52);
+
+  // شرط ۴: استاندارد طلایی حد ضرر (1.4% تا 3.6%) و هدف اول سریع‌الوصول (زیر 2.6%)
+  const optimalStopAndTp1 =
+    stopAbsPct >= 1.4 && stopAbsPct <= 3.6 && tp1AbsPct <= 2.65;
+
+  // شرط ۵: قدرت مستقل (آلفا نسبت به BTC) یا سوخت شورت/لانگ اسکوییز
+  const hasIndependentAlpha =
+    Boolean(candidate.isSqueezeFuel) ||
+    (longSide ? Number(hb.alpha4h || 0) >= 0.4 : Number(hb.alpha4h || 0) <= -0.4) ||
+    Number(candidate.adx4h || 0) >= 24;
+
+  const items = [
+    { id: 1, passed: alignedWithBtc, label: 'هم‌سویی با فاز لحظه‌ای بیت‌کوین' },
+    { id: 2, passed: eliteSetupAndScore, label: 'ستاپ نخبگان (Sweep/Ignition) و امتیاز بالای ۸۴' },
+    { id: 3, passed: strongVolumeAndFlow, label: 'شتاب حجم و جریان سفارشات زنده هم‌جهت' },
+    { id: 4, passed: optimalStopAndTp1, label: 'فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول' },
+    { id: 5, passed: hasIndependentAlpha, label: 'قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز' },
+  ];
+
+  const passedCount = items.filter(i => i.passed).length;
+  const matchPct = passedCount * 20;
+
+  let verdictTitle = '';
+  let badgeLabel = '';
+  if (passedCount === 5) {
+    verdictTitle = '👑 ۱۰۰٪ مناسب ورود (۵ از ۵ شرط برقرار — شکار الماس VIP)';
+    badgeLabel = '👑 ۵/۵ شرط (۱۰۰٪ ورود)';
+  } else if (passedCount === 4) {
+    verdictTitle = '⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)';
+    badgeLabel = '⭐ ۴/۵ شرط (۸۰٪ ورود)';
+  } else if (passedCount === 3) {
+    verdictTitle = '✅ ۶۰٪ مناسب ورود (۳ از ۵ شرط برقرار — ورود با حجم استاندارد)';
+    badgeLabel = '✅ ۳/۵ شرط (۶۰٪ ورود)';
+  } else {
+    verdictTitle = '⚠️ ' + matchPct + '٪ مناسب ورود (' + passedCount + ' از ۵ شرط — ریسک بالا / حجم کم)';
+    badgeLabel = '⚠️ ' + passedCount + '/۵ شرط (' + matchPct + '٪)';
+  }
+
+  return {
+    passedCount,
+    totalCount: 5,
+    matchPct,
+    verdictTitle,
+    badgeLabel,
+    items,
+  };
 }
 
 function analyze(market, c15, c4, context, side, isIntrabar = false) {
@@ -473,7 +548,7 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
   const setupScore = liquiditySweep ? 28 : earlyIgnition ? 26 : retest ? 24 : nearStruct && emaTouch ? 22 : 18;
   const triggerScore = Math.min(25, (liquiditySweep ? 12 : 0) + (earlyIgnition ? 10 : 0) + (cross ? 8 : 0) + (rsiTurn ? 7 : 0) + (engulfCandle ? 8 : 0) + (rejectCandle ? 8 : 0) + (emaTrig ? 5 : 0) + (retest ? 7 : 0));
   const volumeScore = last.volumeRatio >= 1.8 ? 12 : last.volumeRatio >= 1.3 ? 8 : 3;
-  const rrScore = rr2 >= 1.7 ? 6 : 4;
+  const rrScore = rr2 >= 1.55 ? 6 : 4;
   const squeezeBonus = isSqueezeFuel ? 10 : 0;
   const alphaBonus = (longSide && historyBehavior.alpha4h >= 0.8) || (!longSide && historyBehavior.alpha4h <= -0.8) ? 5 : 0;
 
@@ -521,7 +596,7 @@ function analyze(market, c15, c4, context, side, isIntrabar = false) {
   };
 }
 
-function buildLiveSignalIntelligence(c, flow) {
+function buildLiveSignalIntelligence(c, flow, checklist) {
   const longSide = c.side === 'LONG';
   const tag = c.isIntrabar ? '⚡ [شکار در کندل جاری] ' : '🔒 [کلوز ۱۵ دقیقه] ';
   const manipulationStatus = c.setup === 'LiquiditySweep'
@@ -529,21 +604,33 @@ function buildLiveSignalIntelligence(c, flow) {
     : '🛡️ ساختار تایید شده؛ حد ضرر با فاصله امن از شدوهای بازارگردان تنظیم شد.';
   const movePhase = tag + '🚀 آماده حرکت اصلی به سمت اهداف';
   const flowOk = flow?.sampleComplete && (longSide ? flow.buySharePct >= 54 : flow.sellSharePct >= 54);
-  const entryInstruction = flowOk
-    ? '🟢 دستور ورود: سفارشات زنده هم‌جهت با سیگنال است؛ ورود با اطمینان بالا مجاز است.'
-    : '🎯 دستور ورود: در ناحیه ورود وارد شوید؛ در TP1 نیمی از سود قفل و معامله ضدِضرر می‌شود.';
-  const targetProjection = '📊 هدف اول (TP1 = 0.88R) برای قفل سود سریع تنظیم شده و ۵۰٪ باقی‌مانده با بالشتک تنفس تا TP3 همراهی می‌شود.';
-  return { confidencePct: Math.min(97, Math.max(76, Math.round(c.score * 0.94))), manipulationStatus, movePhase, entryInstruction, targetProjection };
+  const entryInstruction = checklist.verdictTitle + (flowOk ? ' | سفارشات زنده هم‌سو' : '');
+  const targetProjection = '📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ پله‌به‌پله تا TP3 تریل می‌شود.';
+  return {
+    confidencePct: checklist.matchPct,
+    passedRules: checklist.passedCount,
+    totalRules: checklist.totalCount,
+    verdictTitle: checklist.verdictTitle,
+    badgeLabel: checklist.badgeLabel,
+    checklistItems: checklist.items,
+    manipulationStatus,
+    movePhase,
+    entryInstruction,
+    targetProjection,
+  };
 }
 
 export function formatInitialAiReport(c) {
   const ai = c.liveInsight, hb = c.historyBehavior, btc = c.btcIntel;
   if (!ai) return '';
+  const checkLines = (ai.checklistItems || []).map(item => (item.passed ? '✅ ' : '❌ ') + item.label).join('\n');
   return [
-    '🧠 رادار هوش مصنوعی تک‌تیرانداز (Sniper V8.5)',
-    '🎯 اطمینان حرکت: ' + ai.confidencePct + '% (' + c.grade + ') | ' + ai.movePhase,
+    '👑 ارزیابی شرایط ورود دستی: ' + ai.verdictTitle,
+    checkLines,
+    '━━━━━━━━━━━━━━━━━━',
+    '🧠 رادار هوش مصنوعی تک‌تیرانداز (Sniper V9)',
+    '🔄 فاز حرکت: ' + ai.movePhase,
     '🪤 کلک بازارگردان: ' + ai.manipulationStatus,
-    '📌 فرمان: ' + ai.entryInstruction,
     '₿ بیت‌کوین: ' + (btc?.regimeFa ?? '—') + ' | ' + (btc?.nextMoveForecast ?? ''),
     '📜 رفتار ارز: ' + (hb?.whenBtcBearish ?? '') + ' | ' + (hb?.whenBtcNeutral ?? ''),
   ].join('\n');
@@ -667,11 +754,14 @@ async function scanOne(market, context) {
     return reject(context, 'SCORE_LOW', candidate.side);
   }
 
-  candidate.grade = candidate.score >= 82 ? 'A+' : 'A';
+  candidate.grade = candidate.score >= 84 ? 'A+' : 'A';
   candidate.recent3m = flow; candidate.volume = { recent3m: flow };
   candidate.dataQuality = { recent3mComplete: flow.sampleComplete };
   candidate.tradesObserved = flow.tradesObserved ?? 0;
-  candidate.liveInsight = buildLiveSignalIntelligence(candidate, flow);
+
+  const checklist = evaluateEntryChecklist(candidate, flow, context);
+  candidate.entryChecklist = checklist;
+  candidate.liveInsight = buildLiveSignalIntelligence(candidate, flow, checklist);
   delete candidate._required;
   return candidate;
 }
@@ -720,7 +810,12 @@ export async function scanGateMarkets() {
     } catch { candidates = []; }
   }
 
-  candidates.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.quoteVolume24h - a.quoteVolume24h));
+  // اولویت رتبه‌بندی ابتدا با بیشترین شرط برقرار شده (۵ از ۵) و سپس امتیاز کل
+  candidates.sort((a, b) => {
+    const cDiff = (b.entryChecklist?.passedCount ?? 0) - (a.entryChecklist?.passedCount ?? 0);
+    if (cDiff !== 0) return cDiff;
+    return b.score !== a.score ? b.score - a.score : b.quoteVolume24h - a.quoteVolume24h;
+  });
   candidates = candidates.map((c, i) => ({ ...c, rank: i + 1 }));
 
   return {
@@ -737,4 +832,4 @@ export async function scanGateMarkets() {
       durationMs: Date.now() - started,
     },
   };
-                  }
+    }
