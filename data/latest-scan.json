@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-11-29T22:03:00.210Z",
+  "updatedAt": "2026-11-29T22:06:37.057Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 54.7,
-    "rsi15m": 38.1,
+    "rsi15m": 39.1,
     "adx4h": 18.8,
     "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
   },
@@ -19,30 +19,13 @@
     "candidates": 0,
     "longCandidates": 0,
     "shortCandidates": 0,
-    "durationMs": 16459,
+    "durationMs": 16134,
     "newSignalsSent": 0,
-    "liveRadarUpdatesSent": 0,
+    "liveRadarUpdatesSent": 1,
     "trackedRecords": 458
   },
   "rankedCandidates": [],
-  "nearMisses": [
-    {
-      "symbol": "ZEC_USDT",
-      "side": "SHORT",
-      "score": 71,
-      "required": 78,
-      "scoreBreakdown": {
-        "trend": 30,
-        "setup": 24,
-        "trigger": 0,
-        "candleVolume": 6,
-        "liveFlow": 0,
-        "firstTargetRR": 6,
-        "squeezeBonus": 0,
-        "alphaBonus": 5
-      }
-    }
-  ],
+  "nearMisses": [],
   "filterStats": {
     "LONG": {
       "LOW_VOLATILITY_SLEEPY_COIN": 10,
@@ -52,11 +35,10 @@
     "SHORT": {
       "LOW_VOLATILITY_SLEEPY_COIN": 10,
       "COIN_4H_TREND": 24,
+      "PRICE_CHASING": 6,
       "FUNDING_CROWDED": 1,
-      "SCORE_LOW": 1,
       "RSI_OVERSOLD": 15,
       "STRONG_VS_BTC": 3,
-      "PRICE_CHASING": 5,
       "NO_VALID_SETUP": 2
     },
     "GLOBAL": {
