@@ -73,6 +73,7 @@ export const signalId = (c, strat) => hash([strat, c.symbol, c.side, c.triggerCa
 export function isStrongSignal(item) {
   if (!item) return false;
   if (item.grade === 'A+') return true;
+  if (item.setup === 'VelocityExplosion' || item.setup === 'EarlyIgnition') return true;
   if (Number(item.score ?? 0) >= STRONG_SCORE_THRESHOLD) return true;
   if ((item.entryChecklist?.passedCount ?? 0) >= 4) return true;
   if (item.isSqueezeFuel && Number(item.score ?? 0) >= 80) return true;
@@ -99,10 +100,7 @@ export function canRegister(state, candidate, strategy) {
 export function createSignal(candidate, strategy, config = {}) {
   const entry = candidate.side === 'LONG' ? candidate.entryHigh : candidate.entryLow;
   const targets = candidate.takeProfits.map(t => t.price);
-  const proProtectionEnabled =
-    String(strategy).includes('v7') ||
-    String(strategy).includes('v8') ||
-    String(strategy).includes('v9');
+  const proProtectionEnabled = String(strategy).includes('gate-structural-ls-v');
 
   const weights =
     targets.length === 3
