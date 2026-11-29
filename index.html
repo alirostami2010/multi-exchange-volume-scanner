@@ -1,698 +1,329 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ترمینال تحلیلی عملکرد و رادار هوشمند | Gate.io VIP V9</title>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    :root { --bg:#05070c; --card:rgba(14,19,30,0.95); --hover:rgba(30,41,59,0.8); --border:rgba(255,255,255,0.08); --text:#f1f5f9; --muted:#94a3b8; --long:#10b981; --long-bg:rgba(16,185,129,0.14); --short:#f43f5e; --short-bg:rgba(244,63,94,0.14); --accent:#6366f1; --warn:#f59e0b; --warn-bg:rgba(245,158,11,0.16); --purple:#c084fc; --purple-bg:rgba(192,132,252,0.15); --cyan:#38bdf8; --gold:#fbbf24; --gold-bg:rgba(251,191,36,0.18); }
-    * { box-sizing:border-box; margin:0; padding:0; font-family:'Vazirmatn',sans-serif; }
-    body { background:radial-gradient(circle at top right,#111827,var(--bg) 65%); color:var(--text); min-height:100vh; padding:12px; }
-    .container { max-width:1440px; margin:0 auto; }
-    .header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; background:var(--card); border:1px solid var(--border); padding:12px 18px; border-radius:15px; margin-bottom:12px; }
-    .brand { display:flex; align-items:center; gap:10px; }
-    .pulse { width:11px; height:11px; background:var(--long); border-radius:50%; box-shadow:0 0 12px var(--long); animation:blink 1.8s infinite; }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
-    .brand h1 { font-size:1.05rem; font-weight:800; color:#fff; }
-    .meta-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.8rem; color:var(--muted); }
-    .btn { background:rgba(99,102,241,0.16); color:#c7d2fe; border:1px solid rgba(99,102,241,0.35); padding:6px 12px; border-radius:9px; cursor:pointer; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:5px; font-size:0.78rem; }
-    .btn:hover { background:var(--accent); color:#fff; }
-    .btn-ai { background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:none; font-weight:700; }
-    .btn-ghost { background:rgba(255,255,255,0.04); color:var(--muted); border:1px solid var(--border); }
-    .btc-banner { background:linear-gradient(135deg,rgba(23,33,53,0.92),rgba(12,18,30,0.96)); border:1px solid rgba(99,102,241,0.28); border-radius:15px; padding:12px 16px; margin-bottom:12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
-    .btc-top { display:flex; flex-wrap:wrap; align-items:center; gap:16px; font-size:0.84rem; }
-    .btc-forecast { width:100%; background:rgba(255,255,255,0.03); padding:8px 12px; border-radius:9px; font-size:0.81rem; border-right:3px solid var(--accent); color:#e2e8f0; }
-    .analytics-wrapper { display:grid; grid-template-columns:1.28fr 1fr; gap:12px; margin-bottom:12px; }
-    .chart-card { background:var(--card); border:1px solid var(--border); border-radius:15px; padding:13px 15px; display:flex; flex-direction:column; justify-content:space-between; }
-    .chart-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
-    .chart-title { font-size:0.86rem; font-weight:800; color:#fff; }
-    .chart-legend { display:flex; gap:10px; font-size:0.71rem; color:var(--muted); flex-wrap:wrap; }
-    .svg-box { width:100%; height:195px; background:rgba(0,0,0,0.26); border-radius:11px; border:1px solid var(--border); overflow:hidden; }
-    .deep-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
-    .analytic-box { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:10px 13px; display:flex; flex-direction:column; gap:5px; font-size:0.76rem; }
-    .analytic-title { font-size:0.78rem; font-weight:800; color:#a5b4fc; display:flex; justify-content:space-between; align-items:center; margin-bottom:2px; }
-    .metric-row { display:flex; justify-content:space-between; align-items:center; padding:3px 0; border-bottom:1px dashed rgba(255,255,255,0.05); }
-    .metric-row:last-child { border-bottom:none; }
-    .controls { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; background:var(--card); border:1px solid var(--border); padding:10px 14px; border-radius:14px; margin-bottom:12px; }
-    .tabs { display:flex; flex-wrap:wrap; gap:6px; }
-    .tab { background:rgba(255,255,255,0.03); border:1px solid var(--border); color:var(--muted); padding:7px 12px; border-radius:9px; cursor:pointer; font-size:0.78rem; font-weight:600; }
-    .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
-    .right-tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-    .search-box { background:rgba(0,0,0,0.35); border:1px solid var(--border); color:#fff; padding:6px 11px; border-radius:8px; min-width:165px; font-size:0.79rem; outline:none; }
-    .list-container { display:flex; flex-direction:column; gap:7px; }
-    .sig-row,.day-row { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
-    .sig-row.long { border-right:4px solid var(--long); }
-    .sig-row.short { border-right:4px solid var(--short); }
-    .sig-row.vip-pick { border-color:rgba(251,191,36,0.45); }
-    .day-row.pos { border-right:4px solid var(--long); }
-    .day-row.neg { border-right:4px solid var(--short); }
-    .sig-summary { display:grid; grid-template-columns:130px 82px 155px 1.05fr 0.95fr 1.35fr 95px; align-items:center; gap:8px; padding:10px 13px; cursor:pointer; font-size:0.78rem; }
-    .day-summary { display:grid; grid-template-columns:165px 115px 1.15fr 1.35fr 1.15fr 120px 105px; align-items:center; gap:8px; padding:11px 14px; cursor:pointer; font-size:0.79rem; background:rgba(23,31,48,0.75); }
-    .sig-summary:hover,.day-summary:hover { background:var(--hover); }
-    .col-sym { font-weight:800; font-size:0.89rem; display:flex; align-items:center; gap:5px; white-space:nowrap; }
-    .badge { padding:3px 7px; border-radius:6px; font-size:0.7rem; font-weight:700; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
-    .badge.long,.badge.ok { background:var(--long-bg); color:var(--long); }
-    .badge.short { background:var(--short-bg); color:var(--short); }
-    .badge.grade { background:var(--warn-bg); color:var(--warn); }
-    .badge.gold { background:var(--gold-bg); color:var(--gold); border:1px solid rgba(251,191,36,0.45); }
-    .badge.setup { background:rgba(99,102,241,0.15); color:#a5b4fc; }
-    .badge.cancel { background:rgba(148,163,184,0.14); color:var(--muted); }
-    .badge.forensic { background:var(--purple-bg); color:var(--purple); border:1px solid rgba(192,132,252,0.35); }
-    .mono { direction:ltr; display:inline-block; font-weight:700; color:#e2e8f0; }
-    .muted-label { color:var(--muted); font-size:0.7rem; margin-left:3px; }
-    .toggle-btn { justify-self:end; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:#cbd5e1; padding:5px 9px; border-radius:7px; font-size:0.72rem; font-weight:600; cursor:pointer; }
-    .sig-row.open > .sig-summary .toggle-btn,.day-row.open > .day-summary .toggle-btn { background:var(--accent); color:#fff; border-color:var(--accent); }
-    .sig-details,.day-details { display:none; padding:12px; border-top:1px solid var(--border); background:rgba(6,9,16,0.82); }
-    .sig-row.open > .sig-details,.day-row.open > .day-details { display:block; }
-    .day-analytics-bar { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; margin-bottom:10px; padding:9px 11px; background:rgba(99,102,241,0.07); border:1px solid rgba(99,102,241,0.22); border-radius:9px; font-size:0.76rem; line-height:1.65; }
-    .details-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(265px,1fr)); gap:10px; }
-    .box { background:rgba(255,255,255,0.025); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:0.78rem; line-height:1.68; }
-    .box-title { font-weight:700; color:#a5b4fc; margin-bottom:5px; font-size:0.8rem; display:flex; justify-content:space-between; }
-    .tp-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; text-align:center; }
-    .tp-item { background:rgba(0,0,0,0.3); border:1px solid var(--border); padding:6px 4px; border-radius:8px; }
-    .tp-item.hit { background:var(--long-bg); border-color:var(--long); color:var(--long); }
-    .tp-item small { display:block; font-size:0.67rem; color:var(--muted); }
-    .alert-box { background:var(--warn-bg); border:1px solid rgba(245,158,11,0.4); color:#fde68a; padding:8px 10px; border-radius:8px; margin-bottom:8px; font-size:0.78rem; white-space:pre-line; }
-    .checklist-grid { display:flex; flex-direction:column; gap:3px; margin-top:4px; font-size:0.76rem; }
-    .modal-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:999; align-items:center; justify-content:center; padding:14px; }
-    .modal-backdrop.show { display:flex; }
-    .modal-box { background:#0f172a; border:1px solid var(--accent); border-radius:15px; max-width:760px; width:100%; padding:14px; display:flex; flex-direction:column; gap:8px; }
-    .modal-textarea { width:100%; height:240px; background:#06080d; color:#10b981; border:1px solid var(--border); border-radius:9px; padding:10px; font-family:monospace; font-size:0.74rem; direction:ltr; }
-    .empty { text-align:center; padding:36px 16px; color:var(--muted); background:var(--card); border-radius:13px; border:1px dashed var(--border); }
-    @media (max-width:1024px) { .analytics-wrapper{grid-template-columns:1fr;} .sig-summary,.day-summary{grid-template-columns:1fr 1fr;gap:7px;} .toggle-btn{grid-column:1/-1;justify-self:stretch;} }
-    @media (max-width:640px) { .deep-grid{grid-template-columns:1fr;} }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ترمینال تحلیلی و رادار صوتی VIP | Gate.io V10</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#05070c;--card:#0e131ef2;--hover:#1e293bcc;--border:#ffffff14;--text:#f1f5f9;--muted:#94a3b8;--long:#10b981;--long-bg:#10b98124;--short:#f43f5e;--short-bg:#f43f5e24;--accent:#6366f1;--warn:#f59e0b;--warn-bg:#f59e0b29;--purple:#c084fc;--purple-bg:#c084fc26;--cyan:#38bdf8;--gold:#fbbf24;--gold-bg:#fbbf242e}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Vazirmatn',sans-serif}
+body{background:radial-gradient(circle at top right,#111827,var(--bg) 65%);color:var(--text);min-height:100vh;padding:10px}
+.container{max-width:1420px;margin:0 auto}
+.header,.btc-banner,.controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);padding:11px 14px;border-radius:14px;margin-bottom:10px}
+.brand{display:flex;align-items:center;gap:8px}
+.pulse{width:10px;height:10px;background:var(--long);border-radius:50%;box-shadow:0 0 10px var(--long);animation:bk 1.8s infinite}
+@keyframes bk{0%,100%{opacity:1}50%{opacity:.25}}
+.brand h1{font-size:.98rem;font-weight:800;color:#fff}
+.meta-bar,.tabs,.right-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.76rem;color:var(--muted)}
+.btn{background:#6366f129;color:#c7d2fe;border:1px solid #6366f159;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:.75rem}
+.btn:hover,.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-ai{background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;font-weight:700}
+.btn-bell{background:var(--gold-bg);color:var(--gold);border:1px solid #fbbf2473;font-weight:700}
+.btn-bell.active{background:linear-gradient(135deg,#10b981,#047857);color:#fff;border-color:#10b981}
+.btn-ghost{background:#ffffff0a;color:var(--muted);border:1px solid var(--border)}
+.select-box,.search-box{background:#090d16;color:#fff;border:1px solid var(--border);padding:6px 9px;border-radius:8px;font-size:.75rem;outline:none}
+.toast-alert{display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;background:linear-gradient(135deg,#064e3b,#0f172a);border:2px solid var(--gold);color:#fff;padding:12px 16px;border-radius:13px;box-shadow:0 10px 30px #000c;min-width:300px;max-width:92vw}
+.toast-alert.show{display:block}
+.btc-forecast{width:100%;background:#ffffff08;padding:7px 11px;border-radius:8px;font-size:.79rem;border-right:3px solid var(--accent);color:#e2e8f0}
+.analytics-wrapper{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;margin-bottom:10px}
+.chart-card,.analytic-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px 13px}
+.svg-box{width:100%;height:185px;background:#00000042;border-radius:10px;border:1px solid var(--border);margin-top:6px;overflow:hidden}
+.deep-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.analytic-title,.box-title{font-size:.77rem;font-weight:800;color:#a5b4fc;display:flex;justify-content:space-between;margin-bottom:4px}
+.metric-row{display:flex;justify-content:space-between;padding:3px 0;font-size:.75rem;border-bottom:1px dashed #ffffff0d}
+.tab{background:#ffffff08;border:1px solid var(--border);color:var(--muted);padding:6px 11px;border-radius:8px;cursor:pointer;font-size:.76rem;font-weight:600}
+.list-container{display:flex;flex-direction:column;gap:6px}
+.sig-row,.day-row{background:var(--card);border:1px solid var(--border);border-radius:11px;overflow:hidden}
+.sig-row.long,.day-row.pos{border-right:4px solid var(--long)}
+.sig-row.short,.day-row.neg{border-right:4px solid var(--short)}
+.sig-row.vip-pick{border-color:#fbbf2473}
+.sig-summary,.day-summary{display:grid;grid-template-columns:130px 80px 150px 1fr .9fr 1.3fr 90px;align-items:center;gap:7px;padding:9px 12px;cursor:pointer;font-size:.77rem}
+.day-summary{grid-template-columns:160px 110px 1.1fr 1.3fr 1.1fr 115px 100px;background:#171f30bf}
+.sig-summary:hover,.day-summary:hover{background:var(--hover)}
+.col-sym{font-weight:800;font-size:.87rem;white-space:nowrap}
+.badge{padding:2px 6px;border-radius:6px;font-size:.69rem;font-weight:700;display:inline-flex;align-items:center;white-space:nowrap}
+.badge.long,.badge.ok{background:var(--long-bg);color:var(--long)}
+.badge.short{background:var(--short-bg);color:var(--short)}
+.badge.grade{background:var(--warn-bg);color:var(--warn)}
+.badge.gold{background:var(--gold-bg);color:var(--gold);border:1px solid #fbbf2473}
+.badge.setup{background:#6366f126;color:#a5b4fc}
+.badge.cancel{background:#94a3b824;color:var(--muted)}
+.badge.forensic{background:var(--purple-bg);color:var(--purple)}
+.mono{direction:ltr;display:inline-block;font-weight:700;color:#e2e8f0}
+.toggle-btn{justify-self:end;background:#ffffff0d;border:1px solid var(--border);color:#cbd5e1;padding:4px 8px;border-radius:7px;font-size:.71rem;cursor:pointer}
+.sig-details,.day-details{display:none;padding:11px;border-top:1px solid var(--border);background:#060910d1}
+.sig-row.open>.sig-details,.day-row.open>.day-details{display:block}
+.day-analytics-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:7px;margin-bottom:9px;padding:8px 10px;background:#6366f112;border:1px solid #6366f138;border-radius:8px;font-size:.75rem;line-height:1.6}
+.details-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:9px}
+.box{background:#ffffff06;border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:.76rem;line-height:1.65}
+.tp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:5px;text-align:center}
+.tp-item{background:#0006;border:1px solid var(--border);padding:5px;border-radius:7px}
+.tp-item.hit{background:var(--long-bg);border-color:var(--long);color:var(--long)}
+.alert-box{background:var(--warn-bg);border:1px solid #f59e0b66;color:#fde68a;padding:7px 9px;border-radius:7px;margin-bottom:7px;font-size:.76rem;white-space:pre-line}
+.modal-backdrop{display:none;position:fixed;inset:0;background:#000d;z-index:999;align-items:center;justify-content:center;padding:12px}
+.modal-backdrop.show{display:flex}
+.modal-box{background:#0f172a;border:1px solid var(--accent);border-radius:14px;max-width:740px;width:100%;padding:13px;display:flex;flex-direction:column;gap:8px}
+.modal-textarea{width:100%;height:220px;background:#06080d;color:#10b981;border:1px solid var(--border);border-radius:8px;padding:8px;font-family:monospace;font-size:.73rem;direction:ltr}
+.empty{text-align:center;padding:30px;color:var(--muted);background:var(--card);border-radius:12px;border:1px dashed var(--border)}
+@media(max-width:1024px){.analytics-wrapper{grid-template-columns:1fr}.sig-summary,.day-summary{grid-template-columns:1fr 1fr}.toggle-btn{grid-column:1/-1;justify-self:stretch}}
+@media(max-width:640px){.deep-grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
-  <div class="container">
-    <header class="header">
-      <div class="brand">
-        <div class="pulse"></div>
-        <h1>ترمینال تحلیلی عملکرد و رادار هوشمند (Gate.io VIP V9)</h1>
+<div class="toast-alert" id="vipToast">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+    <strong style="color:var(--gold);font-size:.88rem" id="toastTitle">👑 شکار VIP جدید!</strong>
+    <button class="btn btn-ghost" onclick="document.getElementById('vipToast').classList.remove('show')">✖</button>
+  </div>
+  <div style="font-size:.78rem;line-height:1.5" id="toastBody"></div>
+</div>
+<div class="container">
+  <header class="header">
+    <div class="brand"><div class="pulse"></div><h1>ترمینال تحلیلی و رادار صوتی VIP (Gate.io V10)</h1></div>
+    <div class="meta-bar">
+      <button class="btn btn-bell" id="soundToggleBtn" onclick="toggleAudioRadar()">🔕 فعال‌سازی نوتیفیکیشن و آژیر صوتی</button>
+      <select id="alertMinRules" class="select-box" onchange="saveAlertPrefs()">
+        <option value="5">آژیر فقط ۵/۵ شرط (۱۰۰٪)</option>
+        <option value="4" selected>آژیر ۴/۵ و ۵/۵ شرط (۸۰٪ و ۱۰۰٪)</option>
+        <option value="3">آژیر همه سیگنال‌ها</option>
+      </select>
+      <button class="btn btn-ghost" onclick="testVipAlarm()">🔊 تست صدا</button>
+      <button class="btn btn-ai" onclick="copyReportForAI()">📋 کپی برای هوش مصنوعی</button>
+      <button class="btn" onclick="loadAllData()">🔄 بروزرسانی</button>
+      <span id="lastUpdate">...</span>
+    </div>
+  </header>
+  <section class="btc-banner">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem">
+      <div>وضعیت بیت‌کوین: <strong id="btcRegimeText">—</strong></div>
+      <div id="btcMetrics" style="color:var(--muted)">RSI 4H: — | RSI 15m: — | ADX: —</div>
+    </div>
+    <div class="btc-forecast" id="btcForecast">🧠 پیش‌بینی حرکت بعدی بیت‌کوین: در حال دریافت...</div>
+  </section>
+  <section class="analytics-wrapper">
+    <div class="chart-card">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;font-size:.78rem">
+        <strong>📈 نمودار روزانه درصد سیگنال‌های به سود رسیده و هدف اول</strong>
+        <span style="color:var(--muted)">█ ستون: % سودده روز | ━ خط آبی: % رسیدن به TP1</span>
       </div>
-      <div class="meta-bar">
-        <span id="lastUpdate">در حال همگام‌سازی...</span>
-        <button class="btn btn-ai" onclick="copyReportForAI()">📋 کپی گزارش برای هوش مصنوعی</button>
-        <button class="btn" onclick="loadAllData()">🔄 بروزرسانی</button>
+      <div class="svg-box" id="chartContainer"></div>
+    </div>
+    <div class="deep-grid">
+      <div class="analytic-box">
+        <div class="analytic-title"><span>🏆 ۱. آمار کلی رسیدن به سود</span><span id="totNetBadge">—</span></div>
+        <div class="metric-row"><span>سیگنال‌های به سود رسیده:</span><strong style="color:var(--long)" id="totProfitSignals">0</strong></div>
+        <div class="metric-row"><span>دقت واقعی (با استاپ‌هانت):</span><strong style="color:var(--purple)" id="totTrueWin">0</strong></div>
+        <div class="metric-row"><span>بازده قیمتی کل:</span><strong class="mono" id="totNetPct">0%</strong></div>
+        <div class="metric-row"><span>وضعیت کل:</span><strong id="totCounts">0</strong></div>
       </div>
-    </header>
-
-    <section class="btc-banner">
-      <div class="btc-top">
-        <div>وضعیت لحظه‌ای بیت‌کوین: <strong id="btcRegimeText">—</strong></div>
-        <div id="btcMetrics" style="color:var(--muted)">RSI 4H: — | RSI 15m: — | ADX: —</div>
+      <div class="analytic-box">
+        <div class="analytic-title"><span>🎯 ۲. دست‌یابی به اهداف</span><span>از کل بسته‌شده‌ها</span></div>
+        <div class="metric-row"><span>هدف ۱ (TP1):</span><strong style="color:var(--long)" id="hitTp1Stat">0</strong></div>
+        <div class="metric-row"><span>هدف ۲ (TP2):</span><strong style="color:var(--cyan)" id="hitTp2Stat">0</strong></div>
+        <div class="metric-row"><span>هدف ۳ (TP3 فول):</span><strong style="color:var(--purple)" id="hitTp3Stat">0</strong></div>
+        <div class="metric-row"><span>استاپ‌هانتِ سودده:</span><strong style="color:var(--warn)" id="hitHuntedStat">0</strong></div>
       </div>
-      <div class="btc-forecast" id="btcForecast">🧠 پیش‌بینی حرکت بعدی بیت‌کوین: در حال دریافت تحلیل...</div>
-    </section>
-
-    <section class="analytics-wrapper">
-      <div class="chart-card">
-        <div class="chart-header">
-          <div class="chart-title">📈 نمودار روزانه درصد سیگنال‌های به سود رسیده و دست‌یابی به اهداف</div>
-          <div class="chart-legend">
-            <span style="color:var(--long)">█ ستون: درصد سیگنال‌های سودده روز (تعداد/کل)</span>
-            <span style="color:var(--cyan)">━ خط آبی: درصد رسیدن به هدف اول TP1</span>
-          </div>
-        </div>
-        <div class="svg-box" id="chartContainer"></div>
+      <div class="analytic-box">
+        <div class="analytic-title"><span>⚖️ ۳. تفکیک LONG و SHORT</span><span>موفقیت</span></div>
+        <div class="metric-row"><span>🟢 LONG (تعداد و % سودده):</span><strong id="longWinStat">—</strong></div>
+        <div class="metric-row"><span>🟢 LONG (TP1 | بازده):</span><strong class="mono" id="longNetStat">—</strong></div>
+        <div class="metric-row"><span>🔴 SHORT (تعداد و % سودده):</span><strong id="shortWinStat">—</strong></div>
+        <div class="metric-row"><span>🔴 SHORT (TP1 | بازده):</span><strong class="mono" id="shortNetStat">—</strong></div>
       </div>
-
-      <div class="deep-grid">
-        <div class="analytic-box">
-          <div class="analytic-title"><span>🏆 ۱. آمار کلی رسیدن سیگنال‌ها به سود</span><span id="totNetBadge">—</span></div>
-          <div class="metric-row"><span>سیگنال‌های به سود رسیده:</span><strong style="color:var(--long)" id="totProfitSignals">0 (0%)</strong></div>
-          <div class="metric-row"><span>دقت واقعی جهت (با استاپ‌هانت):</span><strong style="color:var(--purple)" id="totTrueWin">0 (0%)</strong></div>
-          <div class="metric-row"><span>بازده قیمتی کل (بدون اهرم):</span><strong class="mono" id="totNetPct">0%</strong></div>
-          <div class="metric-row"><span>وضعیت کل سیگنال‌ها:</span><strong id="totCounts">0 فعال | 0 بسته</strong></div>
-        </div>
-
-        <div class="analytic-box">
-          <div class="analytic-title"><span>🎯 ۲. دست‌یابی به اهداف (تعداد و %)</span><span>از کل بسته‌شده‌ها</span></div>
-          <div class="metric-row"><span>رسیده به هدف ۱ (TP1):</span><strong style="color:var(--long)" id="hitTp1Stat">0 (0%)</strong></div>
-          <div class="metric-row"><span>رسیده به هدف ۲ (TP2):</span><strong style="color:var(--cyan)" id="hitTp2Stat">0 (0%)</strong></div>
-          <div class="metric-row"><span>رسیده به هدف ۳ (TP3 فول‌تارگت):</span><strong style="color:var(--purple)" id="hitTp3Stat">0 (0%)</strong></div>
-          <div class="metric-row"><span>استاپ‌هانت شده ولی به هدف رسیده:</span><strong style="color:var(--warn)" id="hitHuntedStat">0 (0%)</strong></div>
-        </div>
-
-        <div class="analytic-box">
-          <div class="analytic-title"><span>⚖️ ۳. تفکیک موقعیت LONG و SHORT</span><span>تعداد و درصد موفقیت</span></div>
-          <div class="metric-row"><span>🟢 LONG (تعداد و % سودده):</span><strong id="longWinStat">—</strong></div>
-          <div class="metric-row"><span>🟢 LONG (هدف ۱ | بازده قیمتی):</span><strong class="mono" id="longNetStat">—</strong></div>
-          <div class="metric-row"><span>🔴 SHORT (تعداد و % سودده):</span><strong id="shortWinStat">—</strong></div>
-          <div class="metric-row"><span>🔴 SHORT (هدف ۱ | بازده قیمتی):</span><strong class="mono" id="shortNetStat">—</strong></div>
-        </div>
-
-        <div class="analytic-box">
-          <div class="analytic-title"><span>₿ ۴. تأثیر بیت‌کوین و ۵ شرط ورود</span><span>همبستگی بازار</span></div>
-          <div class="metric-row"><span>هم‌جهت با بیت‌کوین (تعداد و % سودده):</span><strong style="color:var(--long)" id="btcAlignedStat">—</strong></div>
-          <div class="metric-row"><span>خلاف جهت بیت‌کوین (تعداد و % سودده):</span><strong style="color:var(--short)" id="btcCounterStat">—</strong></div>
-          <div class="metric-row"><span>نرخ برد سیگنال‌های ۴ و ۵ شرط (VIP):</span><strong style="color:var(--gold)" id="vipChecklistWinStat">—</strong></div>
-          <div class="metric-row"><span>بهترین بازدهی در وضعیت BTC:</span><strong style="color:var(--cyan)" id="btcBestSide">—</strong></div>
-        </div>
-      </div>
-    </section>
-
-    <div class="controls">
-      <div class="tabs">
-        <button class="tab active" onclick="setFilter('DAILY_HISTORY',this)">📅 گزارش روزانه (مقایسه روزها)</button>
-        <button class="tab" onclick="setFilter('ACTIVE',this)">📡 سیگنال‌های فعال (<span id="tabActiveNum">0</span>)</button>
-        <button class="tab" onclick="setFilter('VIP_5_OF_5',this)">👑 منتخب ورود (۴ و ۵ شرط از ۵ شرط)</button>
-        <button class="tab" onclick="setFilter('FORENSIC_HUNTED',this)">🔬 کالبدشکافی استاپ‌هانت</button>
-        <button class="tab" onclick="setFilter('RADAR_ALERTS',this)">🚨 هشدارهای رادار</button>
-        <button class="tab" onclick="setFilter('NEAR_MISS',this)">👀 در آستانه سیگنال</button>
-      </div>
-      <div class="right-tools">
-        <button class="btn btn-ghost" onclick="expandAll()">📂 باز کردن همه جزئیات</button>
-        <button class="btn btn-ghost" onclick="collapseAll()">📁 بستن همه (تک‌خطی)</button>
-        <input type="text" id="searchInput" class="search-box" placeholder="🔍 جستجوی ارز (مثلاً SSV)..." oninput="renderView()" />
+      <div class="analytic-box">
+        <div class="analytic-title"><span>₿ ۴. تأثیر BTC و ۵ شرط ورود</span><span>همبستگی</span></div>
+        <div class="metric-row"><span>هم‌جهت با BTC:</span><strong style="color:var(--long)" id="btcAlignedStat">—</strong></div>
+        <div class="metric-row"><span>خلاف جهت BTC:</span><strong style="color:var(--short)" id="btcCounterStat">—</strong></div>
+        <div class="metric-row"><span>برد ۴ و ۵ شرط (VIP):</span><strong style="color:var(--gold)" id="vipChecklistWinStat">—</strong></div>
+        <div class="metric-row"><span>بهترین جهت:</span><strong style="color:var(--cyan)" id="btcBestSide">—</strong></div>
       </div>
     </div>
-
-    <main id="mainView"></main>
-  </div>
-
-  <div class="modal-backdrop" id="aiModal">
-    <div class="modal-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fff;font-size:0.88rem;">📋 گزارش فشرده برای هوش مصنوعی</strong>
-        <button class="btn btn-ghost" onclick="document.getElementById('aiModal').classList.remove('show')">✖ بستن</button>
-      </div>
-      <div style="font-size:0.76rem;color:var(--muted);" id="aiModalStatus"></div>
-      <textarea class="modal-textarea" id="aiReportText" readonly></textarea>
+  </section>
+  <div class="controls">
+    <div class="tabs">
+      <button class="tab active" onclick="setFilter('DAILY_HISTORY',this)">📅 گزارش روزانه (آبشاری)</button>
+      <button class="tab" onclick="setFilter('ACTIVE',this)">📡 فعال (<span id="tabActiveNum">0</span>)</button>
+      <button class="tab" onclick="setFilter('VIP_5_OF_5',this)">👑 منتخب ورود (۴ و ۵ شرط)</button>
+      <button class="tab" onclick="setFilter('FORENSIC_HUNTED',this)">🔬 استاپ‌هانت</button>
+      <button class="tab" onclick="setFilter('RADAR_ALERTS',this)">🚨 هشدار رادار</button>
+      <button class="tab" onclick="setFilter('NEAR_MISS',this)">👀 در آستانه</button>
+    </div>
+    <div class="right-tools">
+      <button class="btn btn-ghost" onclick="expandAll()">📂 باز کردن همه</button>
+      <button class="btn btn-ghost" onclick="collapseAll()">📁 بستن همه</button>
+      <input type="text" id="searchInput" class="search-box" placeholder="🔍 نام ارز..." oninput="renderView()" />
     </div>
   </div>
+  <main id="mainView"></main>
+</div>
+<div class="modal-backdrop" id="aiModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="color:#fff;font-size:.86rem">📋 گزارش فشرده برای هوش مصنوعی</strong>
+      <button class="btn btn-ghost" onclick="document.getElementById('aiModal').classList.remove('show')">✖ بستن</button>
+    </div>
+    <div style="font-size:.75rem;color:var(--muted)" id="aiModalStatus"></div>
+    <textarea class="modal-textarea" id="aiReportText" readonly></textarea>
+  </div>
+</div>
+<script>
+const STORAGE_KEY='GATE_VIP_PERSISTENT_SIGNALS_V4',NOTIFIED_KEY='GATE_VIP_NOTIFIED_IDS_V1';
+const RAW_BASE='https://raw.githubusercontent.com/alirostami2010/multi-exchange-volume-scanner/main/data/';
+const FINALS=['CLOSED','EXPIRED_NO_ENTRY','AMBIGUOUS','CANCELED'];
+let latestScan=null,signalState=null,currentFilter='DAILY_HISTORY',expandedRows=new Set(),expandedDays=new Set();
+let audioCtx=null,audioRadarEnabled=false,wakeLockObj=null;
+const O=String.fromCharCode(60),C=String.fromCharCode(62);
+const tag=(n,c,b,x='')=>O+n+(c?' class="'+c+'"':'')+(x?' '+x:'')+C+b+O+'/'+n+C;
+const fmtPrice=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?Number(n.toPrecision(7)).toString():'—'};
+const fmtPct=(s,e,t)=>{const a=Number(e),b=Number(t);if(!Number.isFinite(a)||!Number.isFinite(b)||!(a>0))return '';const d=s==='LONG'?((b-a)/a)*100:((a-b)/a)*100;return (d>=0?'+':'')+d.toFixed(2)+'%'};
 
-  <script>
-    const STORAGE_KEY = 'GATE_VIP_PERSISTENT_SIGNALS_V4';
-    const RAW_GITHUB_BASE = 'https://raw.githubusercontent.com/alirostami2010/multi-exchange-volume-scanner/main/data/';
-    const FINAL_STATUSES = ['CLOSED', 'EXPIRED_NO_ENTRY', 'AMBIGUOUS', 'CANCELED'];
-    let latestScan = null, signalState = null, currentFilter = 'DAILY_HISTORY';
-    let expandedRows = new Set(), expandedDays = new Set();
+function initAudio(){if(!audioCtx){const A=window.AudioContext||window.webkitAudioContext;if(A)audioCtx=new A()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}
+function playVipAlarm(five=true){try{initAudio();if(!audioCtx)return;const now=audioCtx.currentTime,notes=five?[587,784,1046,1318,1568]:[523,659,784,1046];notes.forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=five?'triangle':'sine';o.frequency.setValueAtTime(f,now+i*.15);g.gain.setValueAtTime(.001,now+i*.15);g.gain.exponentialRampToValueAtTime(.3,now+i*.15+.04);g.gain.exponentialRampToValueAtTime(.001,now+i*.15+.28);o.connect(g);g.connect(audioCtx.destination);o.start(now+i*.15);o.stop(now+i*.15+.3)});if(navigator.vibrate)navigator.vibrate(five?[250,100,250,100,400]:[200,100,200])}catch{}}
+async function toggleAudioRadar(){initAudio();if('Notification'in window&&Notification.permission!=='granted'){try{await Notification.requestPermission()}catch{}}audioRadarEnabled=!audioRadarEnabled;const b=document.getElementById('soundToggleBtn');if(audioRadarEnabled){b.classList.add('active');b.textContent='🔔 رادار صوتی فعال است';try{if('wakeLock'in navigator&&!wakeLockObj)wakeLockObj=await navigator.wakeLock.request('screen')}catch{}playVipAlarm(false)}else{b.classList.remove('active');b.textContent='🔕 فعال‌سازی نوتیفیکیشن و آژیر صوتی'}}
+function saveAlertPrefs(){try{localStorage.setItem('GATE_VIP_MIN_RULES',document.getElementById('alertMinRules').value)}catch{}}
+function firePhoneAlert(title,body,five=true){playVipAlarm(five);const t=document.getElementById('vipToast');document.getElementById('toastTitle').textContent=title;document.getElementById('toastBody').textContent=body;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),14000);if('Notification'in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body,tag:'vip-'+Date.now(),renotify:true});n.onclick=()=>{window.focus();n.close()}}catch{}}}
+function testVipAlarm(){initAudio();const t='👑 تست شکار ۱۰۰٪ مناسب ورود (۵/۵ شرط)',b='ارز #SSV_USDT | LONG | ورود: 18.45 | TP1: 19.10 (+3.5%)';if('Notification'in window&&Notification.permission!=='granted')Notification.requestPermission().then(()=>firePhoneAlert(t,b,true));else firePhoneAlert(t,b,true)}
+function checkNewAlerts(activeList){let m={};try{m=JSON.parse(localStorage.getItem(NOTIFIED_KEY)||'{}')}catch{}const first=Object.keys(m).length===0,minR=Number(document.getElementById('alertMinRules')?.value||4);let fired=false;for(const s of activeList){if(!['PENDING_ENTRY','OPEN'].includes(s.status))continue;const chk=s.uiChecklist||calcChecklist(s),age=(Date.now()-Date.parse(s.createdAt||new Date().toISOString()))/60000;if(!m[s.uid]){m[s.uid]=Date.now();if(!first&&audioRadarEnabled&&chk.passedCount>=minR&&35>=age&&!fired){const tp1=s.targets?.[0];firePhoneAlert((chk.passedCount===5?'👑 شکار ۱۰۰٪ ورود (۵/۵): #':'⭐ سیگنال قوی ('+chk.passedCount+'/۵): #')+s.symbol,(s.side==='LONG'?'🟢 LONG':'🔴 SHORT')+' | ورود: '+fmtPrice(s.entryLow)+'-'+fmtPrice(s.entryHigh)+' | TP1: '+fmtPrice(tp1),chk.passedCount===5);fired=true}}}try{localStorage.setItem(NOTIFIED_KEY,JSON.stringify(m))}catch{}}
 
-    const O = '\x3c', C = '\x3e';
-    const tag = (name, cls, body, extra = '') => O + name + (cls ? ' class="' + cls + '"' : '') + (extra ? ' ' + extra : '') + C + body + O + '/' + name + C;
-    const fmtPrice = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Number(n.toPrecision(7)).toString() : '—'; };
-    const fmtPct = (side, entry, target) => {
-      const e = Number(entry), t = Number(target);
-      if (!Number.isFinite(e) || !Number.isFinite(t) || e <= 0) return '';
-      const d = side === 'LONG' ? ((t - e) / e) * 100 : ((e - t) / e) * 100;
-      return (d >= 0 ? '+' : '') + d.toFixed(2) + '%';
-    };
+function formatDuration(a,b){const s=Date.parse(a),e=b?Date.parse(b):Date.now();if(!Number.isFinite(s)||!Number.isFinite(e)||s>=e)return '۱ دقیقه';const m=Math.floor((e-s)/60000);if(59>=m)return m+' دقیقه';const h=Math.floor(m/60);return 23>=h?h+' ساعت و '+(m%60)+' دقیقه':Math.floor(h/24)+' روز و '+(h%24)+' ساعت'}
+function fmtDate(k){const d=new Date(k+'T12:00:00Z');if(Number.isNaN(d.getTime()))return k;try{return new Intl.DateTimeFormat('fa-IR',{month:'short',day:'numeric',weekday:'short'}).format(d)+' ('+k.slice(5)+')'}catch{return k}}
+async function fetchJson(f){for(const b of['./data/',RAW_BASE]){try{const r=await fetch(b+f+'?t='+Date.now());if(r.ok)return await r.json()}catch{}}return null}
+const isProf=s=>Number(s.netPct)>0||s.targetHits?.[0]!=null||s.exitReason==='ALL_TARGETS'||s.exitReason==='PROFIT_LOCK_STOP';
+function isHunted(s){if(s.status!=='CLOSED'||isProf(s))return false;if(s.postMortem?.stopHuntedThenWon)return true;const t=s.targets?.[0];return Boolean(t&&s.entry>0&&Number(s.observationMfePct||0)>=Math.abs((t-s.entry)/s.entry)*95)}
 
-    function formatDuration(startIso, endIso) {
-      const s = Date.parse(startIso), e = endIso ? Date.parse(endIso) : Date.now();
-      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return '۱ دقیقه';
-      const min = Math.floor((e - s) / 60000);
-      if (min <= 59) return min + ' دقیقه';
-      const h = Math.floor(min / 60), m = min % 60;
-      return h <= 23 ? h + ' ساعت' + (m ? ' و ' + m + ' دقیقه' : '') : Math.floor(h / 24) + ' روز و ' + (h % 24) + ' ساعت';
+function calcChecklist(s){
+  if(s.entryChecklist?.items)return s.entryChecklist;
+  const stP=s.entry>0&&s.stopLoss>0?Math.abs(((s.entry-s.stopLoss)/s.entry)*100):0;
+  const tp1=s.targets?.[0],tpP=s.entry>0&&tp1>0?Math.abs(((tp1-s.entry)/s.entry)*100):0,hb=s.historyBehavior||{};
+  const c1=s.btcAlignment!=='COUNTER'||(hb.resiliencePct??0)>=65;
+  const c2=['VelocityExplosion','EarlyIgnition','LiquiditySweep'].includes(s.setup)&&Number(s.score||0)>=84;
+  const c3=Number(s.score||0)>=82||s.setup==='VelocityExplosion';
+  const c4=stP>=1.35&&3.8>=stP&&Math.max(3.2,stP*1.45)>=tpP;
+  const c5=Number(s.score||0)>=88||Boolean(s.isSqueezeFuel)||Math.abs(Number(hb.alpha4h||0))>=.45;
+  const items=[{passed:c1,label:'هم‌سویی با فاز لحظه‌ای بیت‌کوین'},{passed:c2,label:'ستاپ نخبگان (انفجار/استاپ‌هانت) و امتیاز بالای ۸۴'},{passed:c3,label:'⚡ سرعت و شتاب انفجاری (هدف‌زنی سریع)'},{passed:c4,label:'فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول'},{passed:c5,label:'قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز'}];
+  const p=items.filter(i=>i.passed).length,m=p*20;
+  const badgeLabel=p===5?'👑 ۵/۵ شرط (۱۰۰٪ ورود)':p===4?'⭐ ۴/۵ شرط (۸۰٪ ورود)':p===3?'✅ ۳/۵ شرط (۶۰٪ ورود)':'⚠️ '+p+'/۵ شرط ('+m+'٪)';
+  return{passedCount:p,totalCount:5,matchPct:m,badgeLabel,items};
+}
+
+function buildList(){
+  let cache={};try{cache=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')}catch{}
+  if(signalState?.signals){for(const s of Object.values(signalState.signals)){const k=s.id||(s.symbol+'_'+s.side+'_'+s.triggerCandleTime);cache[k]={...(cache[k]||{}),uid:k,symbol:s.symbol,side:s.side,status:s.status,score:s.score??75,grade:s.grade??(s.score>=84?'A+':'A'),setup:s.setup??'ساختاری',entryLow:s.entryLow??s.entry,entryHigh:s.entryHigh??s.entry,entry:s.entry,stopLoss:s.stop,targets:s.targets??[],targetHits:s.targetHits??[null,null,null],createdAt:s.sentAt||s.createdAt,entryTime:s.entryTime??null,exitTime:s.exitTime??null,validUntil:s.validUntil,netPct:s.netPct,netR:s.netR,exitReason:s.exitReason,observedMfePct:s.observedMfePct??0,observationMfePct:s.observationMfePct??0,postMortem:s.postMortem??null,entryChecklist:s.entryChecklist??null,historyBehavior:s.historyBehavior??null,btcIntel:s.btcIntel??null,riskNote:s.riskNote??null,reasons:s.reasons??[],alertHistory:s.alertHistory??[],liveAlertsSent:s.liveAlertsSent??{}}}}
+  if(latestScan?.rankedCandidates){for(const c of latestScan.rankedCandidates){const ex=Object.values(cache).find(x=>x.symbol===c.symbol&&x.side===c.side&&!FINALS.includes(x.status));const k=ex?ex.uid:(c.symbol+'_'+c.side+'_'+c.triggerCandleTime),p=cache[k]||{};cache[k]={...p,uid:k,symbol:c.symbol,side:c.side,status:p.status&&FINALS.includes(p.status)?p.status:(p.status||'PENDING_ENTRY'),score:c.score??75,grade:c.grade??'A',setup:c.setup??'ساختاری',entryLow:c.entryLow,entryHigh:c.entryHigh,entry:c.referenceEntry??(c.side==='LONG'?c.entryHigh:c.entryLow),stopLoss:c.stopLoss,targets:(c.takeProfits||[]).map(t=>t.price),targetHits:p.targetHits??[null,null,null],createdAt:p.createdAt||c.analyzedAt||new Date().toISOString(),validUntil:c.validUntil,entryChecklist:c.entryChecklist??p.entryChecklist,historyBehavior:c.historyBehavior??p.historyBehavior,btcIntel:c.btcIntel??p.btcIntel,riskNote:c.riskNote??p.riskNote,reasons:c.reasons??p.reasons??[]}}}
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(cache))}catch{}
+  const arr=Object.values(cache).sort((a,b)=>Date.parse(b.exitTime||b.createdAt||0)-Date.parse(a.exitTime||a.createdAt||0));
+  const stops=arr.filter(s=>s.status==='CLOSED'&&!isProf(s)&&s.exitTime);
+  for(const s of arr){const ms=Date.parse(s.exitTime);const cl=s.status==='CLOSED'&&!isProf(s)&&Number.isFinite(ms)?stops.filter(o=>o.side===s.side&&1500000>=Math.abs(Date.parse(o.exitTime)-ms)).length:0;s.btcWaveStop=cl>=3;s.btcAlignment=s.riskNote?.includes('خلاف')?'COUNTER':s.side==='SHORT'?'ALIGNED':s.btcWaveStop?'COUNTER':'ALIGNED';s.uiChecklist=calcChecklist(s)}
+  return arr;
+}
+
+function calcMetrics(items){
+  const cl=items.filter(s=>s.status==='CLOSED'&&Number.isFinite(s.netPct)),dn=cl.length||1;
+  const prof=cl.filter(isProf),loss=cl.filter(s=>!isProf(s)),hunt=loss.filter(isHunted),canc=items.filter(s=>s.status==='EXPIRED_NO_ENTRY'||s.exitReason==='EXPIRED_NO_ENTRY');
+  const netPct=cl.reduce((a,s)=>a+Number(s.netPct||0),0),netR=cl.reduce((a,s)=>a+Number(s.netR||0),0);
+  const t1=cl.filter(s=>s.targetHits?.[0]!=null||Number(s.netPct)>0).length,t2=cl.filter(s=>s.targetHits?.[1]!=null).length,t3=cl.filter(s=>s.targetHits?.[2]!=null||s.exitReason==='ALL_TARGETS').length;
+  const L=cl.filter(s=>s.side==='LONG'),S=cl.filter(s=>s.side==='SHORT'),Lp=L.filter(isProf).length,Sp=S.filter(isProf).length;
+  const Lnet=L.reduce((a,s)=>a+Number(s.netPct||0),0),Snet=S.reduce((a,s)=>a+Number(s.netPct||0),0);
+  const al=cl.filter(s=>s.btcAlignment==='ALIGNED'),ct=cl.filter(s=>s.btcAlignment==='COUNTER'),alp=al.filter(isProf).length,ctp=ct.filter(isProf).length;
+  const vip=cl.filter(s=>(s.uiChecklist?.passedCount??0)>=4),vipW=vip.filter(isProf).length;
+  return{total:items.length,closedCount:cl.length,reachedProfitCount:prof.length,reachedProfitPct:cl.length?Math.round((prof.length/dn)*100):0,lossesCount:loss.length,huntedCount:hunt.length,canceledCount:canc.length,trueAccuracyCount:prof.length+hunt.length,trueAccuracyPct:cl.length?Math.round(((prof.length+hunt.length)/dn)*100):0,netPct,netR,tp1Count:t1,tp2Count:t2,tp3Count:t3,tp1Pct:cl.length?Math.round((t1/dn)*100):0,tp2Pct:cl.length?Math.round((t2/dn)*100):0,tp3Pct:cl.length?Math.round((t3/dn)*100):0,longsCount:L.length,longProfits:Lp,longProfitPct:L.length?Math.round((Lp/L.length)*100):0,longNet:Lnet,shortsCount:S.length,shortProfits:Sp,shortProfitPct:S.length?Math.round((Sp/S.length)*100):0,shortNet:Snet,alignedCount:al.length,alignedProfits:alp,alignedWinPct:al.length?Math.round((alp/al.length)*100):0,counterCount:ct.length,counterProfits:ctp,counterWinPct:ct.length?Math.round((ctp/ct.length)*100):0,vipClosedCount:vip.length,vipWins:vipW,vipWinPct:vip.length?Math.round((vipW/vip.length)*100):0};
+}
+
+function renderChart(groups){
+  const box=document.getElementById('chartContainer');
+  const days=Array.from(groups.entries()).map(([k,v])=>({k,m:calcMetrics(v)})).filter(d=>d.m.closedCount>0).reverse();
+  if(!days.length){box.innerHTML=tag('div','empty','در انتظار ثبت داده...');return}
+  const w=660,h=180,px=42,py=24,bot=h-py,ch=bot-22,step=days.length>1?(w-px*2)/(days.length-1):0;
+  let bars='',pts=[],lbls='';
+  days.forEach((d,i)=>{const x=days.length===1?w/2:px+i*step,wp=d.m.reachedProfitPct,bh=Math.max(5,(wp/100)*ch),by=bot-bh,col=wp>=50?'#10b981':wp>=30?'#f59e0b':'#f43f5e';bars+=O+'rect x="'+(x-13)+'" y="'+by+'" width="26" height="'+bh+'" rx="4" fill="'+col+'" opacity="0.82" /'+C;pts.push(x+','+(bot-(d.m.tp1Pct/100)*ch));lbls+=tag('text','',d.k.slice(5),'x="'+x+'" y="'+(h-5)+'" fill="#94a3b8" font-size="10" text-anchor="middle"')+tag('text','',wp+'% ('+d.m.reachedProfitCount+'/'+d.m.closedCount+')','x="'+x+'" y="'+(by-5)+'" fill="#fff" font-size="10" font-weight="bold" text-anchor="middle"')});
+  const poly=pts.length>1?O+'polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="'+pts.join(' ')+'" /'+C:'';
+  box.innerHTML=tag('svg','',bars+poly+lbls,'viewBox="0 0 '+w+' '+h+'" width="100%" height="100%"');
+}
+
+function getRes(s){
+  const hits=(s.targetHits||[]).map((t,i)=>t?'TP'+(i+1):null).filter(Boolean),ht=hits.length?hits.join('، '):'بدون هدف',dur=formatDuration(s.entryTime||s.createdAt,s.exitTime);
+  if(s.status==='EXPIRED_NO_ENTRY'||s.exitReason==='EXPIRED_NO_ENTRY')return{c:'cancel',t:'🚫 کنسل (بدون ورود)',d:'منقضی پس از '+dur,dur};
+  if(s.status==='CLOSED'){const n=Number(s.netPct??0),sg=n>=0?'+':'';if(isProf(s))return{c:'ok',t:'✅ '+(hits.length?ht:'قفل سود')+' ('+sg+n.toFixed(2)+'%)',d:'اهداف: '+ht+' | مدت: '+dur,dur};if(isHunted(s))return{c:'forensic',t:'🪤 استاپ‌هانت -> هدف',d:'پس از استاپ تا +'+Number(s.observationMfePct||0).toFixed(2)+'% به سمت هدف رفت!',dur};return{c:'short',t:'🛑 حد ضرر ('+sg+n.toFixed(2)+'%)',d:'خروج پس از '+dur,dur}}
+  const ad=formatDuration(s.createdAt,null);return{c:s.status==='OPEN'?'ok':'setup',t:s.status==='OPEN'?'📡 باز ('+(hits.length?ht+' ✓':'در جریان')+')':'⏳ منتظر ورود ('+ad+')',d:'در حال رصد زنده ('+ad+')',dur:ad};
+}
+
+function toggleRow(id,e){if(e)e.stopPropagation();if(expandedRows.has(id))expandedRows.delete(id);else expandedRows.add(id);document.getElementById('sig_'+id)?.classList.toggle('open')}
+function toggleDay(k,e){if(e)e.stopPropagation();if(expandedDays.has(k))expandedDays.delete(k);else expandedDays.add(k);document.getElementById('day_'+k)?.classList.toggle('open')}
+function expandAll(){document.querySelectorAll('.day-row').forEach(x=>{x.classList.add('open');expandedDays.add(x.id.replace('day_',''))});document.querySelectorAll('.sig-row').forEach(x=>{x.classList.add('open');expandedRows.add(x.id.replace('sig_',''))})}
+function collapseAll(){expandedDays.clear();expandedRows.clear();document.querySelectorAll('.day-row,.sig-row').forEach(x=>x.classList.remove('open'))}
+function setFilter(f,b){currentFilter=f;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));if(b)b.classList.add('active');renderView()}
+
+function renderSigRow(s){
+  const isL=s.side==='LONG',res=getRes(s),open=expandedRows.has(s.uid),tp1=s.targets?.[0],al=s.alertHistory?.at(-1)?.text,chk=s.uiChecklist||calcChecklist(s),vip=chk.passedCount>=4,bc=chk.passedCount===5?'gold':chk.passedCount===4?'ok':'grade';
+  const tps=(s.targets||[]).map((t,i)=>tag('div','tp-item'+(s.targetHits?.[i]?' hit':''),tag('small','','TP'+(i+1)+(s.targetHits?.[i]?' ✓':''))+tag('div','mono',fmtPrice(t))+tag('small','',fmtPct(s.side,s.entry,t),'style="color:var(--long)"'))).join('');
+  const cks=(chk.items||[]).map(c=>tag('div','',(c.passed?'✅ ':'❌ ')+c.label)).join('');
+  const sum=tag('div','sig-summary',tag('div','col-sym',(chk.passedCount===5?'👑 ':'')+'#'+s.symbol)+tag('div','',tag('span','badge '+(isL?'long':'short'),isL?'🟢 LONG':'🔴 SHORT'))+tag('div','',tag('span','badge '+bc,chk.badgeLabel))+tag('div','',tag('span','mono',fmtPrice(s.entryLow)+'-'+fmtPrice(s.entryHigh)))+tag('div','',tag('span','mono',fmtPrice(tp1))+' '+tag('small','',fmtPct(s.side,s.entry,tp1),'style="color:var(--long)"'))+tag('div','',tag('span','badge '+res.c,res.t))+tag('button','toggle-btn','جزئیات 🔽','onclick="toggleRow(\''+s.uid+'\',event)"'),'onclick="toggleRow(\''+s.uid+'\',event)"');
+  const b1=tag('div','box',tag('div','box-title',tag('span','','🎯 سطوح و اهداف')+tag('span','','ستاپ: '+s.setup+' ('+Math.round(s.score)+')'))+tag('div','','• ورود: '+fmtPrice(s.entryLow)+' تا '+fmtPrice(s.entryHigh)+' | استاپ: '+fmtPrice(s.stopLoss)+' ('+fmtPct(s.side,s.entry,s.stopLoss)+')')+tag('div','','• وضعیت: '+res.d)+tag('div','tp-grid',tps));
+  const b2=tag('div','box',tag('div','box-title',tag('span','','👑 ۵ شرط طلایی ورود ('+chk.matchPct+'٪ مناسب)')+tag('span','','⏱ '+res.dur))+tag('div','checklist-grid',cks)+tag('div','','• بیشترین سود باز: +'+Number(s.observedMfePct||0).toFixed(2)+'% | حرکت ۴۸ساعته: +'+Number(s.observationMfePct||0).toFixed(2)+'%','style="margin-top:5px"')+tag('div','',tag('a','btn','📊 چارت Gate.io','target="_blank" href="https://www.gate.io/futures/USDT/'+s.symbol+'"')+' '+tag('a','btn btn-ghost','📈 TradingView','target="_blank" href="https://www.tradingview.com/chart/?symbol=GATEIO:'+s.symbol.replace('_','')+'.P"'),'style="margin-top:7px;display:flex;gap:6px"'));
+  return tag('div','sig-row '+(isL?'long':'short')+(vip?' vip-pick':'')+(open?' open':''),sum+tag('div','sig-details',(al?tag('div','alert-box',al):'')+tag('div','details-grid',b1+b2)),'id="sig_'+s.uid+'"');
+}
+
+function renderView(){
+  const box=document.getElementById('mainView'),q=document.getElementById('searchInput').value.trim().toUpperCase(),all=buildList(),m=calcMetrics(all);
+  const actAll=all.filter(s=>!FINALS.includes(s.status)),resAll=all.filter(s=>FINALS.includes(s.status));
+  checkNewAlerts(actAll);
+  document.getElementById('tabActiveNum').textContent=actAll.length;
+  document.getElementById('totProfitSignals').textContent=m.reachedProfitCount+' از '+m.closedCount+' ('+m.reachedProfitPct+'%)';
+  document.getElementById('totTrueWin').textContent=m.trueAccuracyCount+' از '+m.closedCount+' ('+m.trueAccuracyPct+'%)';
+  document.getElementById('totNetPct').textContent=(m.netPct>=0?'+':'')+m.netPct.toFixed(2)+'%';
+  document.getElementById('totNetBadge').textContent=m.reachedProfitPct+'% موفق';
+  document.getElementById('totCounts').textContent=actAll.length+' فعال | '+m.closedCount+' بسته | '+m.canceledCount+' کنسل';
+  document.getElementById('hitTp1Stat').textContent=m.tp1Count+' ('+m.tp1Pct+'%)';
+  document.getElementById('hitTp2Stat').textContent=m.tp2Count+' ('+m.tp2Pct+'%)';
+  document.getElementById('hitTp3Stat').textContent=m.tp3Count+' ('+m.tp3Pct+'%)';
+  document.getElementById('hitHuntedStat').textContent=m.huntedCount+' سیگنال';
+  document.getElementById('longWinStat').textContent=m.longProfits+' از '+m.longsCount+' ('+m.longProfitPct+'%)';
+  document.getElementById('longNetStat').textContent=(m.longNet>=0?'+':'')+m.longNet.toFixed(1)+'%';
+  document.getElementById('shortWinStat').textContent=m.shortProfits+' از '+m.shortsCount+' ('+m.shortProfitPct+'%)';
+  document.getElementById('shortNetStat').textContent=(m.shortNet>=0?'+':'')+m.shortNet.toFixed(1)+'%';
+  document.getElementById('btcAlignedStat').textContent=m.alignedProfits+' از '+m.alignedCount+' ('+m.alignedWinPct+'%)';
+  document.getElementById('btcCounterStat').textContent=m.counterProfits+' از '+m.counterCount+' ('+m.counterWinPct+'%)';
+  document.getElementById('vipChecklistWinStat').textContent=m.vipWins+' از '+m.vipClosedCount+' ('+m.vipWinPct+'% سودده)';
+  document.getElementById('btcBestSide').textContent=m.shortProfitPct>=m.longProfitPct?'SHORT هم‌جهت ('+m.shortProfitPct+'%)':'LONG هم‌جهت ('+m.longProfitPct+'%)';
+
+  const dGroups=new Map();for(const s of resAll){const dk=(s.exitTime||s.createdAt||new Date().toISOString()).slice(0,10);if(!dGroups.has(dk))dGroups.set(dk,[]);dGroups.get(dk).push(s)}
+  renderChart(dGroups);
+
+  if(currentFilter==='DAILY_HISTORY'){
+    const fRes=resAll.filter(s=>!q||s.symbol.toUpperCase().includes(q));if(!fRes.length){box.innerHTML=tag('div','empty','موردی نیست.');return}
+    const g=new Map();for(const s of fRes){const dk=(s.exitTime||s.createdAt||new Date().toISOString()).slice(0,10);if(!g.has(dk))g.set(dk,[]);g.get(dk).push(s)}
+    let h='';
+    for(const[dk,items]of g.entries()){
+      const dm=calcMetrics(items),sg=dm.netPct>=0?'+':'',op=expandedDays.has(dk);
+      const dSum=tag('div','day-summary',tag('div','col-sym','📅 '+fmtDate(dk))+tag('div','',tag('span','badge setup','بسته:'+dm.closedCount+'|کنسل:'+dm.canceledCount))+tag('div','',tag('span','badge '+(dm.reachedProfitPct>=50?'ok':'grade'),'✅ سودده: '+dm.reachedProfitCount+'/'+dm.closedCount+' ('+dm.reachedProfitPct+'%)'))+tag('div','',tag('span','mono','T1:'+dm.tp1Count+'('+dm.tp1Pct+'%) • T2:'+dm.tp2Count+'('+dm.tp2Pct+'%) • T3:'+dm.tp3Count+'('+dm.tp3Pct+'%)'))+tag('div','','L:'+dm.longProfits+'/'+dm.longsCount+'('+dm.longProfitPct+'%) | S:'+dm.shortProfits+'/'+dm.shortsCount+'('+dm.shortProfitPct+'%)')+tag('div','',tag('span','badge '+(dm.netPct>=0?'ok':'short'),'بازده: '+sg+dm.netPct.toFixed(1)+'%'))+tag('button','toggle-btn','جزئیات 🔽','onclick="toggleDay(\''+dk+'\',event)"'),'onclick="toggleDay(\''+dk+'\',event)"');
+      const dBar=tag('div','day-analytics-bar',tag('div','','🎯 اهداف روز: TP1: '+dm.tp1Count+' ('+dm.tp1Pct+'%) | TP2: '+dm.tp2Count+' ('+dm.tp2Pct+'%) | TP3: '+dm.tp3Count+' ('+dm.tp3Pct+'%) | 👑 برد ۴ و ۵ شرط: '+dm.vipWins+'/'+dm.vipClosedCount+' ('+dm.vipWinPct+'%)')+tag('div','','⚖️ LONG: '+dm.longProfits+'/'+dm.longsCount+' ('+dm.longProfitPct+'%) | SHORT: '+dm.shortProfits+'/'+dm.shortsCount+' ('+dm.shortProfitPct+'%) | هم‌جهت BTC: '+dm.alignedWinPct+'%'));
+      h+=tag('div','day-row '+(dm.reachedProfitPct>=50||dm.netPct>=0?'pos':'neg')+(op?' open':''),dSum+tag('div','day-details',dBar+tag('div','list-container',items.map(renderSigRow).join(''))),'id="day_'+dk+'"');
     }
+    box.innerHTML=tag('div','list-container',h);return;
+  }
+  if(currentFilter==='NEAR_MISS'){const ms=(latestScan?.nearMisses||[]).filter(x=>!q||x.symbol.includes(q));box.innerHTML=ms.length?tag('div','list-container',ms.map(x=>tag('div','sig-row '+(x.side==='LONG'?'long':'short'),tag('div','sig-summary',tag('div','col-sym','#'+x.symbol)+tag('div','',tag('span','badge grade',x.side+' | امتیاز '+x.score+'/'+x.required))+tag('a','btn','📈 چارت','target="_blank" href="https://www.gate.io/futures/USDT/'+x.symbol+'"')))).join('')):tag('div','empty','موردی نیست.');return}
+  if(currentFilter==='FORENSIC_HUNTED'){const fl=resAll.filter(s=>(!q||s.symbol.includes(q))&&isHunted(s));box.innerHTML=fl.length?tag('div','list-container',fl.map(renderSigRow).join('')):tag('div','empty','موردی نیست.');return}
+  let list=actAll.filter(s=>!q||s.symbol.includes(q));
+  if(currentFilter==='RADAR_ALERTS')list=list.filter(s=>Object.keys(s.liveAlertsSent||{}).length>0);
+  else if(currentFilter==='VIP_5_OF_5')list=list.filter(s=>(s.uiChecklist?.passedCount??0)>=4).sort((a,b)=>(b.uiChecklist?.passedCount??0)-(a.uiChecklist?.passedCount??0));
+  box.innerHTML=list.length?tag('div','list-container',list.map(renderSigRow).join('')):tag('div','empty','سیگنال فعالی با این فیلتر نیست.');
+}
 
-    function formatShortPersianDate(dateKey) {
-      const d = new Date(dateKey + 'T12:00:00Z');
-      if (Number.isNaN(d.getTime())) return dateKey;
-      try {
-        return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric', weekday: 'short' }).format(d) + ' (' + dateKey.slice(5) + ')';
-      } catch { return dateKey; }
-    }
+async function copyReportForAI(){
+  const all=buildList(),m=calcMetrics(all),lines=['=== AI ANALYTICS SUMMARY ===',JSON.stringify(m),'=== SIGNALS ==='];
+  for(const s of all){const tp1=s.targets?.[0],stP=s.entry>0&&s.stopLoss>0?+(Math.abs((s.entry-s.stopLoss)/s.entry)*100).toFixed(2):0,tpP=s.entry>0&&tp1>0?+(Math.abs((tp1-s.entry)/s.entry)*100).toFixed(2):0,ht=(s.targetHits||[]).map((h,i)=>h?'T'+(i+1):'').filter(Boolean).join(',')||'none';lines.push([s.symbol,s.side,s.setup,Math.round(s.score||0),(s.uiChecklist?.passedCount??0)+'/5',s.status,s.exitReason||'—',s.netPct!=null?+Number(s.netPct).toFixed(2):'—',stP+'%',tpP+'%',+(s.observedMfePct||0).toFixed(2)+'%',+(s.observationMfePct||0).toFixed(2)+'%',ht].join('|'))}
+  const full=lines.join('\n');document.getElementById('aiReportText').value=full;try{await navigator.clipboard.writeText(full);document.getElementById('aiModalStatus').textContent='✅ کپی شد!'}catch{}document.getElementById('aiModal').classList.add('show');
+}
 
-    async function fetchWithFallback(fileName) {
-      for (const base of ['./data/', RAW_GITHUB_BASE]) {
-        try {
-          const res = await fetch(base + fileName + '?t=' + Date.now());
-          if (res.ok) return await res.json();
-        } catch {}
-      }
-      return null;
-    }
-
-    function isProfitableSignal(item) {
-      return Number(item.netPct) > 0 || item.targetHits?.[0] != null || item.exitReason === 'ALL_TARGETS' || item.exitReason === 'PROFIT_LOCK_STOP';
-    }
-
-    function isStopHuntedWinner(item) {
-      if (item.status !== 'CLOSED' || isProfitableSignal(item)) return false;
-      if (item.postMortem?.stopHuntedThenWon) return true;
-      const tp1 = item.targets?.[0];
-      if (tp1 && item.entry > 0 && Number.isFinite(item.observationMfePct)) {
-        const needed = Math.abs((tp1 - item.entry) / item.entry) * 100;
-        if (item.observationMfePct >= needed * 0.95) return true;
-      }
-      return false;
-    }
-
-    function computeEntryChecklistForUI(s) {
-      if (s.entryChecklist && s.entryChecklist.items) return s.entryChecklist;
-      const stopPct = s.entry > 0 && s.stopLoss > 0 ? Math.abs(((s.entry - s.stopLoss) / s.entry) * 100) : 0;
-      const tp1 = s.targets?.[0];
-      const tp1Pct = s.entry > 0 && tp1 > 0 ? Math.abs(((tp1 - s.entry) / s.entry) * 100) : 0;
-      const hb = s.historyBehavior || {};
-
-      const c1 = s.btcAlignment !== 'COUNTER' || (hb.resiliencePct ?? 0) >= 65;
-      const c2 = ['LiquiditySweep', 'EarlyIgnition'].includes(s.setup) && Number(s.score || 0) >= 84;
-      const c3 = Number(s.score || 0) >= 82;
-      const c4 = stopPct >= 1.35 && stopPct <= 3.8 && tp1Pct <= Math.max(3.2, stopPct * 1.45);
-      const c5 = Number(s.score || 0) >= 88 || Boolean(s.isSqueezeFuel) || Math.abs(Number(hb.alpha4h || 0)) >= 0.5;
-
-      const items = [
-        { id: 1, passed: c1, label: 'هم‌سویی با فاز لحظه‌ای بیت‌کوین' },
-        { id: 2, passed: c2, label: 'ستاپ نخبگان (Sweep/Ignition) و امتیاز بالای ۸۴' },
-        { id: 3, passed: c3, label: 'شتاب حجم و جریان سفارشات زنده هم‌جهت' },
-        { id: 4, passed: c4, label: 'فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول' },
-        { id: 5, passed: c5, label: 'قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز' },
-      ];
-      const passedCount = items.filter(i => i.passed).length;
-      const matchPct = passedCount * 20;
-      const badgeLabel = passedCount === 5 ? '👑 ۵/۵ شرط (۱۰۰٪ ورود)' : passedCount === 4 ? '⭐ ۴/۵ شرط (۸۰٪ ورود)' : passedCount === 3 ? '✅ ۳/۵ شرط (۶۰٪ ورود)' : '⚠️ ' + passedCount + '/۵ شرط (' + matchPct + '٪)';
-      return { passedCount, totalCount: 5, matchPct, badgeLabel, items };
-    }
-
-    function annotateBtcMarketImpact(list) {
-      const closedStops = list.filter(s => s.status === 'CLOSED' && !isProfitableSignal(s) && s.exitTime);
-      for (const s of list) {
-        const exitMs = Date.parse(s.exitTime);
-        let cluster = 0;
-        if (s.status === 'CLOSED' && !isProfitableSignal(s) && Number.isFinite(exitMs)) {
-          cluster = closedStops.filter(o => o.side === s.side && Math.abs(Date.parse(o.exitTime) - exitMs) <= 25 * 60000).length;
-        }
-        s.btcWaveStop = cluster >= 3;
-        if (s.riskNote && s.riskNote.includes('خلاف')) s.btcAlignment = 'COUNTER';
-        else if (s.btcIntel?.regime) {
-          const r = s.btcIntel.regime;
-          s.btcAlignment = (s.side === 'LONG' && r === 'BEARISH') || (s.side === 'SHORT' && r === 'BULLISH') ? 'COUNTER' : 'ALIGNED';
-        } else {
-          s.btcAlignment = s.side === 'SHORT' ? 'ALIGNED' : s.btcWaveStop ? 'COUNTER' : 'ALIGNED';
-        }
-        s.uiChecklist = computeEntryChecklistForUI(s);
-      }
-    }
-
-    function buildUnifiedSignalList() {
-      let cache = {};
-      try { cache = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch {}
-
-      if (signalState?.signals) {
-        for (const s of Object.values(signalState.signals)) {
-          const key = s.id || (s.symbol + '_' + s.side + '_' + s.triggerCandleTime);
-          cache[key] = {
-            ...(cache[key] || {}), uid: key, symbol: s.symbol, side: s.side, status: s.status,
-            score: s.score ?? 75, grade: s.grade ?? (s.score >= 84 ? 'A+' : 'A'), setup: s.setup ?? 'ساختاری',
-            entryLow: s.entryLow ?? s.entry, entryHigh: s.entryHigh ?? s.entry, entry: s.entry, stopLoss: s.stop,
-            targets: s.targets ?? [], targetHits: s.targetHits ?? [null, null, null],
-            createdAt: s.sentAt || s.createdAt, entryTime: s.entryTime ?? null, exitTime: s.exitTime ?? null,
-            validUntil: s.validUntil, netPct: s.netPct, netR: s.netR, exitReason: s.exitReason,
-            observedMfePct: s.observedMfePct ?? 0, observedMaePct: s.observedMaePct ?? 0,
-            observationMfePct: s.observationMfePct ?? 0, beyondFinalTargetPct: s.beyondFinalTargetPct ?? 0,
-            postMortem: s.postMortem ?? null, liveInsight: s.liveInsight ?? null,
-            entryChecklist: s.entryChecklist ?? null,
-            historyBehavior: s.historyBehavior ?? null, btcIntel: s.btcIntel ?? null,
-            riskNote: s.riskNote ?? null, reasons: s.reasons ?? [],
-            alertHistory: s.alertHistory ?? [], liveAlertsSent: s.liveAlertsSent ?? {},
-          };
-        }
-      }
-
-      if (latestScan?.rankedCandidates) {
-        for (const c of latestScan.rankedCandidates) {
-          const existing = Object.values(cache).find(x => x.symbol === c.symbol && x.side === c.side && !FINAL_STATUSES.includes(x.status));
-          const key = existing ? existing.uid : (c.symbol + '_' + c.side + '_' + c.triggerCandleTime);
-          const prev = cache[key] || {};
-          cache[key] = {
-            ...prev, uid: key, symbol: c.symbol, side: c.side,
-            status: prev.status && FINAL_STATUSES.includes(prev.status) ? prev.status : (prev.status || 'PENDING_ENTRY'),
-            score: c.score ?? 75, grade: c.grade ?? (c.score >= 84 ? 'A+' : 'A'), setup: c.setup ?? 'ساختاری',
-            entryLow: c.entryLow, entryHigh: c.entryHigh,
-            entry: c.referenceEntry ?? (c.side === 'LONG' ? c.entryHigh : c.entryLow), stopLoss: c.stopLoss,
-            targets: (c.takeProfits || []).map(t => t.price), targetHits: prev.targetHits ?? [null, null, null],
-            createdAt: prev.createdAt || c.analyzedAt || new Date().toISOString(), validUntil: c.validUntil,
-            liveInsight: c.liveInsight ?? prev.liveInsight, entryChecklist: c.entryChecklist ?? prev.entryChecklist,
-            historyBehavior: c.historyBehavior ?? prev.historyBehavior,
-            btcIntel: c.btcIntel ?? prev.btcIntel, riskNote: c.riskNote ?? prev.riskNote, reasons: c.reasons ?? prev.reasons ?? [],
-          };
-        }
-      }
-
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cache)); } catch {}
-      const arr = Object.values(cache).sort((a, b) => Date.parse(b.exitTime || b.createdAt || 0) - Date.parse(a.exitTime || a.createdAt || 0));
-      annotateBtcMarketImpact(arr);
-      return arr;
-    }
-
-    function computeMetricsForList(items) {
-      const closed = items.filter(s => s.status === 'CLOSED' && Number.isFinite(s.netPct));
-      const denom = closed.length || 1;
-      const reachedProfit = closed.filter(isProfitableSignal);
-      const pureLosses = closed.filter(s => !isProfitableSignal(s));
-      const hunted = pureLosses.filter(isStopHuntedWinner);
-      const canceled = items.filter(s => s.status === 'EXPIRED_NO_ENTRY' || s.exitReason === 'EXPIRED_NO_ENTRY');
-
-      const netPct = closed.reduce((sum, s) => sum + Number(s.netPct || 0), 0);
-      const netR = closed.reduce((sum, s) => sum + Number(s.netR || 0), 0);
-
-      const tp1Count = closed.filter(s => s.targetHits?.[0] != null || Number(s.netPct) > 0).length;
-      const tp2Count = closed.filter(s => s.targetHits?.[1] != null).length;
-      const tp3Count = closed.filter(s => s.targetHits?.[2] != null || s.exitReason === 'ALL_TARGETS').length;
-
-      const longs = closed.filter(s => s.side === 'LONG'), shorts = closed.filter(s => s.side === 'SHORT');
-      const longProfits = longs.filter(isProfitableSignal).length, shortProfits = shorts.filter(isProfitableSignal).length;
-      const longNet = longs.reduce((sum, s) => sum + Number(s.netPct || 0), 0);
-      const shortNet = shorts.reduce((sum, s) => sum + Number(s.netPct || 0), 0);
-      const longTp1 = longs.filter(s => s.targetHits?.[0] != null || Number(s.netPct) > 0).length;
-      const shortTp1 = shorts.filter(s => s.targetHits?.[0] != null || Number(s.netPct) > 0).length;
-
-      const aligned = closed.filter(s => s.btcAlignment === 'ALIGNED'), counter = closed.filter(s => s.btcAlignment === 'COUNTER');
-      const alignedProfits = aligned.filter(isProfitableSignal).length, counterProfits = counter.filter(isProfitableSignal).length;
-      const vipClosed = closed.filter(s => (s.uiChecklist?.passedCount ?? 0) >= 4);
-      const vipWins = vipClosed.filter(isProfitableSignal).length;
-
-      return {
-        total: items.length, closedCount: closed.length,
-        reachedProfitCount: reachedProfit.length, reachedProfitPct: closed.length ? Math.round((reachedProfit.length / denom) * 100) : 0,
-        lossesCount: pureLosses.length, huntedCount: hunted.length, canceledCount: canceled.length,
-        trueAccuracyCount: reachedProfit.length + hunted.length, trueAccuracyPct: closed.length ? Math.round(((reachedProfit.length + hunted.length) / denom) * 100) : 0,
-        netPct, netR,
-        tp1Pct: closed.length ? Math.round((tp1Count / denom) * 100) : 0,
-        tp2Pct: closed.length ? Math.round((tp2Count / denom) * 100) : 0,
-        tp3Pct: closed.length ? Math.round((tp3Count / denom) * 100) : 0,
-        tp1Count, tp2Count, tp3Count,
-        longsCount: longs.length, longProfits, longProfitPct: longs.length ? Math.round((longProfits / longs.length) * 100) : 0,
-        longTp1Pct: longs.length ? Math.round((longTp1 / longs.length) * 100) : 0, longNet,
-        shortsCount: shorts.length, shortProfits, shortProfitPct: shorts.length ? Math.round((shortProfits / shorts.length) * 100) : 0,
-        shortTp1Pct: shorts.length ? Math.round((shortTp1 / shorts.length) * 100) : 0, shortNet,
-        alignedCount: aligned.length, alignedProfits, alignedWinPct: aligned.length ? Math.round((alignedProfits / aligned.length) * 100) : 0,
-        counterCount: counter.length, counterProfits, counterWinPct: counter.length ? Math.round((counterProfits / counter.length) * 100) : 0,
-        vipClosedCount: vipClosed.length, vipWins, vipWinPct: vipClosed.length ? Math.round((vipWins / vipClosed.length) * 100) : 0,
-      };
-    }
-
-    function renderDailyChart(dailyGroups) {
-      const box = document.getElementById('chartContainer');
-      const days = Array.from(dailyGroups.entries()).map(([dateKey, items]) => ({ dateKey, m: computeMetricsForList(items) })).filter(d => d.m.closedCount > 0).reverse();
-      if (!days.length) {
-        box.innerHTML = tag('div', 'empty', 'در انتظار ثبت اولین روز معاملاتی...');
-        return;
-      }
-      const w = 680, h = 185, padX = 45, padY = 26, baseBottom = h - padY, chartH = baseBottom - 24;
-      const stepX = days.length > 1 ? (w - padX * 2) / (days.length - 1) : 0;
-      let bars = '', linePts = [], labels = '';
-
-      days.forEach((d, idx) => {
-        const x = days.length === 1 ? w / 2 : padX + idx * stepX;
-        const winPct = d.m.reachedProfitPct;
-        const barH = Math.max(5, (winPct / 100) * chartH), barY = baseBottom - barH;
-        const color = winPct >= 50 ? '#10b981' : winPct >= 30 ? '#f59e0b' : '#f43f5e';
-        bars += O + 'rect x="' + (x - 14) + '" y="' + barY + '" width="28" height="' + barH + '" rx="4" fill="' + color + '" opacity="0.8"' + C + O + 'title' + C + d.dateKey + ' | سودده: ' + d.m.reachedProfitCount + '/' + d.m.closedCount + O + '/title' + C + O + '/rect' + C;
-        linePts.push(x + ',' + (baseBottom - (d.m.tp1Pct / 100) * chartH));
-        labels += O + 'text x="' + x + '" y="' + (h - 6) + '" fill="#94a3b8" font-size="10" text-anchor="middle"' + C + d.dateKey.slice(5) + O + '/text' + C;
-        labels += O + 'text x="' + x + '" y="' + (barY - 6) + '" fill="#f1f5f9" font-size="10" font-weight="bold" text-anchor="middle"' + C + winPct + '% (' + d.m.reachedProfitCount + '/' + d.m.closedCount + ')' + O + '/text' + C;
-      });
-
-      const poly = linePts.length > 1 ? O + 'polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="' + linePts.join(' ') + '" /' + C : '';
-      const dots = linePts.map(pt => { const p = pt.split(','); return O + 'circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="#38bdf8" /' + C; }).join('');
-      const midLine = O + 'line x1="0" y1="' + (baseBottom - chartH * 0.5) + '" x2="' + w + '" y2="' + (baseBottom - chartH * 0.5) + '" stroke="rgba(255,255,255,0.1)" stroke-dasharray="4 4" /' + C;
-      box.innerHTML = O + 'svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%"' + C + midLine + bars + poly + dots + labels + O + '/svg' + C;
-    }
-
-    function updateTopAnalyticsPanels(all) {
-      const m = computeMetricsForList(all);
-      const activeCount = all.filter(s => !FINAL_STATUSES.includes(s.status)).length;
-      document.getElementById('tabActiveNum').textContent = activeCount;
-
-      const netSign = m.netPct >= 0 ? '+' : '';
-      document.getElementById('totProfitSignals').textContent = m.reachedProfitCount + ' از ' + m.closedCount + ' سیگنال (' + m.reachedProfitPct + '%)';
-      document.getElementById('totTrueWin').textContent = m.trueAccuracyCount + ' از ' + m.closedCount + ' (' + m.trueAccuracyPct + '%)';
-      document.getElementById('totNetPct').textContent = netSign + m.netPct.toFixed(2) + '% (' + (m.netR >= 0 ? '+' : '') + m.netR.toFixed(1) + 'R)';
-      document.getElementById('totNetPct').style.color = m.netPct >= 0 ? 'var(--long)' : 'var(--short)';
-      document.getElementById('totNetBadge').textContent = m.reachedProfitPct + '% به سود رسیده';
-      document.getElementById('totCounts').textContent = activeCount + ' فعال | ' + m.closedCount + ' بسته | ' + m.canceledCount + ' کنسل';
-
-      document.getElementById('hitTp1Stat').textContent = m.tp1Count + ' سیگنال (' + m.tp1Pct + '%)';
-      document.getElementById('hitTp2Stat').textContent = m.tp2Count + ' سیگنال (' + m.tp2Pct + '%)';
-      document.getElementById('hitTp3Stat').textContent = m.tp3Count + ' سیگنال (' + m.tp3Pct + '%)';
-      const huntPct = m.lossesCount ? Math.round((m.huntedCount / m.lossesCount) * 100) : 0;
-      document.getElementById('hitHuntedStat').textContent = m.huntedCount + ' سیگنال (' + huntPct + '% از استاپ‌ها)';
-
-      const lSign = m.longNet >= 0 ? '+' : '', sSign = m.shortNet >= 0 ? '+' : '';
-      document.getElementById('longWinStat').textContent = m.longProfits + ' از ' + m.longsCount + ' (' + m.longProfitPct + '% سودده)';
-      document.getElementById('longNetStat').textContent = 'TP1: ' + m.longTp1Pct + '% | ' + lSign + m.longNet.toFixed(1) + '%';
-      document.getElementById('shortWinStat').textContent = m.shortProfits + ' از ' + m.shortsCount + ' (' + m.shortProfitPct + '% سودده)';
-      document.getElementById('shortNetStat').textContent = 'TP1: ' + m.shortTp1Pct + '% | ' + sSign + m.shortNet.toFixed(1) + '%';
-
-      document.getElementById('btcAlignedStat').textContent = m.alignedProfits + ' از ' + m.alignedCount + ' (' + m.alignedWinPct + '% سودده)';
-      document.getElementById('btcCounterStat').textContent = m.counterProfits + ' از ' + m.counterCount + ' (' + m.counterWinPct + '% سودده)';
-      document.getElementById('vipChecklistWinStat').textContent = m.vipWins + ' از ' + m.vipClosedCount + ' (' + m.vipWinPct + '% سودده)';
-      document.getElementById('btcBestSide').textContent = m.shortProfitPct >= m.longProfitPct ? 'SHORT هم‌جهت با BTC (' + m.shortProfitPct + '% سودده)' : 'LONG هم‌جهت با BTC (' + m.longProfitPct + '% سودده)';
-    }
-
-    function getResolutionSummary(item) {
-      const hits = (item.targetHits || []).map((t, i) => (t ? 'TP' + (i + 1) : null)).filter(Boolean);
-      const highestTp = hits.length > 0 ? hits.join('، ') : 'بدون هدف';
-      const duration = formatDuration(item.entryTime || item.createdAt, item.exitTime);
-
-      if (item.status === 'EXPIRED_NO_ENTRY' || item.exitReason === 'EXPIRED_NO_ENTRY') {
-        return { badgeClass: 'cancel', badgeText: '🚫 کنسل (بدون ورود)', detailText: 'منقضی پس از ' + duration + ' بدون رسیدن قیمت به ناحیه ورود.', duration };
-      }
-      if (item.status === 'CLOSED') {
-        const net = Number(item.netPct ?? 0), sign = net >= 0 ? '+' : '';
-        if (item.exitReason === 'ALL_TARGETS' || (net > 0 && hits.length > 0) || item.exitReason === 'PROFIT_LOCK_STOP') {
-          return { badgeClass: 'ok', badgeText: '✅ ' + (hits.length ? highestTp : 'قفل سود') + ' (' + sign + net.toFixed(2) + '%)', detailText: 'اهداف زده‌شده: ' + highestTp + ' | مدت زمان: ' + duration, duration };
-        }
-        if (hits.length > 0) {
-          return { badgeClass: 'grade', badgeText: '🎯 ' + highestTp + ' زده شد (برگشت)', detailText: 'به ' + highestTp + ' رسید (سود تا +' + Number(item.observedMfePct || 0).toFixed(2) + '%) طی ' + duration, duration };
-        }
-        if (isStopHuntedWinner(item)) {
-          return { badgeClass: 'forensic', badgeText: '🪤 استاپ‌هانت -> هدف', detailText: 'پس از ' + duration + ' استاپ خورد اما در پایش ۴۸ ساعته تا +' + Number(item.observationMfePct || 0).toFixed(2) + '% در جهت هدف رشد کرد!', duration };
-        }
-        return { badgeClass: 'short', badgeText: '🛑 حد ضرر (' + sign + net.toFixed(2) + '%)', detailText: 'خروج پس از ' + duration, duration };
-      }
-      const activeDur = formatDuration(item.createdAt, null);
-      return {
-        badgeClass: item.status === 'OPEN' ? 'ok' : 'setup',
-        badgeText: item.status === 'OPEN' ? '📡 باز (' + (hits.length ? highestTp + ' ✓' : 'در جریان') + ')' : '⏳ منتظر ورود (' + activeDur + ')',
-        detailText: 'در حال رصد زنده به مدت ' + activeDur, duration: activeDur,
-      };
-    }
-
-    function toggleSignalRow(uid, ev) {
-      if (ev) ev.stopPropagation();
-      if (expandedRows.has(uid)) expandedRows.delete(uid); else expandedRows.add(uid);
-      const el = document.getElementById('sig_' + uid);
-      if (el) el.classList.toggle('open');
-    }
-
-    function toggleDayRow(dateKey, ev) {
-      if (ev) ev.stopPropagation();
-      if (expandedDays.has(dateKey)) expandedDays.delete(dateKey); else expandedDays.add(dateKey);
-      const el = document.getElementById('day_' + dateKey);
-      if (el) el.classList.toggle('open');
-    }
-
-    function expandAll() {
-      document.querySelectorAll('.day-row').forEach(el => { el.classList.add('open'); expandedDays.add(el.id.replace('day_', '')); });
-      document.querySelectorAll('.sig-row').forEach(el => { el.classList.add('open'); expandedRows.add(el.id.replace('sig_', '')); });
-    }
-
-    function collapseAll() {
-      expandedDays.clear(); expandedRows.clear();
-      document.querySelectorAll('.day-row,.sig-row').forEach(el => el.classList.remove('open'));
-    }
-
-    function setFilter(f, btn) {
-      currentFilter = f;
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      renderView();
-    }
-
-    function renderSignalRowHtml(item) {
-      const isLong = item.side === 'LONG', res = getResolutionSummary(item), isOpen = expandedRows.has(item.uid);
-      const tp1 = item.targets?.[0], latestAlert = item.alertHistory?.at(-1)?.text;
-      const chk = item.uiChecklist || computeEntryChecklistForUI(item);
-      const isVip = chk.passedCount >= 4;
-      const chkBadgeClass = chk.passedCount === 5 ? 'gold' : chk.passedCount === 4 ? 'ok' : 'grade';
-
-      const tpsHtml = (item.targets || []).map((t, i) =>
-        tag('div', 'tp-item ' + (item.targetHits?.[i] ? 'hit' : ''),
-          tag('small', '', 'TP' + (i + 1) + ' ' + (item.targetHits?.[i] ? '✓' : '')) +
-          tag('div', 'mono', fmtPrice(t)) +
-          tag('small', '', fmtPct(item.side, item.entry, t), 'style="color:var(--long)"')
-        )
-      ).join('');
-
-      const chkItemsHtml = (chk.items || []).map(c => tag('div', '', (c.passed ? '✅ ' : '❌ ') + c.label)).join('');
-
-      const summaryHtml = tag('div', 'sig-summary',
-        tag('div', 'col-sym', (chk.passedCount === 5 ? '👑 ' : '') + '#' + item.symbol) +
-        tag('div', '', tag('span', 'badge ' + (isLong ? 'long' : 'short'), isLong ? '🟢 LONG' : '🔴 SHORT')) +
-        tag('div', '', tag('span', 'badge ' + chkBadgeClass, chk.badgeLabel)) +
-        tag('div', '', tag('span', 'muted-label', 'ورود:') + tag('span', 'mono', fmtPrice(item.entryLow) + '-' + fmtPrice(item.entryHigh))) +
-        tag('div', '', tag('span', 'muted-label', 'TP1:') + tag('span', 'mono', fmtPrice(tp1)) + ' ' + tag('small', '', fmtPct(item.side, item.entry, tp1), 'style="color:var(--long)"')) +
-        tag('div', '', tag('span', 'badge ' + res.badgeClass, res.badgeText)) +
-        tag('button', 'toggle-btn', 'جزئیات 🔽', 'onclick="toggleSignalRow(\'' + item.uid + '\',event)"'),
-        'onclick="toggleSignalRow(\'' + item.uid + '\',event)"'
-      );
-
-      const box1 = tag('div', 'box',
-        tag('div', 'box-title', tag('span', '', '🎯 سطوح و اهداف قیمتی') + tag('span', '', 'ستاپ: ' + item.setup + ' (' + Math.round(item.score) + ')')) +
-        tag('div', '', '• ورود: ' + tag('span', 'mono', fmtPrice(item.entryLow)) + ' تا ' + tag('span', 'mono', fmtPrice(item.entryHigh)) + ' | حد ضرر: ' + tag('span', 'mono', fmtPrice(item.stopLoss) + ' (' + fmtPct(item.side, item.entry, item.stopLoss) + ')', 'style="color:var(--short)"')) +
-        tag('div', '', '• نتیجه و مدت: ' + res.detailText) +
-        tag('div', 'tp-grid', tpsHtml)
-      );
-
-      const links = tag('div', '',
-        tag('a', 'btn', '📊 چارت Gate.io', 'target="_blank" href="https://www.gate.io/futures/USDT/' + item.symbol + '"') + ' ' +
-        tag('a', 'btn btn-ghost', '📈 TradingView', 'target="_blank" href="https://www.tradingview.com/chart/?symbol=GATEIO:' + item.symbol.replace('_', '') + '.P"'),
-        'style="margin-top:8px;display:flex;gap:8px;"'
-      );
-
-      const box2 = tag('div', 'box',
-        tag('div', 'box-title', tag('span', '', '👑 چک‌لیست ۵ شرط طلایی ورود (' + chk.matchPct + '٪ مناسب ورود)') + tag('span', '', '⏱ ' + res.duration)) +
-        tag('div', 'checklist-grid', chkItemsHtml) +
-        tag('div', '', '• بیشترین سود باز (MFE): ' + tag('span', 'mono', '+' + Number(item.observedMfePct || 0).toFixed(2) + '%', 'style="color:var(--long)"') + ' | حرکت ۴۸ ساعته: ' + tag('span', 'mono', '+' + Number(item.observationMfePct || 0).toFixed(2) + '%', 'style="color:var(--purple)"'), 'style="margin-top:6px;border-top:1px dashed var(--border);padding-top:5px;"') +
-        links
-      );
-
-      const detailsHtml = tag('div', 'sig-details',
-        (latestAlert ? tag('div', 'alert-box', latestAlert) : '') +
-        tag('div', 'details-grid', box1 + box2)
-      );
-
-      return tag('div', 'sig-row ' + (isLong ? 'long' : 'short') + (isVip ? ' vip-pick' : '') + (isOpen ? ' open' : ''), summaryHtml + detailsHtml, 'id="sig_' + item.uid + '"');
-    }
-
-    function renderView() {
-      const container = document.getElementById('mainView');
-      const query = document.getElementById('searchInput').value.trim().toUpperCase();
-      const all = buildUnifiedSignalList();
-      updateTopAnalyticsPanels(all);
-
-      const resolvedAll = all.filter(s => FINAL_STATUSES.includes(s.status));
-      const dailyGroupsAll = new Map();
-      for (const item of resolvedAll) {
-        const dk = (item.exitTime || item.createdAt || new Date().toISOString()).slice(0, 10);
-        if (!dailyGroupsAll.has(dk)) dailyGroupsAll.set(dk, []);
-        dailyGroupsAll.get(dk).push(item);
-      }
-      renderDailyChart(dailyGroupsAll);
-
-      if (currentFilter === 'DAILY_HISTORY') {
-        const filteredResolved = resolvedAll.filter(s => !query || s.symbol.toUpperCase().includes(query));
-        if (!filteredResolved.length) {
-          container.innerHTML = tag('div', 'empty', 'هنوز سیگنالی تعیین تکلیف نشده است.');
-          return;
-        }
-        const groups = new Map();
-        for (const item of filteredResolved) {
-          const dk = (item.exitTime || item.createdAt || new Date().toISOString()).slice(0, 10);
-          if (!groups.has(dk)) groups.set(dk, []);
-          groups.get(dk).push(item);
-        }
-
-        let rowsHtml = '';
-        for (const [dateKey, items] of groups.entries()) {
-          const dm = computeMetricsForList(items);
-          const sign = dm.netPct >= 0 ? '+' : '';
-          const isDayOpen = expandedDays.has(dateKey);
-
-          const daySum = tag('div', 'day-summary',
-            tag('div', 'col-sym', '📅 ' + formatShortPersianDate(dateKey)) +
-            tag('div', '', tag('span', 'badge setup', 'بسته: ' + dm.closedCount + ' | کنسل: ' + dm.canceledCount)) +
-            tag('div', '', tag('span', 'badge ' + (dm.reachedProfitPct >= 50 ? 'ok' : 'grade'), '✅ سودده: ' + dm.reachedProfitCount + ' از ' + dm.closedCount + ' (' + dm.reachedProfitPct + '%)')) +
-            tag('div', '', tag('span', 'muted-label', 'اهداف:') + tag('span', 'mono', 'T1:' + dm.tp1Count + '(' + dm.tp1Pct + '%)', 'style="color:var(--long)"') + ' • ' + tag('span', 'mono', 'T2:' + dm.tp2Count + '(' + dm.tp2Pct + '%)', 'style="color:var(--cyan)"') + ' • ' + tag('span', 'mono', 'T3:' + dm.tp3Count + '(' + dm.tp3Pct + '%)', 'style="color:var(--purple)"')) +
-            tag('div', '', tag('span', '', 'L:' + dm.longProfits + '/' + dm.longsCount + '(' + dm.longProfitPct + '%)', 'style="color:var(--long)"') + ' | ' + tag('span', '', 'S:' + dm.shortProfits + '/' + dm.shortsCount + '(' + dm.shortProfitPct + '%)', 'style="color:var(--short)"')) +
-            tag('div', '', tag('span', 'badge ' + (dm.netPct >= 0 ? 'ok' : 'short'), 'بازده: ' + sign + dm.netPct.toFixed(1) + '%')) +
-            tag('button', 'toggle-btn', 'جزئیات روز 🔽', 'onclick="toggleDayRow(\'' + dateKey + '\',event)"'),
-            'onclick="toggleDayRow(\'' + dateKey + '\',event)"'
-          );
-
-          const dayBar = tag('div', 'day-analytics-bar',
-            tag('div', '', '🎯 تفکیک اهداف روز: TP1: ' + dm.tp1Count + ' (' + dm.tp1Pct + '%) | TP2: ' + dm.tp2Count + ' (' + dm.tp2Pct + '%) | TP3: ' + dm.tp3Count + ' (' + dm.tp3Pct + '%) | 👑 برد سیگنال‌های ۴ و ۵ شرط: ' + dm.vipWins + '/' + dm.vipClosedCount + ' (' + dm.vipWinPct + '%)') +
-            tag('div', '', '⚖️ مقایسه LONG و SHORT: 🟢 LONG: ' + dm.longProfits + '/' + dm.longsCount + ' (' + dm.longProfitPct + '%) | 🔴 SHORT: ' + dm.shortProfits + '/' + dm.shortsCount + ' (' + dm.shortProfitPct + '%)') +
-            tag('div', '', '₿ تأثیر بیت‌کوین: هم‌جهت با BTC: ' + dm.alignedProfits + '/' + dm.alignedCount + ' (' + dm.alignedWinPct + '%) | خلاف جهت BTC: ' + dm.counterProfits + '/' + dm.counterCount + ' (' + dm.counterWinPct + '%)')
-          );
-
-          const dayDet = tag('div', 'day-details', dayBar + tag('div', 'list-container', items.map(renderSignalRowHtml).join('')));
-          rowsHtml += tag('div', 'day-row ' + (dm.reachedProfitPct >= 50 || dm.netPct >= 0 ? 'pos' : 'neg') + (isDayOpen ? ' open' : ''), daySum + dayDet, 'id="day_' + dateKey + '"');
-        }
-        container.innerHTML = tag('div', 'list-container', rowsHtml);
-        return;
-      }
-
-      if (currentFilter === 'NEAR_MISS') {
-        const misses = (latestScan?.nearMisses || []).filter(m => !query || m.symbol.includes(query));
-        container.innerHTML = misses.length
-          ? tag('div', 'list-container', misses.map(m =>
-              tag('div', 'sig-row ' + (m.side === 'LONG' ? 'long' : 'short'),
-                tag('div', 'sig-summary',
-                  tag('div', 'col-sym', '#' + m.symbol) +
-                  tag('div', '', tag('span', 'badge ' + (m.side === 'LONG' ? 'long' : 'short'), m.side)) +
-                  tag('div', '', tag('span', 'badge grade', 'امتیاز ' + m.score + '/' + m.required)) +
-                  tag('div', '', 'در آستانه صدور سیگنال', 'style="grid-column:span 3;color:var(--muted);"') +
-                  tag('a', 'btn', '📈 چارت', 'target="_blank" href="https://www.gate.io/futures/USDT/' + m.symbol + '"')
-                )
-              )
-            ).join(''))
-          : tag('div', 'empty', 'موردی در آستانه سیگنال نیست.');
-        return;
-      }
-
-      if (currentFilter === 'FORENSIC_HUNTED') {
-        const fl = resolvedAll.filter(s => (!query || s.symbol.includes(query)) && isStopHuntedWinner(s));
-        container.innerHTML = fl.length ? tag('div', 'list-container', fl.map(renderSignalRowHtml).join('')) : tag('div', 'empty', 'موردی یافت نشد.');
-        return;
-      }
-
-      let activeList = all.filter(s => !FINAL_STATUSES.includes(s.status) && (!query || s.symbol.includes(query)));
-      if (currentFilter === 'RADAR_ALERTS') activeList = activeList.filter(s => Object.keys(s.liveAlertsSent || {}).length > 0);
-      else if (currentFilter === 'VIP_5_OF_5') {
-        activeList = activeList.filter(s => (s.uiChecklist?.passedCount ?? 0) >= 4).sort((a, b) => (b.uiChecklist?.passedCount ?? 0) - (a.uiChecklist?.passedCount ?? 0));
-      }
-
-      container.innerHTML = activeList.length ? tag('div', 'list-container', activeList.map(renderSignalRowHtml).join('')) : tag('div', 'empty', 'سیگنال فعالی با این فیلتر وجود ندارد.');
-    }
-
-    async function copyReportForAI() {
-      const all = buildUnifiedSignalList(), m = computeMetricsForList(all);
-      const lines = ['=== AI ANALYTICS SUMMARY ===', JSON.stringify(m), '=== SIGNALS ==='];
-      for (const s of all) {
-        const tp1 = s.targets?.[0];
-        const stopPct = s.entry > 0 && s.stopLoss > 0 ? +(Math.abs((s.entry - s.stopLoss) / s.entry) * 100).toFixed(2) : 0;
-        const tp1Pct = s.entry > 0 && tp1 > 0 ? +(Math.abs((tp1 - s.entry) / s.entry) * 100).toFixed(2) : 0;
-        const hitsStr = (s.targetHits || []).map((h, i) => (h ? 'T' + (i + 1) : '')).filter(Boolean).join(',') || 'none';
-        const rules = (s.uiChecklist?.passedCount ?? 0) + '/5';
-        lines.push([s.symbol, s.side, s.setup, Math.round(s.score || 0), rules, s.status, s.exitReason || '—', s.netPct != null ? +Number(s.netPct).toFixed(2) : '—', stopPct + '%', tp1Pct + '%', +(s.observedMfePct || 0).toFixed(2) + '%', +(s.observationMfePct || 0).toFixed(2) + '%', hitsStr].join('|'));
-      }
-      const full = lines.join('\n');
-      document.getElementById('aiReportText').value = full;
-      try {
-        await navigator.clipboard.writeText(full);
-        document.getElementById('aiModalStatus').textContent = '✅ گزارش کامل در حافظه کپی شد!';
-      } catch {}
-      document.getElementById('aiModal').classList.add('show');
-    }
-
-    async function loadAllData() {
-      const [scanData, stateData] = await Promise.all([
-        fetchWithFallback('latest-scan.json'),
-        fetchWithFallback('signal-state.json'),
-      ]);
-      latestScan = scanData; signalState = stateData;
-      const updatedTime = scanData?.updatedAt || stateData?.updatedAt;
-      document.getElementById('lastUpdate').textContent = updatedTime ? 'بروزرسانی: ' + formatDuration(updatedTime, null) + ' پیش' : 'آماده';
-
-      if (scanData?.btcIntel) {
-        const b = scanData.btcIntel, regEl = document.getElementById('btcRegimeText');
-        regEl.textContent = b.regimeFa || b.regime;
-        regEl.style.color = b.regime === 'BULLISH' ? 'var(--long)' : b.regime === 'BEARISH' ? 'var(--short)' : 'var(--warn)';
-        document.getElementById('btcMetrics').textContent = 'RSI 4H: ' + (b.rsi4h ?? '—') + ' | RSI 15m: ' + (b.rsi15m ?? '—') + ' | ADX: ' + (b.adx4h ?? '—');
-        document.getElementById('btcForecast').textContent = '🧠 پیش‌بینی حرکت بعدی بیت‌کوین: ' + (b.nextMoveForecast || '—');
-      }
-      renderView();
-    }
-
-    loadAllData();
-    setInterval(loadAllData, 25000);
-  </script>
+async function loadAllData(){
+  const[sc,st]=await Promise.all([fetchJson('latest-scan.json'),fetchJson('signal-state.json')]);latestScan=sc;signalState=st;
+  const up=sc?.updatedAt||st?.updatedAt;document.getElementById('lastUpdate').textContent=up?'بروزرسانی: '+formatDuration(up,null)+' پیش':'آماده';
+  if(sc?.btcIntel){const b=sc.btcIntel,el=document.getElementById('btcRegimeText');el.textContent=b.regimeFa||b.regime;el.style.color=b.regime==='BULLISH'?'var(--long)':b.regime==='BEARISH'?'var(--short)':'var(--warn)';document.getElementById('btcMetrics').textContent='RSI 4H: '+(b.rsi4h??'—')+' | RSI 15m: '+(b.rsi15m??'—')+' | ADX: '+(b.adx4h??'—');document.getElementById('btcForecast').textContent='🧠 پیش‌بینی حرکت بعدی بیت‌کوین: '+(b.nextMoveForecast||'—')}
+  renderView();
+}
+try{const sm=localStorage.getItem('GATE_VIP_MIN_RULES');if(sm)document.getElementById('alertMinRules').value=sm}catch{}
+loadAllData();setInterval(loadAllData,15000);
+</script>
 </body>
-  </html>
+</html>
