@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-11-30T10:35:46.064Z",
+  "updatedAt": "2026-11-30T10:40:33.033Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 46.9,
-    "rsi15m": 46.1,
+    "rsi15m": 47.2,
     "adx4h": 18.3,
     "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
   },
@@ -16,246 +16,15 @@
     "scanned": 66,
     "success": 66,
     "failed": 0,
-    "candidates": 1,
+    "candidates": 0,
     "longCandidates": 0,
-    "shortCandidates": 1,
-    "durationMs": 17489,
+    "shortCandidates": 0,
+    "durationMs": 17222,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 474
   },
-  "rankedCandidates": [
-    {
-      "symbol": "NEAR_USDT",
-      "contract": "NEAR_USDT",
-      "side": "SHORT",
-      "setup": "LiquiditySweep",
-      "isIntrabar": false,
-      "intrabarProgressPct": 100,
-      "strategyVersion": "gate-structural-ls-v10-velocity",
-      "status": "SHORT_ENTRY",
-      "statusLabel": "SHORT LiquiditySweep",
-      "price": 3.0006,
-      "entryLow": 2.9984052678799356,
-      "entryHigh": 3.0082815624202253,
-      "referenceEntry": 3.0006,
-      "entry": {
-        "low": 2.9984052678799356,
-        "high": 3.0082815624202253,
-        "price": 3.0006
-      },
-      "stopLoss": 3.0448592936550423,
-      "stopLossPct": -1.48,
-      "tp1": 2.94795,
-      "tp2": 2.915442226659529,
-      "tp3": 2.8512,
-      "tp1Pct": 1.75,
-      "tp2Pct": 2.84,
-      "tp3Pct": 4.98,
-      "takeProfits": [
-        {
-          "level": 1,
-          "price": 2.94795,
-          "zoneLow": 2.94795,
-          "zoneHigh": 2.94795,
-          "source": "MAJOR_PIVOT",
-          "timeframes": [
-            "15m",
-            "4h"
-          ],
-          "touches": 2,
-          "pct": 1.75,
-          "rrNet": 0.95
-        },
-        {
-          "level": 2,
-          "price": 2.915442226659529,
-          "zoneLow": 2.915442226659529,
-          "zoneHigh": 2.915442226659529,
-          "source": "MAJOR_PIVOT",
-          "timeframes": [
-            "4h"
-          ],
-          "touches": 2,
-          "pct": 2.84,
-          "rrNet": 1.61
-        },
-        {
-          "level": 3,
-          "price": 2.8512,
-          "zoneLow": 2.8512,
-          "zoneHigh": 2.8512,
-          "source": "STRUCTURAL_R",
-          "timeframes": [
-            "4h"
-          ],
-          "touches": 1,
-          "pct": 4.98,
-          "rrNet": 2.9
-        }
-      ],
-      "targetCount": 3,
-      "riskRewardToTp1": 0.95,
-      "riskRewardToTp2": 1.61,
-      "rr": 1.61,
-      "rsi15": 58.3,
-      "rsi4h": 50.9,
-      "adx4h": 19.4,
-      "volumeRatio15m": 2.68,
-      "fundingRate": 0.0000214,
-      "isSqueezeFuel": false,
-      "change24h": 4.71,
-      "quoteVolume24h": 4975934,
-      "triggerCandleTime": "2026-11-30T10:15:00.000Z",
-      "analyzedAt": "2026-11-30T10:35:28.242Z",
-      "validUntil": "2026-11-30T12:00:00.000Z",
-      "riskNote": null,
-      "reasons": [
-        "شکار استاپ در سطح ماژور",
-        "جمع‌آوری نقدینگی (Stop Hunt) + شدو برگشتی نزولی",
-        "شتاب حجم 2.7x"
-      ],
-      "historyBehavior": {
-        "resiliencePct": 68,
-        "beta": 1.7,
-        "alpha4h": 1.08,
-        "whenBtcBullish": "اهرم 1.7x نسبت به صعود BTC",
-        "whenBtcBearish": "مقاومت 68% در برابر ریزش‌های گذشته BTC",
-        "whenBtcNeutral": "آلفای ۴ ساعته: 1.08% نسبت به BTC"
-      },
-      "btcIntel": {
-        "regime": "BEARISH",
-        "regimeFa": "نزولی (Bearish)",
-        "rsi4h": 46.9,
-        "rsi15m": 46.1,
-        "adx4h": 18.3,
-        "nextMoveForecast": "⚖️ روند کلی نزولی است اما شتاب ریزش کم شده و فاز رِنج محتمل است."
-      },
-      "score": 96,
-      "rankScore": 96,
-      "scoreBreakdown": {
-        "trend": 30,
-        "setup": 27,
-        "trigger": 19,
-        "candleVolume": 14,
-        "liveFlow": 0,
-        "firstTargetRR": 6,
-        "squeezeBonus": 0,
-        "alphaBonus": 0
-      },
-      "costAssumptions": {
-        "feeRatePerSide": 0.0006,
-        "slippageRatePerSide": 0.0003,
-        "fundingIncludedInRR": false
-      },
-      "grade": "A+",
-      "recent3m": {
-        "available": true,
-        "sampleComplete": false,
-        "sampleTruncated": true,
-        "tradesObserved": 0,
-        "buyNotional": 0,
-        "sellNotional": 0,
-        "buySharePct": null,
-        "sellSharePct": null,
-        "netDelta": 0,
-        "windowEnd": "2026-11-30T10:35:00.000Z"
-      },
-      "volume": {
-        "recent3m": {
-          "available": true,
-          "sampleComplete": false,
-          "sampleTruncated": true,
-          "tradesObserved": 0,
-          "buyNotional": 0,
-          "sellNotional": 0,
-          "buySharePct": null,
-          "sellSharePct": null,
-          "netDelta": 0,
-          "windowEnd": "2026-11-30T10:35:00.000Z"
-        }
-      },
-      "dataQuality": {
-        "recent3mComplete": false
-      },
-      "tradesObserved": 0,
-      "entryChecklist": {
-        "passedCount": 4,
-        "totalCount": 5,
-        "matchPct": 80,
-        "verdictTitle": "⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)",
-        "badgeLabel": "⭐ ۴/۵ شرط (۸۰٪ ورود)",
-        "items": [
-          {
-            "id": 1,
-            "passed": true,
-            "label": "هم‌سویی با فاز لحظه‌ای بیت‌کوین"
-          },
-          {
-            "id": 2,
-            "passed": true,
-            "label": "ستاپ نخبگان (انفجار/استاپ‌هانت) و امتیاز بالای ۸۴"
-          },
-          {
-            "id": 3,
-            "passed": true,
-            "label": "⚡ سرعت و شتاب انفجاری (هدف‌زنی سریع بدون درجا زدن)"
-          },
-          {
-            "id": 4,
-            "passed": true,
-            "label": "فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول"
-          },
-          {
-            "id": 5,
-            "passed": false,
-            "label": "قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز"
-          }
-        ]
-      },
-      "liveInsight": {
-        "confidencePct": 80,
-        "passedRules": 4,
-        "totalRules": 5,
-        "verdictTitle": "⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)",
-        "badgeLabel": "⭐ ۴/۵ شرط (۸۰٪ ورود)",
-        "checklistItems": [
-          {
-            "id": 1,
-            "passed": true,
-            "label": "هم‌سویی با فاز لحظه‌ای بیت‌کوین"
-          },
-          {
-            "id": 2,
-            "passed": true,
-            "label": "ستاپ نخبگان (انفجار/استاپ‌هانت) و امتیاز بالای ۸۴"
-          },
-          {
-            "id": 3,
-            "passed": true,
-            "label": "⚡ سرعت و شتاب انفجاری (هدف‌زنی سریع بدون درجا زدن)"
-          },
-          {
-            "id": 4,
-            "passed": true,
-            "label": "فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول"
-          },
-          {
-            "id": 5,
-            "passed": false,
-            "label": "قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز"
-          }
-        ],
-        "manipulationStatus": "✅ کلک بازارگردان (Stop Hunt) انجام شده؛ حد ضرر پشت ساختار امن قرار گرفت.",
-        "movePhase": "⚡ [سرعت حرکت: انفجاری و سریع — هدف‌زنی در ۳۰ تا ۹۰ دقیقه] ",
-        "entryInstruction": "⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)",
-        "targetProjection": "📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ تا TP3 تریل می‌شود."
-      },
-      "lastCheckedPrice": 3.0006,
-      "priceCheckedAt": "2026-11-30T10:35:44.620Z",
-      "rank": 1
-    }
-  ],
+  "rankedCandidates": [],
   "nearMisses": [],
   "filterStats": {
     "LONG": {
@@ -266,8 +35,9 @@
     "SHORT": {
       "LOW_VOLATILITY_SLEEPY_COIN": 23,
       "COIN_4H_TREND": 23,
-      "NO_VALID_SETUP": 11,
+      "PRICE_MOVED_AWAY": 1,
       "FUNDING_CROWDED": 3,
+      "NO_VALID_SETUP": 10,
       "STRONG_VS_BTC": 1,
       "RSI_OVERSOLD": 3
     },
