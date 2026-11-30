@@ -1,0 +1,41 @@
+name: Futures Lab - Data Quality
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: futures-lab-data-quality
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check syntax
+        run: node --check src/lab/gate-preflight.mjs
+
+      - name: Check Gate historical samples
+        run: node src/lab/gate-preflight.mjs
+
+      - name: Save quality report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-data-preflight-${{ github.run_id }}
+          path: data/lab/preflight.json
+          if-no-files-found: error
+          retention-days: 30
