@@ -1,0 +1,42 @@
+name: Futures Lab - Window Capacity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: futures-lab-window-capacity
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check syntax
+        run: node --check src/lab/history-window-check.mjs
+
+      - name: Check sampled windows
+        run: node src/lab/history-window-check.mjs
+
+      - name: Save capacity report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-window-capacity-${{ github.run_id }}
+          path: data/lab/window-capacity.json
+          if-no-files-found: warn
+          retention-days: 30
