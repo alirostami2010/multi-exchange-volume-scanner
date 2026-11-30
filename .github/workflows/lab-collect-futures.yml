@@ -1,0 +1,75 @@
+name: Futures Lab - Collect Data
+
+on:
+  workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: 'Days of 1h history, from 1 to 410'
+        required: true
+        default: '410'
+
+      market_limit:
+        description: '0 = all current trading contracts'
+        required: true
+        default: '0'
+
+      capture_snapshots:
+        description: '1 = attempt extra public snapshots, 0 = skip'
+        required: true
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: futures-lab-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    env:
+      LAB_LOOKBACK_DAYS: ${{ inputs.lookback_days }}
+      LAB_MARKET_LIMIT: ${{ inputs.market_limit }}
+      LAB_CAPTURE_SNAPSHOTS: ${{ inputs.capture_snapshots }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check syntax
+        run: node --check src/lab/collect-futures.mjs
+
+      - name: Collect futures data
+        run: node src/lab/collect-futures.mjs
+
+      - name: Save summary and progress
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: futures-lab-summary-${{ github.run_id }}
+          path: |
+            data/lab/collections/**/report.json
+            data/lab/collections/**/progress.ndjson
+            data/lab/collections/**/universe.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Save raw collected data
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: futures-lab-raw-${{ github.run_id }}
+          path: data/lab/collections/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 0
