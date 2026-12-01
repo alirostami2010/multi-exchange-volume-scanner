@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-01T02:42:58.550Z",
+  "updatedAt": "2026-12-01T02:46:24.250Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "BEARISH",
   "btcIntel": {
     "regime": "BEARISH",
     "regimeFa": "نزولی (Bearish)",
     "rsi4h": 48.9,
-    "rsi15m": 69.6,
+    "rsi15m": 68.6,
     "adx4h": 20.9,
     "nextMoveForecast": "🔄 فرسایش فروش؛ احتمال توقف ریزش و نوسان رو به بالا در کوتاه‌مدت."
   },
@@ -19,27 +19,45 @@
     "candidates": 0,
     "longCandidates": 0,
     "shortCandidates": 0,
-    "durationMs": 17229,
+    "durationMs": 17386,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 498
   },
   "rankedCandidates": [],
-  "nearMisses": [],
+  "nearMisses": [
+    {
+      "symbol": "ETH_USDT",
+      "side": "SHORT",
+      "score": 75,
+      "required": 78,
+      "scoreBreakdown": {
+        "trend": 30,
+        "setup": 20,
+        "trigger": 8,
+        "candleVolume": 11,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 0
+      }
+    }
+  ],
   "filterStats": {
     "LONG": {
       "LOW_VOLATILITY_SLEEPY_COIN": 6,
-      "BTC_OPPOSITE_NO_ALPHA": 42,
-      "COIN_4H_TREND": 18
+      "BTC_OPPOSITE_NO_ALPHA": 31,
+      "COIN_4H_TREND": 29
     },
     "SHORT": {
       "LOW_VOLATILITY_SLEEPY_COIN": 6,
-      "RESISTANCE_BROKEN": 9,
       "COIN_4H_TREND": 40,
-      "STRONG_VS_BTC": 4,
-      "RSI_OVERSOLD": 2,
-      "NO_VALID_SETUP": 4,
-      "FUNDING_CROWDED": 1
+      "SCORE_LOW": 1,
+      "STRONG_VS_BTC": 6,
+      "RSI_OVERSOLD": 1,
+      "NO_VALID_SETUP": 10,
+      "FUNDING_CROWDED": 1,
+      "RESISTANCE_BROKEN": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
