@@ -2253170,6 +2253170,239 @@
       "scoreRaw": 83,
       "timestamp": "2026-12-01T14:42:44.231Z",
       "recordType": "SCANNER_CANDIDATE"
+    },
+    {
+      "symbol": "ENA_USDT",
+      "contract": "ENA_USDT",
+      "side": "LONG",
+      "setup": "LiquiditySweep",
+      "isIntrabar": false,
+      "intrabarProgressPct": 100,
+      "strategyVersion": "gate-structural-ls-v10-velocity",
+      "status": "LONG_ENTRY",
+      "statusLabel": "LONG LiquiditySweep",
+      "price": 0.10926,
+      "entryLow": 0.10880297355153105,
+      "entryHigh": 0.10936768261882449,
+      "referenceEntry": 0.10926,
+      "entry": {
+        "low": 0.10880297355153105,
+        "high": 0.10936768261882449,
+        "price": 0.10926
+      },
+      "stopLoss": 0.10633790703635623,
+      "stopLossPct": -2.67,
+      "tp1": 0.1122247778080065,
+      "tp2": 0.11456245217892151,
+      "tp3": 0.11952,
+      "tp1Pct": 2.71,
+      "tp2Pct": 4.85,
+      "tp3Pct": 9.39,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 0.1122247778080065,
+          "zoneLow": 0.1122247778080065,
+          "zoneHigh": 0.1122247778080065,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "15m",
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 2.71,
+          "rrNet": 0.89
+        },
+        {
+          "level": 2,
+          "price": 0.11456245217892151,
+          "zoneLow": 0.11456245217892151,
+          "zoneHigh": 0.11456245217892151,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 4.85,
+          "rrNet": 1.64
+        },
+        {
+          "level": 3,
+          "price": 0.11952,
+          "zoneLow": 0.11952,
+          "zoneHigh": 0.11952,
+          "source": "STRUCTURAL_R",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 1,
+          "pct": 9.39,
+          "rrNet": 3.23
+        }
+      ],
+      "targetCount": 3,
+      "riskRewardToTp1": 0.89,
+      "riskRewardToTp2": 1.64,
+      "rr": 1.64,
+      "rsi15": 53.3,
+      "rsi4h": 64,
+      "adx4h": 19,
+      "volumeRatio15m": 2.3,
+      "fundingRate": 0.0000245,
+      "isSqueezeFuel": false,
+      "change24h": 9.85,
+      "quoteVolume24h": 4514617,
+      "triggerCandleTime": "2026-12-01T14:30:00.000Z",
+      "analyzedAt": "2026-12-01T14:48:01.932Z",
+      "validUntil": "2026-12-01T16:15:00.000Z",
+      "riskNote": null,
+      "reasons": [
+        "شکار استاپ در سطح ماژور",
+        "💎 قدرت مستقل از BTC (آلفا 2.05%) + جمع‌آوری نقدینگی (Stop Hunt)",
+        "شتاب حجم 2.3x"
+      ],
+      "historyBehavior": {
+        "resiliencePct": 19,
+        "beta": 1.95,
+        "alpha4h": 2.05,
+        "whenBtcBullish": "اهرم 1.95x نسبت به صعود BTC",
+        "whenBtcBearish": "مقاومت 19% در برابر ریزش‌های گذشته BTC",
+        "whenBtcNeutral": "آلفای ۴ ساعته: 2.05% نسبت به BTC"
+      },
+      "btcIntel": {
+        "regime": "NEUTRAL",
+        "regimeFa": "خنثی / رِنج",
+        "rsi4h": 59.4,
+        "rsi15m": 55.8,
+        "adx4h": 18.3,
+        "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
+      },
+      "score": 96,
+      "rankScore": 96,
+      "scoreBreakdown": {
+        "trend": 25,
+        "setup": 27,
+        "trigger": 19,
+        "candleVolume": 14,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 5
+      },
+      "costAssumptions": {
+        "feeRatePerSide": 0.0006,
+        "slippageRatePerSide": 0.0003,
+        "fundingIncludedInRR": false
+      },
+      "grade": "A+",
+      "recent3m": {
+        "available": true,
+        "sampleComplete": false,
+        "sampleTruncated": true,
+        "tradesObserved": 0,
+        "buyNotional": 0,
+        "sellNotional": 0,
+        "buySharePct": null,
+        "sellSharePct": null,
+        "netDelta": 0,
+        "windowEnd": "2026-12-01T14:48:00.000Z"
+      },
+      "volume": {
+        "recent3m": {
+          "available": true,
+          "sampleComplete": false,
+          "sampleTruncated": true,
+          "tradesObserved": 0,
+          "buyNotional": 0,
+          "sellNotional": 0,
+          "buySharePct": null,
+          "sellSharePct": null,
+          "netDelta": 0,
+          "windowEnd": "2026-12-01T14:48:00.000Z"
+        }
+      },
+      "dataQuality": {
+        "recent3mComplete": false
+      },
+      "tradesObserved": 0,
+      "entryChecklist": {
+        "passedCount": 3,
+        "totalCount": 5,
+        "matchPct": 60,
+        "verdictTitle": "✅ ۶۰٪ مناسب ورود (۳ از ۵ شرط برقرار — ورود با حجم استاندارد)",
+        "badgeLabel": "✅ ۳/۵ شرط (۶۰٪ ورود)",
+        "items": [
+          {
+            "id": 1,
+            "passed": false,
+            "label": "هم‌سویی با فاز لحظه‌ای بیت‌کوین"
+          },
+          {
+            "id": 2,
+            "passed": true,
+            "label": "ستاپ نخبگان (انفجار/استاپ‌هانت) و امتیاز بالای ۸۴"
+          },
+          {
+            "id": 3,
+            "passed": true,
+            "label": "⚡ سرعت و شتاب انفجاری (هدف‌زنی سریع بدون درجا زدن)"
+          },
+          {
+            "id": 4,
+            "passed": false,
+            "label": "فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول"
+          },
+          {
+            "id": 5,
+            "passed": true,
+            "label": "قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز"
+          }
+        ]
+      },
+      "liveInsight": {
+        "confidencePct": 60,
+        "passedRules": 3,
+        "totalRules": 5,
+        "verdictTitle": "✅ ۶۰٪ مناسب ورود (۳ از ۵ شرط برقرار — ورود با حجم استاندارد)",
+        "badgeLabel": "✅ ۳/۵ شرط (۶۰٪ ورود)",
+        "checklistItems": [
+          {
+            "id": 1,
+            "passed": false,
+            "label": "هم‌سویی با فاز لحظه‌ای بیت‌کوین"
+          },
+          {
+            "id": 2,
+            "passed": true,
+            "label": "ستاپ نخبگان (انفجار/استاپ‌هانت) و امتیاز بالای ۸۴"
+          },
+          {
+            "id": 3,
+            "passed": true,
+            "label": "⚡ سرعت و شتاب انفجاری (هدف‌زنی سریع بدون درجا زدن)"
+          },
+          {
+            "id": 4,
+            "passed": false,
+            "label": "فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول"
+          },
+          {
+            "id": 5,
+            "passed": true,
+            "label": "قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز"
+          }
+        ],
+        "manipulationStatus": "✅ کلک بازارگردان (Stop Hunt) انجام شده؛ حد ضرر پشت ساختار امن قرار گرفت.",
+        "movePhase": "⚡ [سرعت حرکت: انفجاری و سریع — هدف‌زنی در ۳۰ تا ۹۰ دقیقه] ",
+        "entryInstruction": "✅ ۶۰٪ مناسب ورود (۳ از ۵ شرط برقرار — ورود با حجم استاندارد)",
+        "targetProjection": "📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ تا TP3 تریل می‌شود."
+      },
+      "lastCheckedPrice": 0.10929,
+      "priceCheckedAt": "2026-12-01T14:48:18.443Z",
+      "rank": 1,
+      "scoreRaw": 96,
+      "timestamp": "2026-12-01T14:48:18.937Z",
+      "recordType": "SCANNER_CANDIDATE"
     }
   ],
   "summaries": {
@@ -2264455,15 +2264688,15 @@
       "side": "LONG",
       "firstDiscoveredAt": "2026-11-27T15:21:00.584Z",
       "firstDiscoveryPrice": 0.10136,
-      "highestPrice": 0.10136,
+      "highestPrice": 0.10929,
       "lowestPrice": 0.10136,
-      "bestRank": 14,
-      "bestScore": 83,
-      "observations": 1,
-      "maxFavorableObservedPct": 0,
-      "lastSeenAt": "2026-11-27T15:21:00.584Z",
-      "lastPrice": 0.10136,
-      "lastScore": 83
+      "bestRank": 1,
+      "bestScore": 96,
+      "observations": 2,
+      "maxFavorableObservedPct": 7.823599052880812,
+      "lastSeenAt": "2026-12-01T14:48:18.937Z",
+      "lastPrice": 0.10929,
+      "lastScore": 96
     },
     "TAO_USDT:LONG": {
       "symbol": "TAO_USDT",
@@ -2268379,9 +2268612,9 @@
     "ENA_USDT:LONG": {
       "symbol": "ENA_USDT",
       "side": "LONG",
-      "score": 83,
-      "rank": 14,
-      "updatedAt": "2026-11-27T15:21:00.584Z"
+      "score": 96,
+      "rank": 1,
+      "updatedAt": "2026-12-01T14:48:18.937Z"
     },
     "TAO_USDT:LONG": {
       "symbol": "TAO_USDT",
@@ -2282118,12 +2282351,12 @@
     }
   },
   "scanMeta": {
-    "timestamp": "2026-12-01T14:42:44.231Z",
+    "timestamp": "2026-12-01T14:48:18.937Z",
     "candidateCount": 1,
     "ranks": {
-      "FARTCOIN_USDT:LONG": 1
+      "ENA_USDT:LONG": 1
     }
   },
-  "updatedAt": "2026-12-01T14:42:44.231Z",
+  "updatedAt": "2026-12-01T14:48:18.937Z",
   "schemaVersion": 2
 }
