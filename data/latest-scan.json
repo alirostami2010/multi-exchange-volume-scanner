@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-01T15:43:58.190Z",
+  "updatedAt": "2026-12-01T15:48:34.658Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "NEUTRAL",
   "btcIntel": {
     "regime": "NEUTRAL",
     "regimeFa": "خنثی / رِنج",
     "rsi4h": 59.4,
-    "rsi15m": 50.3,
+    "rsi15m": 52.4,
     "adx4h": 18.3,
     "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
   },
@@ -19,56 +19,22 @@
     "candidates": 0,
     "longCandidates": 0,
     "shortCandidates": 0,
-    "durationMs": 17186,
+    "durationMs": 16920,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 512
   },
   "rankedCandidates": [],
-  "nearMisses": [
-    {
-      "symbol": "XMR_USDT",
-      "side": "SHORT",
-      "score": 79,
-      "required": 80,
-      "scoreBreakdown": {
-        "trend": 30,
-        "setup": 24,
-        "trigger": 0,
-        "candleVolume": 14,
-        "liveFlow": 0,
-        "firstTargetRR": 6,
-        "squeezeBonus": 0,
-        "alphaBonus": 5
-      }
-    },
-    {
-      "symbol": "ETH_USDT",
-      "side": "LONG",
-      "score": 77,
-      "required": 80,
-      "scoreBreakdown": {
-        "trend": 25,
-        "setup": 20,
-        "trigger": 15,
-        "candleVolume": 11,
-        "liveFlow": 0,
-        "firstTargetRR": 6,
-        "squeezeBonus": 0,
-        "alphaBonus": 0
-      }
-    }
-  ],
+  "nearMisses": [],
   "filterStats": {
     "LONG": {
       "LOW_VOLATILITY_SLEEPY_COIN": 12,
-      "PRICE_MOVED_AWAY": 2,
-      "NO_VALID_SETUP": 17,
-      "SCORE_LOW": 1,
-      "BLOCKED_BY_MAJOR_4H_RES": 1,
-      "WEAK_VS_BTC": 6,
-      "COIN_4H_TREND": 20,
-      "RSI_OVERBOUGHT": 5
+      "COIN_4H_TREND": 23,
+      "BAD_RISK": 1,
+      "NO_VALID_SETUP": 16,
+      "WEAK_VS_BTC": 7,
+      "RSI_OVERBOUGHT": 4,
+      "PRICE_MOVED_AWAY": 1
     },
     "SHORT": {
       "LOW_VOLATILITY_SLEEPY_COIN": 12,
@@ -76,8 +42,7 @@
       "STRONG_VS_BTC": 5,
       "FUNDING_CROWDED": 1,
       "RSI_OVERSOLD": 1,
-      "NO_VALID_SETUP": 1,
-      "SCORE_LOW": 1
+      "NO_VALID_SETUP": 2
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
