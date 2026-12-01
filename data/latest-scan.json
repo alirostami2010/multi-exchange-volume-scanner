@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-01T18:14:16.503Z",
+  "updatedAt": "2026-12-01T18:19:54.984Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "NEUTRAL",
   "btcIntel": {
     "regime": "NEUTRAL",
     "regimeFa": "خنثی / رِنج",
     "rsi4h": 57.7,
-    "rsi15m": 39,
+    "rsi15m": 42.1,
     "adx4h": 17.3,
     "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
   },
@@ -16,28 +16,264 @@
     "scanned": 68,
     "success": 68,
     "failed": 0,
-    "candidates": 0,
+    "candidates": 1,
     "longCandidates": 0,
-    "shortCandidates": 0,
-    "durationMs": 17504,
-    "newSignalsSent": 0,
+    "shortCandidates": 1,
+    "durationMs": 18257,
+    "newSignalsSent": 1,
     "liveRadarUpdatesSent": 0,
-    "trackedRecords": 514
+    "trackedRecords": 515
   },
-  "rankedCandidates": [],
+  "rankedCandidates": [
+    {
+      "symbol": "XMR_USDT",
+      "contract": "XMR_USDT",
+      "side": "SHORT",
+      "setup": "LiquiditySweep",
+      "isIntrabar": false,
+      "intrabarProgressPct": 100,
+      "strategyVersion": "gate-structural-ls-v10-velocity",
+      "status": "SHORT_ENTRY",
+      "statusLabel": "SHORT LiquiditySweep",
+      "price": 386.28,
+      "entryLow": 385.9993113928257,
+      "entryHigh": 387.26241012510997,
+      "referenceEntry": 386.28,
+      "entry": {
+        "low": 385.9993113928257,
+        "high": 387.26241012510997,
+        "price": 386.28
+      },
+      "stopLoss": 393.99895741907403,
+      "stopLossPct": -2,
+      "tp1": 377.541,
+      "tp2": 371.92154353595555,
+      "tp3": 362.11846761373147,
+      "tp1Pct": 2.26,
+      "tp2Pct": 3.72,
+      "tp3Pct": 6.25,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 377.541,
+          "zoneLow": 377.541,
+          "zoneHigh": 377.541,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "15m",
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 2.26,
+          "rrNet": 0.96
+        },
+        {
+          "level": 2,
+          "price": 371.92154353595555,
+          "zoneLow": 371.92154353595555,
+          "zoneHigh": 371.92154353595555,
+          "source": "MAJOR_PIVOT",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 2,
+          "pct": 3.72,
+          "rrNet": 1.62
+        },
+        {
+          "level": 3,
+          "price": 362.11846761373147,
+          "zoneLow": 362.11846761373147,
+          "zoneHigh": 362.11846761373147,
+          "source": "STRUCTURAL_R",
+          "timeframes": [
+            "4h"
+          ],
+          "touches": 1,
+          "pct": 6.25,
+          "rrNet": 2.79
+        }
+      ],
+      "targetCount": 3,
+      "riskRewardToTp1": 0.96,
+      "riskRewardToTp2": 1.62,
+      "rr": 1.62,
+      "rsi15": 52,
+      "rsi4h": 33.9,
+      "adx4h": 33.5,
+      "volumeRatio15m": 3.7,
+      "fundingRate": -0.0003444,
+      "isSqueezeFuel": false,
+      "change24h": 0.77,
+      "quoteVolume24h": 1800554,
+      "triggerCandleTime": "2026-12-01T18:00:00.000Z",
+      "analyzedAt": "2026-12-01T18:19:35.726Z",
+      "validUntil": "2026-12-01T19:45:00.000Z",
+      "riskNote": null,
+      "reasons": [
+        "شکار استاپ در سطح ماژور",
+        "جمع‌آوری نقدینگی (Stop Hunt)",
+        "شتاب حجم 3.7x"
+      ],
+      "historyBehavior": {
+        "resiliencePct": 30,
+        "beta": 0.67,
+        "alpha4h": 0.5,
+        "whenBtcBullish": "اهرم 0.67x نسبت به صعود BTC",
+        "whenBtcBearish": "مقاومت 30% در برابر ریزش‌های گذشته BTC",
+        "whenBtcNeutral": "آلفای ۴ ساعته: 0.5% نسبت به BTC"
+      },
+      "btcIntel": {
+        "regime": "NEUTRAL",
+        "regimeFa": "خنثی / رِنج",
+        "rsi4h": 57.7,
+        "rsi15m": 42.1,
+        "adx4h": 17.3,
+        "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
+      },
+      "score": 95,
+      "rankScore": 95,
+      "scoreBreakdown": {
+        "trend": 30,
+        "setup": 27,
+        "trigger": 18,
+        "candleVolume": 14,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 0
+      },
+      "costAssumptions": {
+        "feeRatePerSide": 0.0006,
+        "slippageRatePerSide": 0.0003,
+        "fundingIncludedInRR": false
+      },
+      "grade": "A+",
+      "recent3m": {
+        "available": true,
+        "sampleComplete": true,
+        "sampleTruncated": false,
+        "tradesObserved": 0,
+        "buyNotional": 0,
+        "sellNotional": 0,
+        "buySharePct": null,
+        "sellSharePct": null,
+        "netDelta": 0,
+        "windowEnd": "2026-12-01T18:19:00.000Z"
+      },
+      "volume": {
+        "recent3m": {
+          "available": true,
+          "sampleComplete": true,
+          "sampleTruncated": false,
+          "tradesObserved": 0,
+          "buyNotional": 0,
+          "sellNotional": 0,
+          "buySharePct": null,
+          "sellSharePct": null,
+          "netDelta": 0,
+          "windowEnd": "2026-12-01T18:19:00.000Z"
+        }
+      },
+      "dataQuality": {
+        "recent3mComplete": true
+      },
+      "tradesObserved": 0,
+      "entryChecklist": {
+        "passedCount": 4,
+        "totalCount": 5,
+        "matchPct": 80,
+        "verdictTitle": "⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)",
+        "badgeLabel": "⭐ ۴/۵ شرط (۸۰٪ ورود)",
+        "items": [
+          {
+            "id": 1,
+            "passed": false,
+            "label": "هم‌سویی با فاز لحظه‌ای بیت‌کوین"
+          },
+          {
+            "id": 2,
+            "passed": true,
+            "label": "ستاپ نخبگان (انفجار/استاپ‌هانت) و امتیاز بالای ۸۴"
+          },
+          {
+            "id": 3,
+            "passed": true,
+            "label": "⚡ سرعت و شتاب انفجاری (هدف‌زنی سریع بدون درجا زدن)"
+          },
+          {
+            "id": 4,
+            "passed": true,
+            "label": "فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول"
+          },
+          {
+            "id": 5,
+            "passed": true,
+            "label": "قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز"
+          }
+        ]
+      },
+      "liveInsight": {
+        "confidencePct": 80,
+        "passedRules": 4,
+        "totalRules": 5,
+        "verdictTitle": "⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)",
+        "badgeLabel": "⭐ ۴/۵ شرط (۸۰٪ ورود)",
+        "checklistItems": [
+          {
+            "id": 1,
+            "passed": false,
+            "label": "هم‌سویی با فاز لحظه‌ای بیت‌کوین"
+          },
+          {
+            "id": 2,
+            "passed": true,
+            "label": "ستاپ نخبگان (انفجار/استاپ‌هانت) و امتیاز بالای ۸۴"
+          },
+          {
+            "id": 3,
+            "passed": true,
+            "label": "⚡ سرعت و شتاب انفجاری (هدف‌زنی سریع بدون درجا زدن)"
+          },
+          {
+            "id": 4,
+            "passed": true,
+            "label": "فاصله استاندارد حد ضرر و هدف اول سریع‌الوصول"
+          },
+          {
+            "id": 5,
+            "passed": true,
+            "label": "قدرت مستقل از BTC (آلفا) یا سوخت اسکوییز"
+          }
+        ],
+        "manipulationStatus": "✅ کلک بازارگردان (Stop Hunt) انجام شده؛ حد ضرر پشت ساختار امن قرار گرفت.",
+        "movePhase": "⚡ [سرعت حرکت: انفجاری و سریع — هدف‌زنی در ۳۰ تا ۹۰ دقیقه] ",
+        "entryInstruction": "⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)",
+        "targetProjection": "📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ تا TP3 تریل می‌شود."
+      },
+      "lastCheckedPrice": 386.92,
+      "priceCheckedAt": "2026-12-01T18:19:52.859Z",
+      "rank": 1
+    }
+  ],
   "nearMisses": [],
   "filterStats": {
     "LONG": {
-      "BTC_15M_DUMPING_NOW": 67
+      "LOW_VOLATILITY_SLEEPY_COIN": 15,
+      "NO_VALID_SETUP": 20,
+      "WEAK_VS_BTC": 5,
+      "COIN_4H_TREND": 22,
+      "RSI_OVERBOUGHT": 3,
+      "PRICE_MOVED_AWAY": 1,
+      "PRICE_CHASING": 1
     },
     "SHORT": {
-      "LOW_VOLATILITY_SLEEPY_COIN": 11,
-      "COIN_4H_TREND": 44,
+      "LOW_VOLATILITY_SLEEPY_COIN": 15,
+      "COIN_4H_TREND": 40,
       "STRONG_VS_BTC": 5,
       "NO_VALID_SETUP": 3,
       "RSI_OVERSOLD": 2,
-      "FUNDING_CROWDED": 1,
-      "PRICE_MOVED_AWAY": 1
+      "FUNDING_CROWDED": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
