@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-01T09:46:33.807Z",
+  "updatedAt": "2026-12-01T09:51:40.101Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "NEUTRAL",
   "btcIntel": {
     "regime": "NEUTRAL",
     "regimeFa": "خنثی / رِنج",
     "rsi4h": 56.2,
-    "rsi15m": 75.6,
+    "rsi15m": 73,
     "adx4h": 19.5,
     "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
   },
@@ -19,7 +19,7 @@
     "candidates": 1,
     "longCandidates": 1,
     "shortCandidates": 0,
-    "durationMs": 17945,
+    "durationMs": 18116,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 502
@@ -104,10 +104,10 @@
       "volumeRatio15m": 2,
       "fundingRate": 0.00005,
       "isSqueezeFuel": false,
-      "change24h": 11.51,
-      "quoteVolume24h": 10219970,
+      "change24h": 11.64,
+      "quoteVolume24h": 10244411,
       "triggerCandleTime": "2026-12-01T09:30:00.000Z",
-      "analyzedAt": "2026-12-01T09:46:15.366Z",
+      "analyzedAt": "2026-12-01T09:51:21.582Z",
       "validUntil": "2026-12-01T11:15:00.000Z",
       "riskNote": null,
       "reasons": [
@@ -127,7 +127,7 @@
         "regime": "NEUTRAL",
         "regimeFa": "خنثی / رِنج",
         "rsi4h": 56.2,
-        "rsi15m": 75.6,
+        "rsi15m": 73,
         "adx4h": 19.5,
         "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
       },
@@ -159,7 +159,7 @@
         "buySharePct": null,
         "sellSharePct": null,
         "netDelta": 0,
-        "windowEnd": "2026-12-01T09:46:00.000Z"
+        "windowEnd": "2026-12-01T09:51:00.000Z"
       },
       "volume": {
         "recent3m": {
@@ -172,7 +172,7 @@
           "buySharePct": null,
           "sellSharePct": null,
           "netDelta": 0,
-          "windowEnd": "2026-12-01T09:46:00.000Z"
+          "windowEnd": "2026-12-01T09:51:00.000Z"
         }
       },
       "dataQuality": {
@@ -251,8 +251,8 @@
         "entryInstruction": "✅ ۶۰٪ مناسب ورود (۳ از ۵ شرط برقرار — ورود با حجم استاندارد)",
         "targetProjection": "📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ تا TP3 تریل می‌شود."
       },
-      "lastCheckedPrice": 0.002954,
-      "priceCheckedAt": "2026-12-01T09:46:32.491Z",
+      "lastCheckedPrice": 0.00295,
+      "priceCheckedAt": "2026-12-01T09:51:38.662Z",
       "rank": 1
     }
   ],
@@ -260,14 +260,21 @@
   "filterStats": {
     "LONG": {
       "LOW_VOLATILITY_SLEEPY_COIN": 25,
-      "NO_VALID_SETUP": 11,
+      "NO_VALID_SETUP": 9,
       "WEAK_VS_BTC": 9,
       "BLOCKED_BY_MAJOR_4H_RES": 1,
       "COIN_4H_TREND": 20,
-      "PRICE_CHASING": 1
+      "PRICE_CHASING": 3
     },
     "SHORT": {
-      "BTC_15M_PUMPING_NOW": 68
+      "LOW_VOLATILITY_SLEEPY_COIN": 25,
+      "COIN_4H_TREND": 32,
+      "FUNDING_CROWDED": 2,
+      "NO_VALID_SETUP": 4,
+      "STRONG_VS_BTC": 2,
+      "BAD_RISK": 1,
+      "PRICE_CHASING": 1,
+      "RSI_OVERSOLD": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
