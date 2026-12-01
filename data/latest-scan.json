@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-01T12:28:21.013Z",
+  "updatedAt": "2026-12-01T12:33:42.703Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "NEUTRAL",
   "btcIntel": {
     "regime": "NEUTRAL",
     "regimeFa": "خنثی / رِنج",
     "rsi4h": 59.4,
-    "rsi15m": 65.9,
+    "rsi15m": 61.9,
     "adx4h": 18.3,
     "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
   },
@@ -19,9 +19,9 @@
     "candidates": 1,
     "longCandidates": 0,
     "shortCandidates": 1,
-    "durationMs": 17422,
-    "newSignalsSent": 1,
-    "liveRadarUpdatesSent": 0,
+    "durationMs": 17527,
+    "newSignalsSent": 0,
+    "liveRadarUpdatesSent": 1,
     "trackedRecords": 506
   },
   "rankedCandidates": [
@@ -30,34 +30,34 @@
       "contract": "XMR_USDT",
       "side": "SHORT",
       "setup": "LiquiditySweep",
-      "isIntrabar": true,
-      "intrabarProgressPct": 87,
+      "isIntrabar": false,
+      "intrabarProgressPct": 100,
       "strategyVersion": "gate-structural-ls-v10-velocity",
       "status": "SHORT_ENTRY",
       "statusLabel": "SHORT LiquiditySweep",
-      "price": 389,
-      "entryLow": 388.7497738212742,
-      "entryHigh": 389.87579162554033,
-      "referenceEntry": 389,
+      "price": 388.85,
+      "entryLow": 388.5997738212786,
+      "entryHigh": 389.725791625525,
+      "referenceEntry": 388.85,
       "entry": {
-        "low": 388.7497738212742,
-        "high": 389.87579162554033,
-        "price": 389
+        "low": 388.5997738212786,
+        "high": 389.725791625525,
+        "price": 388.85
       },
-      "stopLoss": 394.6405,
+      "stopLoss": 394.48832500000003,
       "stopLossPct": -1.45,
-      "tp1": 382.63596,
-      "tp2": 378.12356000000005,
-      "tp3": 370.96012500000006,
+      "tp1": 382.48841400000003,
+      "tp2": 377.977754,
+      "tp3": 370.81708125,
       "tp1Pct": 1.64,
       "tp2Pct": 2.8,
       "tp3Pct": 4.64,
       "takeProfits": [
         {
           "level": 1,
-          "price": 382.63596,
-          "zoneLow": 382.63596,
-          "zoneHigh": 382.63596,
+          "price": 382.48841400000003,
+          "zoneLow": 382.48841400000003,
+          "zoneHigh": 382.48841400000003,
           "source": "MAJOR_PIVOT",
           "timeframes": [
             "15m",
@@ -69,9 +69,9 @@
         },
         {
           "level": 2,
-          "price": 378.12356000000005,
-          "zoneLow": 378.12356000000005,
-          "zoneHigh": 378.12356000000005,
+          "price": 377.977754,
+          "zoneLow": 377.977754,
+          "zoneHigh": 377.977754,
           "source": "MAJOR_PIVOT",
           "timeframes": [
             "4h"
@@ -82,9 +82,9 @@
         },
         {
           "level": 3,
-          "price": 370.96012500000006,
-          "zoneLow": 370.96012500000006,
-          "zoneHigh": 370.96012500000006,
+          "price": 370.81708125,
+          "zoneLow": 370.81708125,
+          "zoneHigh": 370.81708125,
           "source": "STRUCTURAL_R",
           "timeframes": [
             "4h"
@@ -98,36 +98,36 @@
       "riskRewardToTp1": 0.89,
       "riskRewardToTp2": 1.61,
       "rr": 1.61,
-      "rsi15": 49.1,
+      "rsi15": 49.4,
       "rsi4h": 35.5,
       "adx4h": 33.1,
-      "volumeRatio15m": 9.06,
+      "volumeRatio15m": 7.94,
       "fundingRate": 0.0001,
       "isSqueezeFuel": false,
-      "change24h": 1.59,
-      "quoteVolume24h": 1760846,
+      "change24h": 1.58,
+      "quoteVolume24h": 1762032,
       "triggerCandleTime": "2026-12-01T12:15:00.000Z",
-      "analyzedAt": "2026-12-01T12:28:02.519Z",
+      "analyzedAt": "2026-12-01T12:33:24.671Z",
       "validUntil": "2026-12-01T14:00:00.000Z",
       "riskNote": null,
       "reasons": [
         "شکار استاپ در سطح ماژور",
-        "💎 قدرت مستقل از BTC (آلفا -1.6%) + جمع‌آوری نقدینگی (Stop Hunt)",
-        "شتاب حجم 9.1x"
+        "💎 قدرت مستقل از BTC (آلفا -1.49%) + جمع‌آوری نقدینگی (Stop Hunt)",
+        "شتاب حجم 7.9x"
       ],
       "historyBehavior": {
         "resiliencePct": 31,
         "beta": 0.67,
-        "alpha4h": -1.6,
+        "alpha4h": -1.49,
         "whenBtcBullish": "اهرم 0.67x نسبت به صعود BTC",
         "whenBtcBearish": "مقاومت 31% در برابر ریزش‌های گذشته BTC",
-        "whenBtcNeutral": "آلفای ۴ ساعته: -1.6% نسبت به BTC"
+        "whenBtcNeutral": "آلفای ۴ ساعته: -1.49% نسبت به BTC"
       },
       "btcIntel": {
         "regime": "NEUTRAL",
         "regimeFa": "خنثی / رِنج",
         "rsi4h": 59.4,
-        "rsi15m": 65.9,
+        "rsi15m": 61.9,
         "adx4h": 18.3,
         "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
       },
@@ -159,7 +159,7 @@
         "buySharePct": null,
         "sellSharePct": null,
         "netDelta": 0,
-        "windowEnd": "2026-12-01T12:28:00.000Z"
+        "windowEnd": "2026-12-01T12:33:00.000Z"
       },
       "volume": {
         "recent3m": {
@@ -172,7 +172,7 @@
           "buySharePct": null,
           "sellSharePct": null,
           "netDelta": 0,
-          "windowEnd": "2026-12-01T12:28:00.000Z"
+          "windowEnd": "2026-12-01T12:33:00.000Z"
         }
       },
       "dataQuality": {
@@ -252,29 +252,27 @@
         "targetProjection": "📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ تا TP3 تریل می‌شود."
       },
       "lastCheckedPrice": 388.85,
-      "priceCheckedAt": "2026-12-01T12:28:18.905Z",
+      "priceCheckedAt": "2026-12-01T12:33:41.237Z",
       "rank": 1
     }
   ],
   "nearMisses": [],
   "filterStats": {
     "LONG": {
-      "LOW_VOLATILITY_SLEEPY_COIN": 24,
+      "LOW_VOLATILITY_SLEEPY_COIN": 25,
       "NO_VALID_SETUP": 11,
-      "WEAK_VS_BTC": 5,
-      "RSI_OVERBOUGHT": 7,
+      "WEAK_VS_BTC": 6,
+      "PRICE_CHASING": 2,
       "COIN_4H_TREND": 16,
-      "PRICE_CHASING": 1,
-      "PRICE_MOVED_AWAY": 1
+      "RSI_OVERBOUGHT": 5
     },
     "SHORT": {
-      "LOW_VOLATILITY_SLEEPY_COIN": 24,
-      "COIN_4H_TREND": 32,
+      "LOW_VOLATILITY_SLEEPY_COIN": 25,
+      "COIN_4H_TREND": 31,
       "STRONG_VS_BTC": 2,
-      "NO_VALID_SETUP": 4,
-      "FUNDING_CROWDED": 1,
-      "RSI_OVERSOLD": 1,
-      "PRICE_MOVED_AWAY": 1
+      "NO_VALID_SETUP": 3,
+      "FUNDING_CROWDED": 2,
+      "RSI_OVERSOLD": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
