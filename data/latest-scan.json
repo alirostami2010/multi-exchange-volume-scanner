@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-01T13:23:24.166Z",
+  "updatedAt": "2026-12-01T13:27:54.306Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "NEUTRAL",
   "btcIntel": {
     "regime": "NEUTRAL",
     "regimeFa": "خنثی / رِنج",
     "rsi4h": 59.4,
-    "rsi15m": 47.4,
+    "rsi15m": 48.3,
     "adx4h": 18.3,
     "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
   },
@@ -19,7 +19,7 @@
     "candidates": 1,
     "longCandidates": 0,
     "shortCandidates": 1,
-    "durationMs": 16879,
+    "durationMs": 17060,
     "newSignalsSent": 0,
     "liveRadarUpdatesSent": 0,
     "trackedRecords": 507
@@ -31,66 +31,66 @@
       "side": "SHORT",
       "setup": "EarlyIgnition",
       "isIntrabar": true,
-      "intrabarProgressPct": 54,
+      "intrabarProgressPct": 84,
       "strategyVersion": "gate-structural-ls-v10-velocity",
       "status": "SHORT_ENTRY",
       "statusLabel": "SHORT EarlyIgnition",
-      "price": 385.3,
-      "entryLow": 385.0473679172575,
-      "entryHigh": 386.5631604137127,
-      "referenceEntry": 385.3,
+      "price": 385.46,
+      "entryLow": 385.2039107744003,
+      "entryHigh": 386.7404461279983,
+      "referenceEntry": 385.46,
       "entry": {
-        "low": 385.0473679172575,
-        "high": 386.5631604137127,
-        "price": 385.3
+        "low": 385.2039107744003,
+        "high": 386.7404461279983,
+        "price": 385.46
       },
-      "stopLoss": 391.48215700301046,
-      "stopLossPct": -1.6,
-      "tp1": 378.4726218373508,
-      "tp2": 373.52689623494246,
-      "tp3": 365.6755568411192,
-      "tp1Pct": 1.77,
-      "tp2Pct": 3.06,
-      "tp3Pct": 5.09,
+      "stopLoss": 391.5088712887247,
+      "stopLossPct": -1.57,
+      "tp1": 378.74933726592224,
+      "tp2": 373.9102402349424,
+      "tp3": 366.22817369826197,
+      "tp1Pct": 1.74,
+      "tp2Pct": 3,
+      "tp3Pct": 4.99,
       "takeProfits": [
         {
           "level": 1,
-          "price": 378.4726218373508,
-          "zoneLow": 378.4726218373508,
-          "zoneHigh": 378.4726218373508,
+          "price": 378.74933726592224,
+          "zoneLow": 378.74933726592224,
+          "zoneHigh": 378.74933726592224,
           "source": "MAJOR_PIVOT",
           "timeframes": [
             "15m",
             "4h"
           ],
           "touches": 2,
-          "pct": 1.77,
+          "pct": 1.74,
           "rrNet": 0.89
         },
         {
           "level": 2,
-          "price": 373.52689623494246,
-          "zoneLow": 373.52689623494246,
-          "zoneHigh": 373.52689623494246,
+          "price": 373.9102402349424,
+          "zoneLow": 373.9102402349424,
+          "zoneHigh": 373.9102402349424,
           "source": "MAJOR_PIVOT",
           "timeframes": [
             "4h"
           ],
           "touches": 2,
-          "pct": 3.06,
+          "pct": 3,
           "rrNet": 1.61
         },
         {
           "level": 3,
-          "price": 365.6755568411192,
-          "zoneLow": 365.6755568411192,
-          "zoneHigh": 365.6755568411192,
+          "price": 366.22817369826197,
+          "zoneLow": 366.22817369826197,
+          "zoneHigh": 366.22817369826197,
           "source": "STRUCTURAL_R",
           "timeframes": [
             "4h"
           ],
           "touches": 1,
-          "pct": 5.09,
+          "pct": 4.99,
           "rrNet": 2.75
         }
       ],
@@ -98,46 +98,46 @@
       "riskRewardToTp1": 0.89,
       "riskRewardToTp2": 1.61,
       "rr": 1.61,
-      "rsi15": 38.6,
+      "rsi15": 39.5,
       "rsi4h": 35.5,
       "adx4h": 33.1,
-      "volumeRatio15m": 2.49,
+      "volumeRatio15m": 1.95,
       "fundingRate": 0.0001,
       "isSqueezeFuel": false,
-      "change24h": 1.43,
-      "quoteVolume24h": 1653368,
+      "change24h": 1.81,
+      "quoteVolume24h": 1655324,
       "triggerCandleTime": "2026-12-01T13:15:00.000Z",
-      "analyzedAt": "2026-12-01T13:23:06.662Z",
+      "analyzedAt": "2026-12-01T13:27:36.946Z",
       "validUntil": "2026-12-01T15:00:00.000Z",
       "riskNote": null,
       "reasons": [
         "آغاز حرکت انفجاری از فشردگی",
         "انفجار حجم از فشردگی",
-        "شتاب حجم 2.5x"
+        "شتاب حجم 2.0x"
       ],
       "historyBehavior": {
         "resiliencePct": 31,
         "beta": 0.67,
-        "alpha4h": -0.68,
+        "alpha4h": -0.62,
         "whenBtcBullish": "اهرم 0.67x نسبت به صعود BTC",
         "whenBtcBearish": "مقاومت 31% در برابر ریزش‌های گذشته BTC",
-        "whenBtcNeutral": "آلفای ۴ ساعته: -0.68% نسبت به BTC"
+        "whenBtcNeutral": "آلفای ۴ ساعته: -0.62% نسبت به BTC"
       },
       "btcIntel": {
         "regime": "NEUTRAL",
         "regimeFa": "خنثی / رِنج",
         "rsi4h": 59.4,
-        "rsi15m": 47.4,
+        "rsi15m": 48.3,
         "adx4h": 18.3,
         "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
       },
-      "score": 103,
-      "rankScore": 103,
+      "score": 100,
+      "rankScore": 100,
       "scoreBreakdown": {
         "trend": 30,
         "setup": 28,
         "trigger": 25,
-        "candleVolume": 14,
+        "candleVolume": 11,
         "liveFlow": 0,
         "firstTargetRR": 6,
         "squeezeBonus": 0,
@@ -159,7 +159,7 @@
         "buySharePct": null,
         "sellSharePct": null,
         "netDelta": 0,
-        "windowEnd": "2026-12-01T13:23:00.000Z"
+        "windowEnd": "2026-12-01T13:27:00.000Z"
       },
       "volume": {
         "recent3m": {
@@ -172,7 +172,7 @@
           "buySharePct": null,
           "sellSharePct": null,
           "netDelta": 0,
-          "windowEnd": "2026-12-01T13:23:00.000Z"
+          "windowEnd": "2026-12-01T13:27:00.000Z"
         }
       },
       "dataQuality": {
@@ -251,8 +251,8 @@
         "entryInstruction": "⭐ ۸۰٪ مناسب ورود (۴ از ۵ شرط برقرار — موقعیت بسیار قوی)",
         "targetProjection": "📊 در 75% مسیر TP1 معامله ریسک‌فری می‌شود؛ در TP1 نیمی از سود قفل و استاپ تا TP3 تریل می‌شود."
       },
-      "lastCheckedPrice": 385.08,
-      "priceCheckedAt": "2026-12-01T13:23:22.649Z",
+      "lastCheckedPrice": 385.46,
+      "priceCheckedAt": "2026-12-01T13:27:52.874Z",
       "rank": 1
     }
   ],
@@ -260,9 +260,9 @@
   "filterStats": {
     "LONG": {
       "LOW_VOLATILITY_SLEEPY_COIN": 25,
-      "NO_VALID_SETUP": 10,
+      "NO_VALID_SETUP": 9,
       "WEAK_VS_BTC": 4,
-      "PRICE_MOVED_AWAY": 4,
+      "PRICE_MOVED_AWAY": 5,
       "COIN_4H_TREND": 14,
       "RSI_OVERBOUGHT": 6
     },
@@ -270,10 +270,9 @@
       "LOW_VOLATILITY_SLEEPY_COIN": 25,
       "COIN_4H_TREND": 29,
       "STRONG_VS_BTC": 3,
-      "NO_VALID_SETUP": 3,
+      "NO_VALID_SETUP": 4,
       "FUNDING_CROWDED": 1,
-      "RSI_OVERSOLD": 1,
-      "PRICE_MOVED_AWAY": 1
+      "RSI_OVERSOLD": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
