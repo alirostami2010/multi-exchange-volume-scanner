@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-01T08:41:32.690Z",
+  "updatedAt": "2026-12-01T08:46:03.231Z",
   "strategyVersion": "gate-structural-ls-v10-velocity",
   "marketRegime": "NEUTRAL",
   "btcIntel": {
     "regime": "NEUTRAL",
     "regimeFa": "خنثی / رِنج",
     "rsi4h": 56.2,
-    "rsi15m": 67.5,
+    "rsi15m": 65.4,
     "adx4h": 19.5,
     "nextMoveForecast": "⚖️ نوسان متعادل؛ تمرکز روی ارزهای دارای پول هوشمند مستقل."
   },
@@ -25,18 +25,39 @@
     "trackedRecords": 500
   },
   "rankedCandidates": [],
-  "nearMisses": [],
+  "nearMisses": [
+    {
+      "symbol": "AKE_USDT",
+      "side": "SHORT",
+      "score": 79,
+      "required": 80,
+      "scoreBreakdown": {
+        "trend": 30,
+        "setup": 24,
+        "trigger": 8,
+        "candleVolume": 6,
+        "liveFlow": 0,
+        "firstTargetRR": 6,
+        "squeezeBonus": 0,
+        "alphaBonus": 5
+      }
+    }
+  ],
   "filterStats": {
     "LONG": {
       "LOW_VOLATILITY_SLEEPY_COIN": 25,
-      "WEAK_VS_BTC": 9,
-      "NO_VALID_SETUP": 10,
-      "COIN_4H_TREND": 20,
-      "PRICE_MOVED_AWAY": 2,
-      "RSI_OVERBOUGHT": 1
+      "NO_VALID_SETUP": 14,
+      "WEAK_VS_BTC": 8,
+      "COIN_4H_TREND": 20
     },
     "SHORT": {
-      "BTC_15M_PUMPING_NOW": 67
+      "LOW_VOLATILITY_SLEEPY_COIN": 25,
+      "COIN_4H_TREND": 31,
+      "FUNDING_CROWDED": 2,
+      "NO_VALID_SETUP": 6,
+      "SCORE_LOW": 1,
+      "PRICE_CHASING": 1,
+      "RSI_OVERSOLD": 1
     },
     "GLOBAL": {
       "INSUFFICIENT_CANDLES": 1
