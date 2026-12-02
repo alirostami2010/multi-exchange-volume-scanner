@@ -1,160 +1,77 @@
 import { sleep } from './gate.js';
 
-const MAX_LENGTH = 3800;
-const TIMEOUT_MS = 15000;
+const MAX_LENGTH = 3800, TIMEOUT_MS = 15000;
 
-function getCredentials() {
+function getCreds() {
   let token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) token = process.env.TELEGRAM_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  return { token, chatId };
+  return { token, chatId: process.env.TELEGRAM_CHAT_ID };
 }
 
 export function telegramConfigured() {
-  const credentials = getCredentials();
-  return Boolean(credentials.token && credentials.chatId);
+  const c = getCreds();
+  return Boolean(c.token && c.chatId);
 }
 
-function splitMessage(text) {
-  const chunks = [];
-  let current = '';
+function splitMsg(text) {
+  const chunks = []; let cur = '';
   for (const line of String(text).split('\n')) {
-    const pieces = [];
-    let piece = '';
-    for (const character of line) {
-      if (piece.length + character.length > MAX_LENGTH) {
-        pieces.push(piece);
-        piece = '';
-      }
-      piece += character;
-    }
-    pieces.push(piece);
-    for (const part of pieces) {
-      const combined = current ? current + '\n' + part : part;
-      if (combined.length > MAX_LENGTH) {
-        if (current) chunks.push(current);
-        current = part;
-      } else {
-        current = combined;
-      }
-    }
+    const pcs = []; let pc = '';
+    for (const ch of line) { if (pc.length + ch.length > MAX_LENGTH) { pcs.push(pc); pc = ''; } pc += ch; }
+    pcs.push(pc);
+    for (const p of pcs) { const c = cur ? cur + '\n' + p : p; if (c.length > MAX_LENGTH) { if (cur) chunks.push(cur); cur = p; } else cur = c; }
   }
-  if (current) chunks.push(current);
+  if (cur) chunks.push(cur);
   return chunks;
 }
 
-// اگر پیام شامل علامت شکار VIP (👑 ۵/۵ یا ⭐ ۴/۵) یا خروج اضطراری (🛑) باشد، با صدا ارسال می‌شود؛ بقیه پیام‌ها بی‌صدا (Silent) می‌آیند!
 export async function sendTelegram(text, replyToMessageId = null) {
-  const { token, chatId } = getCredentials();
-  if (!token || !chatId) {
-    return { sent: false, reason: 'MISSING_CREDENTIALS' };
+  const { token, chatId } = getCreds();
+  if (!token || !chatId) return { sent: false, reason: 'MISSING_CREDENTIALS' };
+  const chunks = splitMsg(text);
+  if (!chunks.length) return { sent: false, reason: 'EMPTY_MESSAGE' };
+
+  const isLoud = String(text).includes('👑') || String(text).includes('⭐ ۴/۵') || String(text).includes('۱۰۰٪ مناسب') || String(text).includes('۸۰٪ مناسب') || String(text).includes('🛑 فرمان خروج اضطراری');
+  const ids = []; let confAt = null;
+
+  for (let i = 0; i < chunks.length; i++) {
+    const payload = { chat_id: chatId, text: chunks[i], disable_web_page_preview: true, disable_notification: !isLoud };
+    if (i === 0 && Number.isFinite(replyToMessageId)) { payload.reply_to_message_id = replyToMessageId; payload.allow_sending_without_reply = true; }
+    let res;
+    try { res = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(TIMEOUT_MS) }); }
+    catch { throw new Error('Telegram timeout part ' + (i + 1)); }
+    let data = null; try { data = await res.json(); } catch {}
+    if (!(res.ok && data?.ok)) throw new Error(data?.description || 'HTTP ' + res.status);
+    ids.push(Number.isFinite(data.result?.message_id) ? data.result.message_id : null);
+    confAt = new Date().toISOString();
+    if (i < chunks.length - 1) await sleep(250);
   }
-
-  const chunks = splitMessage(text);
-  if (chunks.length === 0) {
-    return { sent: false, reason: 'EMPTY_MESSAGE' };
-  }
-
-  const isLoudVipAlert =
-    String(text).includes('👑') ||
-    String(text).includes('⭐ ۴/۵') ||
-    String(text).includes('۱۰۰٪ مناسب ورود') ||
-    String(text).includes('۸۰٪ مناسب ورود') ||
-    String(text).includes('🛑 فرمان خروج اضطراری');
-
-  const messageIds = [];
-  let confirmedAt = null;
-
-  for (let index = 0; index < chunks.length; index++) {
-    let response;
-    const payload = {
-      chat_id: chatId,
-      text: chunks[index],
-      disable_web_page_preview: true,
-      disable_notification: !isLoudVipAlert,
-    };
-
-    if (index === 0 && Number.isFinite(replyToMessageId)) {
-      payload.reply_to_message_id = replyToMessageId;
-      payload.allow_sending_without_reply = true;
-    }
-
-    try {
-      response = await fetch(
-        'https://api.telegram.org/bot' + token + '/sendMessage',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        }
-      );
-    } catch {
-      throw new Error('Telegram network/timeout on part ' + (index + 1));
-    }
-
-    let data = null;
-    try { data = await response.json(); } catch { data = null; }
-
-    if (!(response.ok && data != null && data.ok === true)) {
-      throw new Error(data?.description || 'Telegram HTTP ' + response.status);
-    }
-
-    const messageId = data.result?.message_id;
-    messageIds.push(Number.isFinite(messageId) ? messageId : null);
-    confirmedAt = new Date().toISOString();
-
-    if (index < chunks.length - 1) {
-      await sleep(250);
-    }
-  }
-
-  return { sent: true, parts: chunks.length, messageIds, confirmedAt };
+  return { sent: true, parts: chunks.length, messageIds: ids, confirmedAt: confAt };
 }
 
-function formatPrice(value) {
-  if (!Number.isFinite(value) || !(value > 0)) return '—';
-  return Number(value.toPrecision(8)).toString();
-}
-
-function formatNumber(value, digits = 2) {
-  if (!Number.isFinite(value)) return '—';
-  return value.toFixed(digits);
-}
-
-function formatDirectionalPercent(side, entry, exit) {
-  if (!Number.isFinite(entry) || !Number.isFinite(exit) || !(entry > 0) || !(exit > 0)) {
-    return '—';
-  }
-  const difference = side === 'LONG' ? exit - entry : entry - exit;
-  const value = (difference / entry) * 100;
-  const sign = value >= 0 ? '+' : '';
-  return sign + value.toFixed(2) + '%';
-}
+const fp = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Number(n.toPrecision(8)).toString() : '—'; };
+const fn = (v, d = 2) => Number.isFinite(v) ? v.toFixed(d) : '—';
+const fdp = (s, e, x) => { const a = Number(e), b = Number(x); if (!Number.isFinite(a) || !Number.isFinite(b) || !(a > 0)) return '—'; const d = s === 'LONG' ? (b - a) / a * 100 : (a - b) / a * 100; return (d >= 0 ? '+' : '') + d.toFixed(2) + '%'; };
 
 export function signalMessage(item, id, regime) {
-  const isLong = item.side === 'LONG';
-  const referenceEntry = isLong ? item.entryHigh : item.entryLow;
-  const targets = Array.isArray(item.takeProfits) ? item.takeProfits : [];
+  const isL = item.side === 'LONG', ref = isL ? item.entryHigh : item.entryLow;
+  const tps = Array.isArray(item.takeProfits) ? item.takeProfits : [];
+  const t1 = tps[0] ? '🎯 TP1: ' + fp(tps[0].price) + ' (' + fdp(item.side, ref, tps[0].price) + ')' : '';
+  const t2 = tps[1] ? '🎯 TP2: ' + fp(tps[1].price) + ' (' + fdp(item.side, ref, tps[1].price) + ')' : '';
+  const t3 = tps[2] ? '🚀 TP3: ' + fp(tps[2].price) + ' (' + fdp(item.side, ref, tps[2].price) + ')' : '';
 
-  const t1 = targets[0] ? '🎯 TP1: ' + formatPrice(targets[0].price) + ' (' + formatDirectionalPercent(item.side, referenceEntry, targets[0].price) + ')' : '';
-  const t2 = targets[1] ? '🎯 TP2: ' + formatPrice(targets[1].price) + ' (' + formatDirectionalPercent(item.side, referenceEntry, targets[1].price) + ')' : '';
-  const t3 = targets[2] ? '🚀 TP3: ' + formatPrice(targets[2].price) + ' (' + formatDirectionalPercent(item.side, referenceEntry, targets[2].price) + ')' : '';
+  const typeLabel = item.signalType === 'STRUCTURAL' ? '🟣 ساختاری' : item.signalType === 'BREAKOUT' ? '🔵 شکست' : '⚪';
+  const icon = isL ? '🟢 LONG' : '🔴 SHORT';
+  const strVsBtc = item.strengthVsBtc ?? '';
 
-  const icon = isLong ? '🟢 LONG' : '🔴 SHORT';
-  const grade = item.grade ?? (item.score >= 84 ? 'A+' : 'A');
-  const chkBadge = item.entryChecklist?.badgeLabel ?? ('درجه ' + grade);
-  const verdict = item.entryChecklist?.verdictTitle ?? item.liveInsight?.entryInstruction ?? 'ورود در محدوده مشخص‌شده';
-
-  const lines = [
-    chkBadge + ' | ' + icon + ' | #' + item.symbol + ' (امتیاز: ' + formatNumber(item.score, 0) + ')',
-    '📌 ' + verdict,
+  return [
+    typeLabel + ' | ' + icon + ' | #' + item.symbol + ' (' + fn(item.score, 0) + ')',
+    '📌 ' + (item.liveInsight?.entryInstruction ?? 'ورود در محدوده'),
+    strVsBtc ? '💪 قدرت vs BTC: ' + strVsBtc : '',
     '━━━━━━━━━━━━━━━━━━',
-    '🎯 ورود: ' + formatPrice(item.entryLow) + ' تا ' + formatPrice(item.entryHigh) + ' (فعلی: ' + formatPrice(item.lastCheckedPrice ?? item.price) + ')',
-    '🛑 حد ضرر: ' + formatPrice(item.stopLoss) + ' (' + formatDirectionalPercent(item.side, referenceEntry, item.stopLoss) + ')',
+    '🎯 ورود: ' + fp(item.entryLow) + ' تا ' + fp(item.entryHigh) + ' (فعلی: ' + fp(item.lastCheckedPrice ?? item.price) + ')',
+    '🛑 حد ضرر ساختاری: ' + fp(item.stopLoss) + ' (' + fdp(item.side, ref, item.stopLoss) + ')',
     [t1, t2].filter(Boolean).join(' | '),
-    [t3, '⚖️ ریوارد: ' + formatNumber(item.riskRewardToTp2 ?? item.riskRewardToTp1) + 'R'].filter(Boolean).join(' | '),
-  ];
-
-  return lines.filter(Boolean).join('\n');
+    [t3, '⚖️ ریوارد: ' + fn(item.riskRewardToTp2 ?? item.riskRewardToTp1) + 'R'].filter(Boolean).join(' | '),
+  ].filter(Boolean).join('\n');
 }
