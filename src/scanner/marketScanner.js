@@ -1290,7 +1290,7 @@ async function loadMarket(market, asOf) {
   };
 }
 
-export async function scanGateMarkets() {
+async function scanGateMarketsOnce() {
   const startedAt = Date.now();
 
   const [contractsRaw, tickersRaw, btcRaw] =
@@ -1341,6 +1341,33 @@ export async function scanGateMarkets() {
     );
   }
 
+export async function scanGateMarkets() {
+  const first = await scanGateMarketsOnce();
+
+  const fiveMinuteAge =
+    first?.stats?.fiveMinuteAgeSeconds;
+
+  const candleChangedDuringScan =
+    first?.dataQuality?.scanFresh === false &&
+    Number.isFinite(fiveMinuteAge) &&
+    fiveMinuteAge >= FIVE_MINUTES;
+
+  if (!candleChangedDuringScan) {
+    return first;
+  }
+
+  console.warn(
+    '[SCAN RETRY] A new 5m candle closed during the scan; retrying once.'
+  );
+
+  // کمی مکث برای اینکه داده کندل بسته‌شده
+  // فرصت ثبت‌شدن در API صرافی را داشته باشد.
+  await new Promise(resolve => setTimeout(resolve, 2000));
+
+  return await scanGateMarketsOnce();
+}
+
+  
   const active = contracts.filter(contract =>
     typeof contract?.name === 'string' &&
     contract.name.endsWith('_USDT') &&
