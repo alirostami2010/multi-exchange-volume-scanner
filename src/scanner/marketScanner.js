@@ -12,7 +12,7 @@ export const CONFIG = Object.freeze({
   NEAR_LEVEL_ATR: 0.6, MAX_ENTRY_DRIFT_ATR: 0.4,
   STOP_BELOW_PIVOT_ATR: 0.2, ENTRY_BAND_ATR: 0.05,
   MAX_ENTRY_BAND_PCT: 0.05, MAX_STOP_PCT: 5,
-  MIN_STOP_PCT: 1.2, ENTRY_VALID_MINUTES: 10,
+  MIN_STOP_PCT: 0.8, ENTRY_VALID_MINUTES: 10,
   FEE_RATE_PER_SIDE: 0.0006, SLIPPAGE_RATE_PER_SIDE: 0.0003,
   MAX_SCAN_AGE_SECONDS: 240, MAX_QUOTE_AGE_SECONDS: 60,
 });
@@ -111,7 +111,6 @@ export function formatInitialAiReport(c) {
   return [typeLabel + ' | ' + c.statusLabel, 'حد ضرر و اهداف بر اساس ساختار واقعی قیمت.', 'این پیام سفارش واقعی ثبت نمی‌کند.'].join('\n');
 }
 
-// ==================== کف/سقف ساختاری ====================
 function findPivots(hourly) {
   const pivots = [], len = hourly.length;
   if (len < 10) return pivots;
@@ -163,13 +162,15 @@ function detectStructural(mkt, price, btcCh6h) {
       const bull5 = last5.close > last5.open;
       const lw5 = last5.high > last5.low && (Math.min(last5.open, last5.close) - last5.low) / (last5.high - last5.low) >= 0.35;
       const volOk = mkt.volumeRatio5m >= 1.2;
-      const strongVsBtc = relStr != null && relStr > 0.5;
+      // برای لانگ: ارز باید قوی‌تر از BTC باشد (relStr > 0) یا BTC خنثی/صعودی
+      const strongVsBtc = relStr == null || relStr > -0.5;
+      if (!strongVsBtc) continue;
       if (near && bull5 && (lw5 || volOk)) {
-        let sc = pv.score + (strongVsBtc ? 10 : 0) + (volOk ? 5 : 0);
+        let sc = pv.score + (relStr != null && relStr > 1 ? 10 : 0) + (volOk ? 5 : 0);
         results.push({ side: 'LONG', setup: 'STRUCTURAL_BOUNCE', label: 'برگشت از کف ساختاری', pivotPrice: pv.price, pivotScore: sc, pivotTime: pv.time, stop: pv.price - atr1h * CONFIG.STOP_BELOW_PIVOT_ATR, relStr });
       }
       if (sweep && bull5 && lw5 && last5.close > pv.price) {
-        let sc = pv.score + 10 + (strongVsBtc ? 10 : 0);
+        let sc = pv.score + 10 + (relStr != null && relStr > 1 ? 10 : 0);
         results.push({ side: 'LONG', setup: 'STRUCTURAL_SWEEP', label: 'شکار استاپ زیر کف ساختاری', pivotPrice: pv.price, pivotScore: sc, pivotTime: pv.time, stop: last5.low - atr1h * CONFIG.STOP_BELOW_PIVOT_ATR, relStr });
       }
     }
@@ -181,13 +182,15 @@ function detectStructural(mkt, price, btcCh6h) {
       const bear5 = last5.close < last5.open;
       const uw5 = last5.high > last5.low && (last5.high - Math.max(last5.open, last5.close)) / (last5.high - last5.low) >= 0.35;
       const volOk = mkt.volumeRatio5m >= 1.2;
-      const weakVsBtc = relStr != null && relStr < -0.5;
+      // برای شورت: ارز باید ضعیف‌تر از BTC باشد (relStr < 0) یا BTC خنثی/نزولی
+      const weakVsBtc = relStr == null || relStr < 0.5;
+      if (!weakVsBtc) continue;
       if (near && bear5 && (uw5 || volOk)) {
-        let sc = pv.score + (weakVsBtc ? 10 : 0) + (volOk ? 5 : 0);
+        let sc = pv.score + (relStr != null && relStr < -1 ? 10 : 0) + (volOk ? 5 : 0);
         results.push({ side: 'SHORT', setup: 'STRUCTURAL_REJECT', label: 'برگشت از سقف ساختاری', pivotPrice: pv.price, pivotScore: sc, pivotTime: pv.time, stop: pv.price + atr1h * CONFIG.STOP_BELOW_PIVOT_ATR, relStr });
       }
       if (sweep && bear5 && uw5 && last5.close < pv.price) {
-        let sc = pv.score + 10 + (weakVsBtc ? 10 : 0);
+        let sc = pv.score + 10 + (relStr != null && relStr < -1 ? 10 : 0);
         results.push({ side: 'SHORT', setup: 'STRUCTURAL_SWEEP_S', label: 'شکار استاپ بالای سقف ساختاری', pivotPrice: pv.price, pivotScore: sc, pivotTime: pv.time, stop: last5.high + atr1h * CONFIG.STOP_BELOW_PIVOT_ATR, relStr });
       }
     }
@@ -201,7 +204,6 @@ function detectBreakout(mkt, price, btcCh6h) {
   if (!positive(atr1h)) return null;
   const relStr = Number.isFinite(mkt.coinChange6hPct) && Number.isFinite(btcCh6h) ? mkt.coinChange6hPct - btcCh6h : null;
   const results = [];
-
   const r24 = c15calc.slice(-24);
   if (r24.length < 24) return null;
   const high24 = Math.max(...r24.map(c => c.high)), low24 = Math.min(...r24.map(c => c.low));
@@ -220,6 +222,9 @@ function detectBreakout(mkt, price, btcCh6h) {
     if (!dir5) continue;
     const volOk = mkt.volumeRatio5m >= 1.5;
     if (!volOk) continue;
+    // فیلتر قدرت vs BTC برای شکست هم اعمال می‌شود
+    if (side === 'LONG' && relStr != null && relStr < -1) continue;
+    if (side === 'SHORT' && relStr != null && relStr > 1) continue;
     const strongDir = side === 'LONG' ? (relStr != null && relStr > 0) : (relStr != null && relStr < 0);
     let sc = 60 + (volOk ? 10 : 0) + (strongDir ? 10 : 0) + (mkt.volumeRatio5m >= 2 ? 5 : 0);
     results.push({ side, setup: 'BREAKOUT_5M', label: 'شکست سطح ۲۴ ساعته', pivotPrice: level, pivotScore: sc, pivotTime: last5.time, stop: side === 'LONG' ? level - atr1h * 0.15 : level + atr1h * 0.15, relStr });
@@ -227,7 +232,7 @@ function detectBreakout(mkt, price, btcCh6h) {
   return results.length ? results.sort((a, b) => b.pivotScore - a.pivotScore)[0] : null;
 }
 
-// ==================== محاسبه اهداف پویا بر اساس ساختار ====================
+// ==================== اهداف پویا ====================
 function dynamicTargets(pivots, side, entry, stop, atr, relStr) {
   const risk = Math.abs(entry - stop);
   if (!positive(risk)) return null;
@@ -238,14 +243,12 @@ function dynamicTargets(pivots, side, entry, stop, atr, relStr) {
     ? pivots.filter(p => p.type === 'HIGH' && p.price > entry).sort((a, b) => a.price - b.price)
     : pivots.filter(p => p.type === 'LOW' && p.price < entry).sort((a, b) => b.price - a.price);
 
-  // محاسبه ۳ هدف اولیه
   let raw = [
     structuralTargets[0]?.price ?? entry + dir * risk * 1.2 * strengthMultiplier,
     structuralTargets[1]?.price ?? entry + dir * risk * 2.0 * strengthMultiplier,
     structuralTargets[2]?.price ?? entry + dir * risk * 3.0 * strengthMultiplier,
   ];
 
-  // اطمینان از ترتیب صحیح: برای LONG صعودی، برای SHORT نزولی
   raw = raw.filter(positive);
   if (raw.length < 3) {
     while (raw.length < 3) {
@@ -255,7 +258,6 @@ function dynamicTargets(pivots, side, entry, stop, atr, relStr) {
   }
   raw.sort((a, b) => side === 'LONG' ? a - b : b - a);
 
-  // حذف اهداف تکراری یا خیلی نزدیک به هم
   const cleaned = [raw[0]];
   for (let i = 1; i < raw.length; i++) {
     const minGap = risk * 0.3;
@@ -268,11 +270,8 @@ function dynamicTargets(pivots, side, entry, stop, atr, relStr) {
 
   const tp1 = cleaned[0], tp2 = cleaned[1], tp3 = cleaned[2];
   if (!positive(tp1) || !positive(tp2) || !positive(tp3)) return null;
-
-  // بررسی نهایی ترتیب
   if (side === 'LONG' && (tp1 >= tp2 || tp2 >= tp3)) return null;
   if (side === 'SHORT' && (tp1 <= tp2 || tp2 <= tp3)) return null;
-
   return [tp1, tp2, tp3];
 }
 
@@ -290,7 +289,6 @@ function buildCandidate(mkt, entry, price, ticker, checkedAt, asOf, btc, signalT
   const risk = Math.abs(ref - stop);
   const stopPct = risk / ref * 100;
 
-  // حد ضرر نباید خیلی تنگ یا خیلی گشاد باشد
   if (!positive(eLow) || !positive(stop) || (long ? stop >= eLow : stop <= eHigh) || !positive(risk) || stopPct > CONFIG.MAX_STOP_PCT || stopPct < CONFIG.MIN_STOP_PCT) return null;
 
   const tps = dynamicTargets(mkt.pivots, entry.side, ref, stop, atr, entry.relStr);
@@ -348,7 +346,7 @@ function buildCandidate(mkt, entry, price, ticker, checkedAt, asOf, btc, signalT
       confidencePct: 'محاسبه نشده', movePhase: entry.label,
       manipulationStatus: 'نیت معامله‌گران از داده موجود مشخص نیست.',
       entryInstruction: typeLabel + ' | حد ضرر: ' + round(stop, 6) + ' | قدرت vs BTC: ' + strengthLabel,
-      targetProjection: targets[0].source === 'STRUCTURAL_PIVOT' ? 'هدف اول = سطح ساختاری واقعی' : 'هدف اول = محاسباتی (۱.۲R)',
+      targetProjection: targets[0].source === 'STRUCTURAL_PIVOT' ? 'هدف اول = سطح ساختاری واقعی' : 'هدف اول = محاسباتی',
     },
     historyBehavior: { resiliencePct: 'نامشخص', beta: 'نامشخص', whenBtcNeutral: relBtc != null ? 'آلفا: ' + round(relBtc, 2) + '%' : 'نامشخص' },
     btcIntel: btc,
@@ -429,21 +427,18 @@ async function scanOnce() {
     if (!positive(p)) { cnt('GLOBAL', 'BAD_PRICE'); continue; }
     if (!freshOk) { cnt('GLOBAL', 'DATA_TOO_OLD'); continue; }
 
-    // سیستم ۱: ساختاری
     const struct = detectStructural(r, p, btc.change6hPct);
     if (struct) {
       const c = buildCandidate(r, struct, p, t, cAt, asOf, btc, 'STRUCTURAL');
       if (c) candidates.push(c); else cnt(struct.side, 'INVALID_RISK');
     }
 
-    // سیستم ۲: شکست
     const brk = detectBreakout(r, p, btc.change6hPct);
     if (brk) {
       const c = buildCandidate(r, brk, p, t, cAt, asOf, btc, 'BREAKOUT');
       if (c) candidates.push(c); else cnt(brk.side, 'INVALID_RISK');
     }
 
-    // Watch
     if (!struct && !brk && r.pivots.length > 0) {
       const near = r.pivots.reduce((b, pv) => { const d = Math.abs(p - pv.price); return d < b.d ? { d, pv } : b; }, { d: Infinity, pv: null });
       if (near.pv && near.d <= CONFIG.NEAR_LEVEL_ATR * 2 * r.atr1h) {
@@ -452,7 +447,6 @@ async function scanOnce() {
     }
   }
 
-  // رتبه‌بندی: اول ساختاری، بعد امتیاز، بعد قدرت vs BTC
   candidates.sort((a, b) => {
     if (a.signalType !== b.signalType) return a.signalType === 'STRUCTURAL' ? -1 : 1;
     if ((b.pivotScore ?? 0) !== (a.pivotScore ?? 0)) return (b.pivotScore ?? 0) - (a.pivotScore ?? 0);
