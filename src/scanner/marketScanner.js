@@ -232,20 +232,47 @@ function dynamicTargets(pivots, side, entry, stop, atr, relStr) {
   const risk = Math.abs(entry - stop);
   if (!positive(risk)) return null;
   const dir = side === 'LONG' ? 1 : -1;
-
-  // قدرت ارز نسبت به BTC ضریب فاصله اهداف را تنظیم می‌کند
   const strengthMultiplier = relStr != null ? Math.min(1.5, Math.max(0.7, 1 + Math.abs(relStr) * 0.1)) : 1.0;
 
-  // پیدا کردن سطوح ساختاری واقعی برای اهداف
   const structuralTargets = side === 'LONG'
     ? pivots.filter(p => p.type === 'HIGH' && p.price > entry).sort((a, b) => a.price - b.price)
     : pivots.filter(p => p.type === 'LOW' && p.price < entry).sort((a, b) => b.price - a.price);
 
-  const tp1 = structuralTargets[0]?.price ?? entry + dir * risk * 1.2 * strengthMultiplier;
-  const tp2 = structuralTargets[1]?.price ?? entry + dir * risk * 2.0 * strengthMultiplier;
-  const tp3 = structuralTargets[2]?.price ?? entry + dir * risk * 3.0 * strengthMultiplier;
+  // محاسبه ۳ هدف اولیه
+  let raw = [
+    structuralTargets[0]?.price ?? entry + dir * risk * 1.2 * strengthMultiplier,
+    structuralTargets[1]?.price ?? entry + dir * risk * 2.0 * strengthMultiplier,
+    structuralTargets[2]?.price ?? entry + dir * risk * 3.0 * strengthMultiplier,
+  ];
 
+  // اطمینان از ترتیب صحیح: برای LONG صعودی، برای SHORT نزولی
+  raw = raw.filter(positive);
+  if (raw.length < 3) {
+    while (raw.length < 3) {
+      const last = raw[raw.length - 1] ?? entry;
+      raw.push(last + dir * risk * 1.0);
+    }
+  }
+  raw.sort((a, b) => side === 'LONG' ? a - b : b - a);
+
+  // حذف اهداف تکراری یا خیلی نزدیک به هم
+  const cleaned = [raw[0]];
+  for (let i = 1; i < raw.length; i++) {
+    const minGap = risk * 0.3;
+    if (side === 'LONG' ? raw[i] >= cleaned.at(-1) + minGap : raw[i] <= cleaned.at(-1) - minGap) {
+      cleaned.push(raw[i]);
+    } else {
+      cleaned.push(cleaned.at(-1) + dir * minGap);
+    }
+  }
+
+  const tp1 = cleaned[0], tp2 = cleaned[1], tp3 = cleaned[2];
   if (!positive(tp1) || !positive(tp2) || !positive(tp3)) return null;
+
+  // بررسی نهایی ترتیب
+  if (side === 'LONG' && (tp1 >= tp2 || tp2 >= tp3)) return null;
+  if (side === 'SHORT' && (tp1 <= tp2 || tp2 <= tp3)) return null;
+
   return [tp1, tp2, tp3];
 }
 
