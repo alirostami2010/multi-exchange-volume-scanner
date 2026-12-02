@@ -9,34 +9,27 @@ import {
   sleep,
 } from '../services/gate.js';
 
-export const STRATEGY_VERSION = 'gate-prebreak-v1';
+export const STRATEGY_VERSION = 'gate-structural-swing-v1';
 
 export const CONFIG = Object.freeze({
-  MODE: 'PRE_BREAK',
-
+  MODE: 'STRUCTURAL_SWING',
   ENABLE_LONG: true,
   ENABLE_SHORT: true,
-
   MIN_QUOTE_VOLUME_24H: 1500000,
   SCAN_LIMIT: 0,
   TOP_COUNT: Number.MAX_SAFE_INTEGER,
-
   CONCURRENCY: 4,
-
-  RANGE_CANDLES_15M: 12,
-  MAX_RANGE_ATR: 4.5,
-  NEAR_EDGE_ATR: 0.5,
-  MAX_PRICE_DRIFT_ATR: 0.5,
-
-  STOP_BUFFER_ATR: 0.25,
+  STRUCTURAL_LOOKBACK_HOURS: 72,
+  MIN_PIVOT_SCORE: 60,
+  NEAR_LEVEL_ATR: 0.6,
+  MAX_ENTRY_DRIFT_ATR: 0.4,
+  STOP_BELOW_PIVOT_ATR: 0.2,
   ENTRY_BAND_ATR: 0.05,
   MAX_ENTRY_BAND_PCT: 0.05,
-  MAX_STOP_PCT: 6,
-  ENTRY_VALID_MINUTES: 5,
-
+  MAX_STOP_PCT: 5,
+  ENTRY_VALID_MINUTES: 10,
   FEE_RATE_PER_SIDE: 0.0006,
   SLIPPAGE_RATE_PER_SIDE: 0.0003,
-
   MAX_SCAN_AGE_SECONDS: 240,
   MAX_QUOTE_AGE_SECONDS: 60,
 });
@@ -45,1606 +38,535 @@ const HOUR = 3600;
 const M15 = 900;
 const M5 = 300;
 
-function iso(seconds) {
-  return new Date(seconds * 1000).toISOString();
+function iso(s) { return new Date(s * 1000).toISOString(); }
+function expectedLast(asOf, sec) { return Math.floor(asOf / sec) * sec - sec; }
+function mean(v) { return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; }
+function median(v) {
+  if (!v.length) return null;
+  const s = [...v].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
+function pctChange(a, b) { return positive(a) && positive(b) ? ((b / a) - 1) * 100 : null; }
 
-function expectedLast(asOf, seconds) {
-  return Math.floor(asOf / seconds) * seconds - seconds;
-}
-
-function mean(values) {
-  if (!values.length) return null;
-
-  return values.reduce(
-    (sum, value) => sum + value,
-    0
-  ) / values.length;
-}
-
-function median(values) {
-  if (!values.length) return null;
-
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-
-  return sorted.length % 2
-    ? sorted[middle]
-    : (sorted[middle - 1] + sorted[middle]) / 2;
-}
-
-function percentChange(from, to) {
-  if (!positive(from) || !positive(to)) return null;
-  return ((to / from) - 1) * 100;
-}
-
-function cleanCandles(raw, seconds, asOf) {
+function cleanCandles(raw, sec, asOf) {
   const rows = requireArray(raw, 'candlesticks');
-  const byTime = new Map();
-
-  for (const row of rows) {
-    const time = number(row?.t);
-
-    if (
-      time == null ||
-      !Number.isInteger(time) ||
-      time % seconds !== 0
-    ) {
-      throw new Error('INVALID_CANDLE_TIME');
-    }
-
-    if (time + seconds > asOf) continue;
-
-    const candle = normalizeCandle(row);
-
-    if (!candle) {
-      throw new Error('INVALID_CANDLE_DATA');
-    }
-
-    const signature = JSON.stringify([
-      candle.open,
-      candle.high,
-      candle.low,
-      candle.close,
-      candle.volumeContracts,
-      candle.quoteTurnover,
-    ]);
-
-    const old = byTime.get(time);
-
-    if (old && old.signature !== signature) {
-      throw new Error('CONFLICTING_CANDLES');
-    }
-
-    if (!old) {
-      byTime.set(time, { candle, signature });
-    }
+  const map = new Map();
+  for (const r of rows) {
+    const t = number(r?.t);
+    if (t == null || !Number.isInteger(t) || t % sec !== 0) throw new Error('INVALID_CANDLE_TIME');
+    if (t + sec > asOf) continue;
+    const c = normalizeCandle(r);
+    if (!c) throw new Error('INVALID_CANDLE_DATA');
+    const sig = JSON.stringify([c.open, c.high, c.low, c.close, c.volumeContracts, c.quoteTurnover]);
+    const old = map.get(t);
+    if (old && old.sig !== sig) throw new Error('CONFLICTING_CANDLES');
+    if (!old) map.set(t, { candle: c, sig });
   }
-
-  return [...byTime.values()]
-    .map(item => item.candle)
-    .sort((a, b) => a.time - b.time);
+  return [...map.values()].map(x => x.candle).sort((a, b) => a.time - b.time);
 }
 
-function continuous(candles, count, seconds, lastTime) {
+function continuous(candles, count, sec, last) {
   if (candles.length < count) return false;
-
-  const recent = candles.slice(-count);
-
-  if (recent.at(-1).time !== lastTime) return false;
-
-  for (let i = 1; i < recent.length; i++) {
-    if (recent[i].time - recent[i - 1].time !== seconds) {
-      return false;
-    }
+  const r = candles.slice(-count);
+  if (r.at(-1).time !== last) return false;
+  for (let i = 1; i < r.length; i++) {
+    if (r[i].time - r[i - 1].time !== sec) return false;
   }
-
   return true;
 }
 
 function ema(values, period) {
   if (!values.length) return [];
-
-  const alpha = 2 / (period + 1);
-  let previous = values[0];
-
-  return values.map((value, index) => {
-    previous = index === 0
-      ? value
-      : alpha * value + (1 - alpha) * previous;
-
-    return previous;
-  });
+  const k = 2 / (period + 1);
+  let p = values[0];
+  return values.map((v, i) => (p = i === 0 ? v : k * v + (1 - k) * p));
 }
 
 function wilder(values, period = 14) {
-  const output = new Array(values.length).fill(null);
-  let previous = null;
-  let seed = [];
-
-  values.forEach((value, index) => {
-    if (!Number.isFinite(value)) {
-      previous = null;
-      seed = [];
-      return;
-    }
-
-    if (previous == null) {
-      seed.push(value);
-
-      if (seed.length === period) {
-        previous = mean(seed);
-        output[index] = previous;
-      }
-
-      return;
-    }
-
-    previous =
-      (previous * (period - 1) + value) / period;
-
-    output[index] = previous;
+  const out = new Array(values.length).fill(null);
+  let p = null, seed = [];
+  values.forEach((v, i) => {
+    if (!Number.isFinite(v)) { p = null; seed = []; return; }
+    if (p == null) { seed.push(v); if (seed.length === period) { p = mean(seed); out[i] = p; } return; }
+    p = (p * (period - 1) + v) / period;
+    out[i] = p;
   });
-
-  return output;
+  return out;
 }
 
 function rsi(closes, period = 14) {
-  const output = new Array(closes.length).fill(null);
-
-  if (closes.length <= period) return output;
-
-  let gain = 0;
-  let loss = 0;
-
-  for (let i = 1; i <= period; i++) {
-    const change = closes[i] - closes[i - 1];
-    gain += Math.max(change, 0);
-    loss += Math.max(-change, 0);
-  }
-
-  gain /= period;
-  loss /= period;
-
-  function current() {
-    if (gain === 0 && loss === 0) return 50;
-    if (loss === 0) return 100;
-    return 100 - 100 / (1 + gain / loss);
-  }
-
-  output[period] = current();
-
+  const out = new Array(closes.length).fill(null);
+  if (closes.length <= period) return out;
+  let g = 0, l = 0;
+  for (let i = 1; i <= period; i++) { const d = closes[i] - closes[i - 1]; g += Math.max(d, 0); l += Math.max(-d, 0); }
+  g /= period; l /= period;
+  const calc = () => g === 0 && l === 0 ? 50 : l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  out[period] = calc();
   for (let i = period + 1; i < closes.length; i++) {
-    const change = closes[i] - closes[i - 1];
-
-    gain =
-      (gain * (period - 1) + Math.max(change, 0)) /
-      period;
-
-    loss =
-      (loss * (period - 1) + Math.max(-change, 0)) /
-      period;
-
-    output[i] = current();
+    const d = closes[i] - closes[i - 1];
+    g = (g * (period - 1) + Math.max(d, 0)) / period;
+    l = (l * (period - 1) + Math.max(-d, 0)) / period;
+    out[i] = calc();
   }
-
-  return output;
+  return out;
 }
 
-/*
- * این تابع برای سازگاری با signalTracker.js نیز
- * صادر می‌شود.
- */
 export function indicators(candles) {
   if (!candles.length) return [];
-
   const closes = candles.map(c => c.close);
-
-  const e9 = ema(closes, 9);
-  const e20 = ema(closes, 20);
-  const e50 = ema(closes, 50);
-  const e200 = ema(closes, 200);
-
-  const e12 = ema(closes, 12);
-  const e26 = ema(closes, 26);
-
-  const macd = closes.map(
-    (_, index) => e12[index] - e26[index]
-  );
-
-  const macdSignal = ema(macd, 9);
-  const rsiValues = rsi(closes);
-
-  const ranges = [];
-  const plusMoves = [];
-  const minusMoves = [];
-
-  candles.forEach((candle, index) => {
-    const previous = candles[index - 1];
-
-    ranges.push(
-      previous
-        ? Math.max(
-            candle.high - candle.low,
-            Math.abs(candle.high - previous.close),
-            Math.abs(candle.low - previous.close)
-          )
-        : candle.high - candle.low
-    );
-
-    const up = previous
-      ? candle.high - previous.high
-      : 0;
-
-    const down = previous
-      ? previous.low - candle.low
-      : 0;
-
-    plusMoves.push(up > down && up > 0 ? up : 0);
-    minusMoves.push(down > up && down > 0 ? down : 0);
+  const e9 = ema(closes, 9), e20 = ema(closes, 20), e50 = ema(closes, 50), e200 = ema(closes, 200);
+  const e12 = ema(closes, 12), e26 = ema(closes, 26);
+  const macd = closes.map((_, i) => e12[i] - e26[i]);
+  const macdSig = ema(macd, 9), rsiVals = rsi(closes);
+  const tr = [], pm = [], mm = [];
+  candles.forEach((c, i) => {
+    const p = candles[i - 1];
+    tr.push(p ? Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close)) : c.high - c.low);
+    const up = p ? c.high - p.high : 0, dn = p ? p.low - c.low : 0;
+    pm.push(up > dn && up > 0 ? up : 0);
+    mm.push(dn > up && dn > 0 ? dn : 0);
   });
-
-  const atrValues = wilder(ranges);
-  const plusSmooth = wilder(plusMoves);
-  const minusSmooth = wilder(minusMoves);
-
-  const plusDI = atrValues.map((atr, index) =>
-    positive(atr) && Number.isFinite(plusSmooth[index])
-      ? 100 * plusSmooth[index] / atr
-      : null
-  );
-
-  const minusDI = atrValues.map((atr, index) =>
-    positive(atr) && Number.isFinite(minusSmooth[index])
-      ? 100 * minusSmooth[index] / atr
-      : null
-  );
-
-  const dx = atrValues.map((_, index) => {
-    const plus = plusDI[index];
-    const minus = minusDI[index];
-
-    if (
-      !Number.isFinite(plus) ||
-      !Number.isFinite(minus)
-    ) {
-      return null;
-    }
-
-    const total = plus + minus;
-
-    return total > 0
-      ? 100 * Math.abs(plus - minus) / total
-      : 0;
+  const atrV = wilder(tr), pS = wilder(pm), mS = wilder(mm);
+  const pdi = atrV.map((a, i) => positive(a) && Number.isFinite(pS[i]) ? 100 * pS[i] / a : null);
+  const mdi = atrV.map((a, i) => positive(a) && Number.isFinite(mS[i]) ? 100 * mS[i] / a : null);
+  const dx = atrV.map((_, i) => {
+    const p = pdi[i], m = mdi[i];
+    if (!Number.isFinite(p) || !Number.isFinite(m)) return null;
+    const t = p + m; return t > 0 ? 100 * Math.abs(p - m) / t : 0;
   });
-
-  const adxValues = wilder(dx);
-
-  return candles.map((candle, index) => {
-    const previous20 = candles.slice(
-      Math.max(0, index - 20),
-      index
-    );
-
-    const quoteAvailable =
-      Number.isFinite(candle.quoteTurnover) &&
-      candle.quoteTurnover >= 0 &&
-      previous20.every(item =>
-        Number.isFinite(item.quoteTurnover) &&
-        item.quoteTurnover >= 0
-      );
-
-    const volumes = previous20.map(item =>
-      quoteAvailable
-        ? item.quoteTurnover
-        : item.volumeContracts
-    );
-
-    const validVolumes =
-      volumes.length === 20 &&
-      volumes.every(value =>
-        Number.isFinite(value) && value >= 0
-      );
-
-    const baseline = validVolumes
-      ? mean(volumes)
-      : null;
-
-    const volume = quoteAvailable
-      ? candle.quoteTurnover
-      : candle.volumeContracts;
-
+  const adxV = wilder(dx);
+  return candles.map((c, i) => {
+    const prev20 = candles.slice(Math.max(0, i - 20), i);
+    const qOk = Number.isFinite(c.quoteTurnover) && c.quoteTurnover >= 0 && prev20.every(x => Number.isFinite(x.quoteTurnover) && x.quoteTurnover >= 0);
+    const vols = prev20.map(x => qOk ? x.quoteTurnover : x.volumeContracts);
+    const base = vols.length === 20 && vols.every(v => Number.isFinite(v) && v >= 0) ? mean(vols) : null;
+    const vol = qOk ? c.quoteTurnover : c.volumeContracts;
     return {
-      ...candle,
-
-      ema9: e9[index],
-      ema20: e20[index],
-      ema50: e50[index],
-      ema200: e200[index],
-
-      rsi: rsiValues[index],
-      macdHist: macd[index] - macdSignal[index],
-
-      atr: atrValues[index],
-      adx: adxValues[index],
-      plusDI: plusDI[index],
-      minusDI: minusDI[index],
-
-      volumeRatio:
-        positive(baseline) &&
-        Number.isFinite(volume) &&
-        volume >= 0
-          ? volume / baseline
-          : null,
+      ...c, ema9: e9[i], ema20: e20[i], ema50: e50[i], ema200: e200[i],
+      rsi: rsiVals[i], macdHist: macd[i] - macdSig[i],
+      atr: atrV[i], adx: adxV[i], plusDI: pdi[i], minusDI: mdi[i],
+      volumeRatio: positive(base) && Number.isFinite(vol) && vol >= 0 ? vol / base : null,
     };
   });
 }
 
-/*
- * برای سازگاری با ردیاب موجود؛ حجم کندل جاری
- * به‌صورت ساختگی به حجم یک کندل کامل تبدیل نمی‌شود.
- */
-export function extractDevelopingCandle(
-  rawRows,
-  closedList,
-  intervalSeconds,
-  asOf
-) {
-  if (
-    !Array.isArray(rawRows) ||
-    !closedList?.length ||
-    !Number.isFinite(asOf)
-  ) {
-    return null;
+export function extractDevelopingCandle(raw, closed, sec, asOf) {
+  if (!Array.isArray(raw) || !closed?.length || !Number.isFinite(asOf)) return null;
+  const exp = Math.floor(asOf / sec) * sec;
+  const m = raw.map(r => normalizeCandle(r)).filter(c => c?.time === exp);
+  if (m.length !== 1) return null;
+  return { ...m[0], isLiveCandle: true, elapsedSeconds: Math.floor(asOf - exp), progressPct: Math.floor((asOf - exp) / sec * 100) };
+}
+
+export async function analyzeBtcDeep(asOf = Date.now() / 1000) {
+  try {
+    const [r4, r15] = await Promise.all([
+      requestGate('candlesticks', { contract: 'BTC_USDT', interval: '4h', limit: 100 }),
+      requestGate('candlesticks', { contract: 'BTC_USDT', interval: '15m', limit: 70 }),
+    ]);
+    const c4 = cleanCandles(r4, 14400, asOf), c15 = cleanCandles(r15, M15, asOf);
+    if (!continuous(c4, 55, 14400, expectedLast(asOf, 14400)) || !continuous(c15, 30, M15, expectedLast(asOf, M15))) throw new Error('INCOMPLETE');
+    const i4 = indicators(c4), i15 = indicators(c15);
+    const l4 = i4.at(-1), l15 = i15.at(-1);
+    let regime = 'NEUTRAL';
+    if (l4.close > l4.ema50 && l4.ema20 > l4.ema50) regime = 'BULLISH';
+    else if (l4.close < l4.ema50 && l4.ema20 < l4.ema50) regime = 'BEARISH';
+    const labels = { BULLISH: 'صعودی', BEARISH: 'نزولی', NEUTRAL: 'خنثی' };
+    return { regime, regimeFa: labels[regime], rsi4h: round(l4.rsi, 1), rsi15m: round(l15.rsi, 1), adx4h: round(l4.adx, 1), nextMoveForecast: 'جهت بعدی BTC قطعی نیست.', c4: i4, c15: i15 };
+  } catch (e) {
+    console.error('[BTC]', e.message);
+    return { regime: 'UNKNOWN', regimeFa: 'نامشخص', nextMoveForecast: 'داده کافی نیست.', c4: [], c15: [] };
+  }
+}
+
+export function formatInitialAiReport(c) {
+  return ['نوع: ' + c.statusLabel, 'حد ضرر بر اساس کف/سقف ساختاری تعیین شده است.', 'این پیام سفارش واقعی ثبت نمی‌کند.'].join('\n');
+}
+
+// ==================== هسته اصلی: پیدا کردن کف و سقف‌های ساختاری ====================
+
+function findStructuralPivots(hourly) {
+  const pivots = [];
+  const len = hourly.length;
+  if (len < 10) return pivots;
+
+  for (let i = 3; i < len - 3; i++) {
+    const c = hourly[i];
+    const rng = c.high - c.low;
+    if (!positive(rng) || !positive(c.atr)) continue;
+
+    const lowerWick = Math.min(c.open, c.close) - c.low;
+    const upperWick = c.high - Math.max(c.open, c.close);
+    const lowerRatio = lowerWick / rng;
+    const upperRatio = upperWick / rng;
+
+    // کف ساختاری: low کمتر از ۳ کندل قبل و بعد + شدوی بلند پایین
+    const isPivotLow =
+      c.low < hourly[i - 1].low && c.low < hourly[i - 2].low && c.low < hourly[i - 3].low &&
+      c.low < hourly[i + 1].low && c.low < hourly[i + 2].low && c.low < hourly[i + 3].low &&
+      lowerRatio >= 0.35;
+
+    // سقف ساختاری: high بیشتر از ۳ کندل قبل و بعد + شدوی بلند بالا
+    const isPivotHigh =
+      c.high > hourly[i - 1].high && c.high > hourly[i - 2].high && c.high > hourly[i - 3].high &&
+      c.high > hourly[i + 1].high && c.high > hourly[i + 2].high && c.high > hourly[i + 3].high &&
+      upperRatio >= 0.35;
+
+    if (isPivotLow) {
+      // امتیازدهی به کیفیت کف
+      let score = 30;
+      if (lowerRatio >= 0.55) score += 15;
+      if (lowerRatio >= 0.7) score += 10;
+      if (c.rsi != null && c.rsi <= 35) score += 15;
+      if (c.rsi != null && c.rsi <= 28) score += 5;
+      if (c.volumeRatio != null && c.volumeRatio >= 1.5) score += 10;
+      if (c.volumeRatio != null && c.volumeRatio >= 2.0) score += 5;
+      // واگرایی مثبت RSI: قیمت کف جدید ولی RSI بالاتر از کف قبلی
+      const prevLow = hourly.slice(Math.max(0, i - 15), i).reduce((min, x) => x.low < min.low ? x : min, hourly[i]);
+      if (c.low <= prevLow.low && c.rsi != null && prevLow.rsi != null && c.rsi > prevLow.rsi + 3) score += 10;
+      // بعد از کف، حرکت صعودی قوی شروع شده باشد
+      const afterMove = i + 4 < len ? pctChange(c.close, hourly[i + 4].close) : null;
+      if (afterMove != null && afterMove >= 2) score += 10;
+      if (afterMove != null && afterMove >= 4) score += 5;
+
+      pivots.push({ type: 'LOW', price: c.low, time: c.time, score, candle: c, afterMove });
+    }
+
+    if (isPivotHigh) {
+      let score = 30;
+      if (upperRatio >= 0.55) score += 15;
+      if (upperRatio >= 0.7) score += 10;
+      if (c.rsi != null && c.rsi >= 65) score += 15;
+      if (c.rsi != null && c.rsi >= 72) score += 5;
+      if (c.volumeRatio != null && c.volumeRatio >= 1.5) score += 10;
+      if (c.volumeRatio != null && c.volumeRatio >= 2.0) score += 5;
+      const prevHigh = hourly.slice(Math.max(0, i - 15), i).reduce((max, x) => x.high > max.high ? x : max, hourly[i]);
+      if (c.high >= prevHigh.high && c.rsi != null && prevHigh.rsi != null && c.rsi < prevHigh.rsi - 3) score += 10;
+      const afterMove = i + 4 < len ? pctChange(c.close, hourly[i + 4].close) : null;
+      if (afterMove != null && afterMove <= -2) score += 10;
+      if (afterMove != null && afterMove <= -4) score += 5;
+
+      pivots.push({ type: 'HIGH', price: c.high, time: c.time, score, candle: c, afterMove });
+    }
   }
 
-  const expected =
-    Math.floor(asOf / intervalSeconds) *
-    intervalSeconds;
+  return pivots.filter(p => p.score >= CONFIG.MIN_PIVOT_SCORE).sort((a, b) => b.score - a.score);
+}
 
-  const matches = rawRows
-    .map(row => normalizeCandle(row))
-    .filter(candle => candle?.time === expected);
+function detectStructuralEntry(market, price) {
+  const { pivots, atr1h, last5, previous5, c5 } = market;
+  if (!pivots.length || !positive(atr1h)) return null;
 
-  if (matches.length !== 1) return null;
+  const results = [];
+
+  for (const pivot of pivots) {
+    if (pivot.type === 'LOW' && CONFIG.ENABLE_LONG) {
+      const dist = price - pivot.price;
+      const nearLow = dist >= 0 && dist <= CONFIG.NEAR_LEVEL_ATR * atr1h;
+      const brokeLow = dist < 0 && Math.abs(dist) <= CONFIG.MAX_ENTRY_DRIFT_ATR * atr1h;
+
+      if (!nearLow && !brokeLow) continue;
+
+      // تأیید برگشت در تایم ۵ دقیقه
+      const bullish5m = last5.close > last5.open;
+      const longLowerWick = last5.high > last5.low &&
+        (Math.min(last5.open, last5.close) - last5.low) / (last5.high - last5.low) >= 0.35;
+      const volConfirm = market.volumeRatio5m != null && market.volumeRatio5m >= 1.2;
+
+      if (nearLow && bullish5m && (longLowerWick || volConfirm)) {
+        results.push({
+          side: 'LONG',
+          setup: 'STRUCTURAL_BOUNCE',
+          label: 'برگشت از کف ساختاری (امتیاز ' + pivot.score + ')',
+          pivotPrice: pivot.price,
+          pivotScore: pivot.score,
+          pivotTime: pivot.time,
+          stop: pivot.price - atr1h * CONFIG.STOP_BELOW_PIVOT_ATR,
+        });
+      }
+
+      if (brokeLow && bullish5m && longLowerWick && last5.close > pivot.price) {
+        results.push({
+          side: 'LONG',
+          setup: 'STRUCTURAL_SWEEP',
+          label: 'شکار استاپ زیر کف ساختاری و بازگشت (امتیاز ' + pivot.score + ')',
+          pivotPrice: pivot.price,
+          pivotScore: pivot.score,
+          pivotTime: pivot.time,
+          stop: last5.low - atr1h * CONFIG.STOP_BELOW_PIVOT_ATR,
+        });
+      }
+    }
+
+    if (pivot.type === 'HIGH' && CONFIG.ENABLE_SHORT) {
+      const dist = pivot.price - price;
+      const nearHigh = dist >= 0 && dist <= CONFIG.NEAR_LEVEL_ATR * atr1h;
+      const brokeHigh = dist < 0 && Math.abs(dist) <= CONFIG.MAX_ENTRY_DRIFT_ATR * atr1h;
+
+      if (!nearHigh && !brokeHigh) continue;
+
+      const bearish5m = last5.close < last5.open;
+      const longUpperWick = last5.high > last5.low &&
+        (last5.high - Math.max(last5.open, last5.close)) / (last5.high - last5.low) >= 0.35;
+      const volConfirm = market.volumeRatio5m != null && market.volumeRatio5m >= 1.2;
+
+      if (nearHigh && bearish5m && (longUpperWick || volConfirm)) {
+        results.push({
+          side: 'SHORT',
+          setup: 'STRUCTURAL_REJECT',
+          label: 'برگشت از سقف ساختاری (امتیاز ' + pivot.score + ')',
+          pivotPrice: pivot.price,
+          pivotScore: pivot.score,
+          pivotTime: pivot.time,
+          stop: pivot.price + atr1h * CONFIG.STOP_BELOW_PIVOT_ATR,
+        });
+      }
+
+      if (brokeHigh && bearish5m && longUpperWick && last5.close < pivot.price) {
+        results.push({
+          side: 'SHORT',
+          setup: 'STRUCTURAL_SWEEP_SHORT',
+          label: 'شکار استاپ بالای سقف ساختاری و بازگشت (امتیاز ' + pivot.score + ')',
+          pivotPrice: pivot.price,
+          pivotScore: pivot.score,
+          pivotTime: pivot.time,
+          stop: last5.high + atr1h * CONFIG.STOP_BELOW_PIVOT_ATR,
+        });
+      }
+    }
+  }
+
+  if (!results.length) return null;
+  return results.sort((a, b) => b.pivotScore - a.pivotScore)[0];
+}
+
+function findNextTarget(pivots, side, entryPrice) {
+  if (side === 'LONG') {
+    const highs = pivots.filter(p => p.type === 'HIGH' && p.price > entryPrice).sort((a, b) => a.price - b.price);
+    return highs[0]?.price ?? null;
+  } else {
+    const lows = pivots.filter(p => p.type === 'LOW' && p.price < entryPrice).sort((a, b) => b.price - a.price);
+    return lows[0]?.price ?? null;
+  }
+}
+
+function riskReward(side, entry, stop, target) {
+  const cost = CONFIG.FEE_RATE_PER_SIDE + CONFIG.SLIPPAGE_RATE_PER_SIDE;
+  const risk = (side === 'LONG' ? entry - stop : stop - entry) + (entry + stop) * cost;
+  const reward = (side === 'LONG' ? target - entry : entry - target) - (entry + target) * cost;
+  return risk > 0 ? reward / risk : null;
+}
+
+function buildCandidate(market, entry, price, ticker, checkedAt, asOf, btc) {
+  const long = entry.side === 'LONG';
+  const atr = market.atr1h;
+  const stop = entry.stop;
+  const width = Math.min(atr * CONFIG.ENTRY_BAND_ATR, price * CONFIG.MAX_ENTRY_BAND_PCT / 100);
+  const entryLow = price - width, entryHigh = price + width;
+  const refEntry = long ? entryHigh : entryLow;
+  const risk = Math.abs(refEntry - stop);
+
+  if (!positive(entryLow) || !positive(stop) || (long ? stop >= entryLow : stop <= entryHigh) || !positive(risk) || risk / refEntry * 100 > CONFIG.MAX_STOP_PCT) return null;
+
+  const nextTarget = findNextTarget(market.pivots, entry.side, price);
+  const dir = long ? 1 : -1;
+  const tp1 = nextTarget ?? refEntry + dir * risk * 1.5;
+  const tp2 = nextTarget ? refEntry + dir * Math.abs(nextTarget - refEntry) * 1.5 : refEntry + dir * risk * 2.5;
+  const tp3 = refEntry + dir * risk * 3.5;
+
+  if (!positive(tp1) || !positive(tp2) || !positive(tp3)) return null;
+
+  const rr1 = riskReward(entry.side, refEntry, stop, tp1);
+  if (!Number.isFinite(rr1) || rr1 <= 0) return null;
+
+  const targets = [tp1, tp2, tp3].map((t, i) => ({
+    level: i + 1, price: t, zoneLow: t, zoneHigh: t,
+    source: i === 0 && nextTarget ? 'STRUCTURAL_PIVOT' : 'HYPOTHETICAL_R',
+    timeframes: [], touches: null,
+    pct: round(Math.abs(t - refEntry) / refEntry * 100, 2),
+    rrNet: round(riskReward(entry.side, refEntry, stop, t), 2),
+  }));
+
+  const coinCh = market.coinChange6hPct;
+  const relBtc = Number.isFinite(coinCh) ? round(coinCh - btc.change6hPct, 2) : null;
 
   return {
-    ...matches[0],
-    isLiveCandle: true,
-    elapsedSeconds: Math.floor(asOf - expected),
-    progressPct: Math.floor(
-      (asOf - expected) / intervalSeconds * 100
-    ),
+    symbol: market.symbol, contract: market.symbol, side: entry.side,
+    setup: entry.setup, stage: 'STRUCTURAL_ENTRY', strategyVersion: STRATEGY_VERSION,
+    status: entry.side + '_ENTRY', statusLabel: entry.side + ' | ' + entry.label,
+    isIntrabar: false, price, lastCheckedPrice: price, priceCheckedAt: checkedAt, quoteSourceTime: null,
+    entryLow, entryHigh, referenceEntry: refEntry, entry: { low: entryLow, high: entryHigh, price },
+    stopLoss: stop, stopLossPct: round(-risk / refEntry * 100, 2),
+    tp1: targets[0].price, tp2: targets[1].price, tp3: targets[2].price,
+    tp1Pct: targets[0].pct, tp2Pct: targets[1].pct, tp3Pct: targets[2].pct,
+    takeProfits: targets, targetCount: 3,
+    riskRewardToTp1: round(rr1, 2), riskRewardToTp2: round(targets[1].rrNet, 2), rr: round(targets[1].rrNet, 2),
+    pivotPrice: entry.pivotPrice, pivotScore: entry.pivotScore, pivotTime: iso(entry.pivotTime),
+    atr1h: atr, volumeRatio5m: market.volumeRatio5m == null ? null : round(market.volumeRatio5m, 2),
+    coinChange6hPct: Number.isFinite(coinCh) ? round(coinCh, 2) : null,
+    relativeToBtc6hPct: relBtc,
+    quoteVolume24h: number(ticker?.volume_24h_quote) ?? market.quoteVolume24h,
+    change24h: number(ticker?.change_percentage),
+    triggerCandleTime: iso(market.last5.time), triggerCandleEndUtc: iso(market.last5.time + M5),
+    dataAsOfUtc: iso(asOf), analyzedAt: checkedAt,
+    validUntil: new Date(Date.parse(checkedAt) + CONFIG.ENTRY_VALID_MINUTES * 60000).toISOString(),
+    reasons: [
+      entry.label,
+      'کف/سقف ساختاری در تایم ۱ ساعته با امتیاز ' + entry.pivotScore,
+      'حد ضرر زیر/بالای سطح ساختاری (نه درصد ثابت)',
+      market.volumeRatio5m != null ? 'حجم ۵ دقیقه: ' + round(market.volumeRatio5m, 2) + 'x' : 'حجم ۵ دقیقه: نامشخص',
+    ],
+    riskNote: 'هشدار اولیه؛ حرکت بزرگ تضمین نشده. حد ضرر بر اساس ساختار قیمت است.',
+    score: entry.pivotScore, rankScore: entry.pivotScore, grade: entry.pivotScore >= 80 ? 'A+' : 'A',
+    entryChecklist: { passedCount: 0, totalCount: 0, matchPct: 'محاسبه نشده', badgeLabel: entry.label, verdictTitle: 'ورود نزدیک سطح ساختاری', items: [] },
+    liveInsight: {
+      confidencePct: 'محاسبه نشده', movePhase: entry.label,
+      manipulationStatus: 'نیت معامله‌گران از داده موجود مشخص نیست.',
+      entryInstruction: 'هشدار اولیه؛ قیمت و ریسک را بررسی کنید. حد ضرر زیر کف ساختاری: ' + round(stop, 6),
+      targetProjection: nextTarget ? 'هدف اول: سقف/کف ساختاری بعدی در ' + round(nextTarget, 6) : 'هدف اول: ۱.۵ برابر ریسک',
+    },
+    historyBehavior: { resiliencePct: 'نامشخص', beta: 'نامشخص', whenBtcNeutral: relBtc != null ? 'آلفا: ' + relBtc + '%' : 'نامشخص' },
+    btcIntel: btc,
+    dataQuality: { btcAvailable: true, volume5mAvailable: market.volumeRatio5m != null, quoteSourceTimeAvailable: false, recent3mComplete: false },
+    recent3m: { available: false, sampleComplete: false },
+    volume: { recent3m: { available: false, sampleComplete: false } },
+    tradesObserved: 0, fundingRate: null, isSqueezeFuel: null,
+    costAssumptions: { feeRatePerSide: CONFIG.FEE_RATE_PER_SIDE, slippageRatePerSide: CONFIG.SLIPPAGE_RATE_PER_SIDE, fundingIncludedInRR: false, spreadIncludedInRR: false },
   };
-}
-
-/*
- * این تابع برای سازگاری با ردیاب قدیمی حفظ شده است.
- */
-export async function analyzeBtcDeep(
-  asOf = Date.now() / 1000
-) {
-  try {
-    const [raw4h, raw15m] = await Promise.all([
-      requestGate('candlesticks', {
-        contract: 'BTC_USDT',
-        interval: '4h',
-        limit: 100,
-      }),
-
-      requestGate('candlesticks', {
-        contract: 'BTC_USDT',
-        interval: '15m',
-        limit: 70,
-      }),
-    ]);
-
-    const c4raw = cleanCandles(raw4h, 14400, asOf);
-    const c15raw = cleanCandles(raw15m, M15, asOf);
-
-    if (
-      !continuous(c4raw, 55, 14400, expectedLast(asOf, 14400)) ||
-      !continuous(c15raw, 30, M15, expectedLast(asOf, M15))
-    ) {
-      throw new Error('BTC_DATA_INCOMPLETE');
-    }
-
-    const c4 = indicators(c4raw);
-    const c15 = indicators(c15raw);
-
-    const last4 = c4.at(-1);
-    const last15 = c15.at(-1);
-
-    let regime = 'NEUTRAL';
-
-    if (
-      last4.close > last4.ema50 &&
-      last4.ema20 > last4.ema50
-    ) {
-      regime = 'BULLISH';
-    } else if (
-      last4.close < last4.ema50 &&
-      last4.ema20 < last4.ema50
-    ) {
-      regime = 'BEARISH';
-    }
-
-    const labels = {
-      BULLISH: 'صعودی بر اساس EMA چهار‌ساعته',
-      BEARISH: 'نزولی بر اساس EMA چهار‌ساعته',
-      NEUTRAL: 'خنثی بر اساس EMA چهار‌ساعته',
-    };
-
-    return {
-      regime,
-      regimeFa: labels[regime],
-      rsi4h: round(last4.rsi, 1),
-      rsi15m: round(last15.rsi, 1),
-      adx4h: round(last4.adx, 1),
-      nextMoveForecast: 'جهت بعدی BTC قطعی نیست.',
-      c4,
-      c15,
-    };
-  } catch (error) {
-    console.error('[BTC TRACKER]', error.message);
-
-    return {
-      regime: 'UNKNOWN',
-      regimeFa: 'نامشخص',
-      nextMoveForecast: 'داده کافی نیست.',
-      c4: [],
-      c15: [],
-    };
-  }
-}
-
-export function formatInitialAiReport(candidate) {
-  return [
-    'نوع هشدار: ' + candidate.statusLabel,
-    'احتمال موفقیت: محاسبه نشده',
-    'این پیام سفارش واقعی ثبت نمی‌کند.',
-  ].join('\n');
 }
 
 function btcSnapshot(hourly, asOf) {
-  if (!continuous(
-    hourly,
-    60,
-    HOUR,
-    expectedLast(asOf, HOUR)
-  )) {
-    return null;
-  }
-
-  const calculated = indicators(hourly);
-  const last = calculated.at(-1);
-
-  const change1h = percentChange(
-    hourly.at(-2).close,
-    hourly.at(-1).close
-  );
-
-  const change6h = percentChange(
-    hourly.at(-7).close,
-    hourly.at(-1).close
-  );
-
-  if (
-    !Number.isFinite(change1h) ||
-    !Number.isFinite(change6h)
-  ) {
-    return null;
-  }
-
+  if (!continuous(hourly, 60, HOUR, expectedLast(asOf, HOUR))) return null;
+  const calc = indicators(hourly), last = calc.at(-1);
+  const c1 = pctChange(hourly.at(-2).close, hourly.at(-1).close);
+  const c6 = pctChange(hourly.at(-7).close, hourly.at(-1).close);
+  if (!Number.isFinite(c1) || !Number.isFinite(c6)) return null;
   let regime = 'NEUTRAL';
-
-  if (
-    last.close > last.ema50 &&
-    last.ema20 > last.ema50
-  ) {
-    regime = 'BULLISH';
-  } else if (
-    last.close < last.ema50 &&
-    last.ema20 < last.ema50
-  ) {
-    regime = 'BEARISH';
-  }
-
-  const labels = {
-    BULLISH: 'صعودی بر اساس EMA یک‌ساعته',
-    BEARISH: 'نزولی بر اساس EMA یک‌ساعته',
-    NEUTRAL: 'خنثی بر اساس EMA یک‌ساعته',
-  };
-
-  return {
-    regime,
-    regimeFa: labels[regime],
-
-    change1hPct: round(change1h, 2),
-    change6hPct: round(change6h, 2),
-
-    lastClosedHourEndUtc:
-      iso(hourly.at(-1).time + HOUR),
-
-    rsi4h: null,
-    rsi15m: null,
-    adx4h: null,
-
-    nextMoveForecast:
-      'حرکت بعدی BTC از این داده قابل تضمین نیست.',
-  };
+  if (last.close > last.ema50 && last.ema20 > last.ema50) regime = 'BULLISH';
+  else if (last.close < last.ema50 && last.ema20 < last.ema50) regime = 'BEARISH';
+  return { regime, regimeFa: { BULLISH: 'صعودی', BEARISH: 'نزولی', NEUTRAL: 'خنثی' }[regime], change1hPct: round(c1, 2), change6hPct: round(c6, 2), lastClosedHourEndUtc: iso(hourly.at(-1).time + HOUR), rsi4h: null, rsi15m: null, adx4h: null, nextMoveForecast: 'جهت بعدی BTC قطعی نیست.' };
 }
 
 function volumeRatio5m(candles) {
   if (candles.length < 21) return null;
-
-  const previous20 = candles.slice(-21, -1);
-  const last = candles.at(-1);
-
-  const volumes = previous20.map(
-    candle => candle.volumeContracts
-  );
-
-  if (
-    volumes.some(
-      value => !Number.isFinite(value) || value < 0
-    ) ||
-    !Number.isFinite(last.volumeContracts) ||
-    last.volumeContracts < 0
-  ) {
-    return null;
-  }
-
-  const baseline = median(volumes);
-
-  if (!positive(baseline)) return null;
-
-  return last.volumeContracts / baseline;
+  const v = candles.slice(-21, -1).map(c => c.volumeContracts);
+  const last = candles.at(-1).volumeContracts;
+  if (v.some(x => !Number.isFinite(x) || x < 0) || !Number.isFinite(last) || last < 0) return null;
+  const base = median(v);
+  return positive(base) ? last / base : null;
 }
 
-function coinChangeAtBtcTime(
-  candles15m,
-  btcHourEnd
-) {
-  const endCandle = candles15m.find(
-    candle => candle.time + M15 === btcHourEnd
-  );
-
-  const oldCandle = candles15m.find(
-    candle =>
-      candle.time + M15 === btcHourEnd - 6 * HOUR
-  );
-
-  if (!endCandle || !oldCandle) return null;
-
-  return percentChange(
-    oldCandle.close,
-    endCandle.close
-  );
-}
-
-function spreadPct(ticker) {
-  const bid = number(ticker?.highest_bid);
-  const ask = number(ticker?.lowest_ask);
-
-  if (
-    !positive(bid) ||
-    !positive(ask) ||
-    ask < bid
-  ) {
-    return null;
-  }
-
-  return ((ask - bid) / ((ask + bid) / 2)) * 100;
-}
-
-function riskReward(side, entry, stop, target) {
-  const cost =
-    CONFIG.FEE_RATE_PER_SIDE +
-    CONFIG.SLIPPAGE_RATE_PER_SIDE;
-
-  const priceRisk = side === 'LONG'
-    ? entry - stop
-    : stop - entry;
-
-  const priceReward = side === 'LONG'
-    ? target - entry
-    : entry - target;
-
-  const totalRisk =
-    priceRisk + (entry + stop) * cost;
-
-  const netReward =
-    priceReward - (entry + target) * cost;
-
-  return totalRisk > 0
-    ? netReward / totalRisk
-    : null;
-}
-
-async function loadMarket(market, asOf, btcHourEnd) {
-  const [raw15m, raw5m] = await Promise.all([
-    requestGate('candlesticks', {
-      contract: market.symbol,
-      interval: '15m',
-      limit: 90,
-    }),
-
-    requestGate('candlesticks', {
-      contract: market.symbol,
-      interval: '5m',
-      limit: 30,
-    }),
+async function loadMarket(market, asOf) {
+  const [r1h, r15, r5] = await Promise.all([
+    requestGate('candlesticks', { contract: market.symbol, interval: '1h', limit: 80 }),
+    requestGate('candlesticks', { contract: market.symbol, interval: '15m', limit: 20 }),
+    requestGate('candlesticks', { contract: market.symbol, interval: '5m', limit: 25 }),
   ]);
+  const h1 = cleanCandles(r1h, HOUR, asOf);
+  const c15 = cleanCandles(r15, M15, asOf);
+  const c5 = cleanCandles(r5, M5, asOf);
 
-  const c15 = cleanCandles(raw15m, M15, asOf);
-  const c5 = cleanCandles(raw5m, M5, asOf);
+  if (!continuous(h1, 60, HOUR, expectedLast(asOf, HOUR))) return { symbol: market.symbol, errorCode: 'INCOMPLETE_1H' };
+  if (!continuous(c5, 21, M5, expectedLast(asOf, M5))) return { symbol: market.symbol, errorCode: 'INCOMPLETE_5M' };
 
-  if (
-    !continuous(c15, 60, M15, expectedLast(asOf, M15))
-  ) {
-    return {
-      symbol: market.symbol,
-      errorCode: 'INCOMPLETE_15M',
-    };
-  }
+  const calcH = indicators(h1);
+  const atr1h = calcH.at(-1).atr;
+  if (!positive(atr1h)) return { symbol: market.symbol, errorCode: 'INVALID_ATR' };
 
-  if (
-    !continuous(c5, 21, M5, expectedLast(asOf, M5))
-  ) {
-    return {
-      symbol: market.symbol,
-      errorCode: 'INCOMPLETE_5M',
-    };
-  }
+  const pivots = findStructuralPivots(calcH);
+  const last5 = c5.at(-1), previous5 = c5.at(-2);
+  const c6h = continuous(c15, 25, M15, expectedLast(asOf, M15)) ? pctChange(c15.at(-25).close, c15.at(-1).close) : null;
 
-  const last5 = c5.at(-1);
-  const previous5 = c5.at(-2);
-
-  /*
-   * محدوده ۱۵دقیقه‌ای باید قبل از شروع آخرین
-   * کندل پنج‌دقیقه‌ای بسته شده باشد.
-   */
-  const prior15 = c15.filter(
-    candle => candle.time + M15 <= last5.time
-  );
-
-  if (
-    !continuous(
-      prior15,
-      55,
-      M15,
-      expectedLast(last5.time, M15)
-    )
-  ) {
-    return {
-      symbol: market.symbol,
-      errorCode: 'INCOMPLETE_PREVIOUS_RANGE',
-    };
-  }
-
-  const calculated15 = indicators(prior15);
-  const last15 = calculated15.at(-1);
-
-  const rangeCandles = calculated15.slice(
-    -CONFIG.RANGE_CANDLES_15M
-  );
-
-  const rangeHigh = Math.max(
-    ...rangeCandles.map(candle => candle.high)
-  );
-
-  const rangeLow = Math.min(
-    ...rangeCandles.map(candle => candle.low)
-  );
-
-  if (
-    !positive(last15.atr) ||
-    !positive(rangeHigh) ||
-    !positive(rangeLow) ||
-    rangeHigh <= rangeLow
-  ) {
-    return {
-      symbol: market.symbol,
-      errorCode: 'INVALID_RANGE_OR_ATR',
-    };
-  }
-
-  return {
-    symbol: market.symbol,
-    quoteVolume24h: market.quoteVolume24h,
-
-    last5,
-    previous5,
-
-    volumeRatio5m: volumeRatio5m(c5),
-
-    prior15: calculated15,
-    last15,
-
-    rangeHigh,
-    rangeLow,
-    atr15: last15.atr,
-
-    rangeEndUtc:
-      iso(rangeCandles.at(-1).time + M15),
-
-    coinChange6hPct:
-      coinChangeAtBtcTime(c15, btcHourEnd),
-  };
-}
-
-function detectPreBreak(market, price) {
-  const {
-    last5,
-    previous5,
-    last15,
-    prior15,
-    rangeHigh,
-    rangeLow,
-    atr15,
-  } = market;
-
-  /*
-   * اگر قیمت جدید از آخرین کندل بسته‌شده خیلی
-   * فاصله گرفته باشد، هشدار اولیه صادر نمی‌کنیم.
-   */
-  if (
-    Math.abs(price - last5.close) >
-    CONFIG.MAX_PRICE_DRIFT_ATR * atr15
-  ) {
-    return null;
-  }
-
-  const insideRange =
-    price >= rangeLow &&
-    price <= rangeHigh;
-
-  if (!insideRange) return null;
-
-  const bullish5m =
-    last5.close > last5.open &&
-    last5.close > previous5.high &&
-    price >= previous5.high;
-
-  const bearish5m =
-    last5.close < last5.open &&
-    last5.close < previous5.low &&
-    price <= previous5.low;
-
-  const nearHigh =
-    rangeHigh - price <=
-    CONFIG.NEAR_EDGE_ATR * atr15;
-
-  const nearLow =
-    price - rangeLow <=
-    CONFIG.NEAR_EDGE_ATR * atr15;
-
-  const rangeWidth = rangeHigh - rangeLow;
-
-  const compressed =
-    rangeWidth <= CONFIG.MAX_RANGE_ATR * atr15;
-
-  const recent15 = prior15.slice(-4);
-
-  const longCorrection = recent15.some(candle =>
-    candle.close < candle.open ||
-    (
-      Number.isFinite(candle.ema20) &&
-      candle.low <= candle.ema20 + atr15 * 0.25
-    )
-  );
-
-  const shortCorrection = recent15.some(candle =>
-    candle.close > candle.open ||
-    (
-      Number.isFinite(candle.ema20) &&
-      candle.high >= candle.ema20 - atr15 * 0.25
-    )
-  );
-
-  const trendLong =
-    last15.ema20 > last15.ema50;
-
-  const trendShort =
-    last15.ema20 < last15.ema50;
-
-  const nearEma20 =
-    Math.abs(price - last15.ema20) <=
-    atr15 * 0.75;
-
-  /*
-   * ۱. نفوذ و بازگشت از لبه رنج.
-   */
-  if (
-    bullish5m &&
-    nearLow &&
-    last5.low < rangeLow &&
-    last5.close > rangeLow
-  ) {
-    return {
-      side: 'LONG',
-      setup: 'PRE_RANGE_REBOUND',
-      label: 'بازگشت احتمالی از کف رنج',
-      level: rangeLow,
-    };
-  }
-
-  if (
-    bearish5m &&
-    nearHigh &&
-    last5.high > rangeHigh &&
-    last5.close < rangeHigh
-  ) {
-    return {
-      side: 'SHORT',
-      setup: 'PRE_RANGE_REBOUND',
-      label: 'بازگشت احتمالی از سقف رنج',
-      level: rangeHigh,
-    };
-  }
-
-  /*
-   * ۲. نشانه احتمالی پایان اصلاح.
-   */
-  if (
-    bullish5m &&
-    trendLong &&
-    longCorrection &&
-    nearEma20 &&
-    price < rangeHigh
-  ) {
-    return {
-      side: 'LONG',
-      setup: 'PRE_PULLBACK',
-      label: 'نشانه احتمالی پایان اصلاح صعودی',
-      level: last15.ema20,
-    };
-  }
-
-  if (
-    bearish5m &&
-    trendShort &&
-    shortCorrection &&
-    nearEma20 &&
-    price > rangeLow
-  ) {
-    return {
-      side: 'SHORT',
-      setup: 'PRE_PULLBACK',
-      label: 'نشانه احتمالی پایان اصلاح نزولی',
-      level: last15.ema20,
-    };
-  }
-
-  /*
-   * ۳. فشردگی و نزدیک‌شدن به لبه محدوده.
-   */
-  if (
-    compressed &&
-    bullish5m &&
-    nearHigh &&
-    price <= rangeHigh
-  ) {
-    return {
-      side: 'LONG',
-      setup: 'PRE_COMPRESSION',
-      label: 'فشردگی و نزدیک‌شدن به سقف رنج',
-      level: rangeHigh,
-    };
-  }
-
-  if (
-    compressed &&
-    bearish5m &&
-    nearLow &&
-    price >= rangeLow
-  ) {
-    return {
-      side: 'SHORT',
-      setup: 'PRE_COMPRESSION',
-      label: 'فشردگی و نزدیک‌شدن به کف رنج',
-      level: rangeLow,
-    };
-  }
-
-  return null;
-}
-
-function buildCandidate(
-  market,
-  setup,
-  price,
-  ticker,
-  checkedAt,
-  asOf,
-  btc
-) {
-  const long = setup.side === 'LONG';
-  const atr = market.atr15;
-
-  const width = Math.min(
-    atr * CONFIG.ENTRY_BAND_ATR,
-    price * CONFIG.MAX_ENTRY_BAND_PCT / 100
-  );
-
-  const entryLow = price - width;
-  const entryHigh = price + width;
-
-  const entry = long ? entryHigh : entryLow;
-
-  const stop = long
-    ? Math.min(
-        market.last5.low,
-        market.previous5.low
-      ) - atr * CONFIG.STOP_BUFFER_ATR
-    : Math.max(
-        market.last5.high,
-        market.previous5.high
-      ) + atr * CONFIG.STOP_BUFFER_ATR;
-
-  const invalidStop = long
-    ? stop >= entryLow
-    : stop <= entryHigh;
-
-  if (
-    !positive(entryLow) ||
-    !positive(entryHigh) ||
-    !positive(stop) ||
-    invalidStop
-  ) {
-    return null;
-  }
-
-  const risk = Math.abs(entry - stop);
-
-  if (
-    !positive(risk) ||
-    risk / entry * 100 > CONFIG.MAX_STOP_PCT
-  ) {
-    return null;
-  }
-
-  const direction = long ? 1 : -1;
-
-  const prices = [1, 2, 3].map(
-    multiplier =>
-      entry + direction * risk * multiplier
-  );
-
-  if (!prices.every(positive)) return null;
-
-  const targets = prices.map((target, index) => {
-    const gain = long
-      ? target - entry
-      : entry - target;
-
-    return {
-      level: index + 1,
-      price: target,
-      zoneLow: target,
-      zoneHigh: target,
-
-      // هدف محاسباتی است، نه پیوت تاریخی.
-      source: 'HYPOTHETICAL_R_MULTIPLE',
-      timeframes: [],
-      touches: null,
-
-      pct: round(gain / entry * 100, 2),
-      rrNet: round(
-        riskReward(setup.side, entry, stop, target),
-        2
-      ),
-    };
-  });
-
-  const rr1 = riskReward(
-    setup.side,
-    entry,
-    stop,
-    targets[0].price
-  );
-
-  const rr2 = riskReward(
-    setup.side,
-    entry,
-    stop,
-    targets[1].price
-  );
-
-  if (!Number.isFinite(rr1) || rr1 <= 0) {
-    return null;
-  }
-
-  const coinChange = market.coinChange6hPct;
-
-  const relativeToBtc =
-    Number.isFinite(coinChange)
-      ? round(coinChange - btc.change6hPct, 2)
-      : null;
-
-  const currentSpread = spreadPct(ticker);
-
-  const checklist = {
-    passedCount: 0,
-    totalCount: 0,
-    matchPct: 'محاسبه نشده',
-
-    badgeLabel: '⚠️ هشدار اولیه پیش از شکست',
-
-    verdictTitle:
-      'وضعیت اولیه است؛ حرکت بزرگ یا سود تأیید نشده است.',
-
-    items: [],
-  };
-
-  return {
-    symbol: market.symbol,
-    contract: market.symbol,
-    side: setup.side,
-
-    setup: setup.setup,
-    stage: 'PRE_BREAK',
-    strategyVersion: STRATEGY_VERSION,
-
-    status: setup.side + '_ENTRY',
-    statusLabel: setup.side + ' | ' + setup.label,
-
-    isIntrabar: false,
-
-    price,
-    lastCheckedPrice: price,
-    priceCheckedAt: checkedAt,
-
-    // زمان واقعی آخرین معامله در تیکر تأیید نشده است.
-    quoteSourceTime: null,
-
-    entryLow,
-    entryHigh,
-    referenceEntry: entry,
-
-    entry: {
-      low: entryLow,
-      high: entryHigh,
-      price,
-    },
-
-    stopLoss: stop,
-    stopLossPct: round(-risk / entry * 100, 2),
-
-    tp1: targets[0].price,
-    tp2: targets[1].price,
-    tp3: targets[2].price,
-
-    tp1Pct: targets[0].pct,
-    tp2Pct: targets[1].pct,
-    tp3Pct: targets[2].pct,
-
-    takeProfits: targets,
-    targetCount: targets.length,
-
-    riskRewardToTp1: round(rr1, 2),
-    riskRewardToTp2: round(rr2, 2),
-    rr: round(rr2, 2),
-
-    rangeHigh: market.rangeHigh,
-    rangeLow: market.rangeLow,
-    rangeEndUtc: market.rangeEndUtc,
-
-    breakoutLevel: setup.level,
-    atr15m: atr,
-
-    volumeRatio5m: market.volumeRatio5m == null
-      ? null
-      : round(market.volumeRatio5m, 2),
-
-    spreadPct: currentSpread == null
-      ? null
-      : round(currentSpread, 3),
-
-    coinChange6hPct: Number.isFinite(coinChange)
-      ? round(coinChange, 2)
-      : null,
-
-    relativeToBtc6hPct: relativeToBtc,
-
-    quoteVolume24h:
-      number(ticker?.volume_24h_quote) ??
-      market.quoteVolume24h,
-
-    change24h: number(ticker?.change_percentage),
-
-    triggerCandleTime: iso(market.last5.time),
-    triggerCandleEndUtc: iso(market.last5.time + M5),
-
-    dataAsOfUtc: iso(asOf),
-    analyzedAt: checkedAt,
-
-    validUntil: new Date(
-      Date.parse(checkedAt) +
-      CONFIG.ENTRY_VALID_MINUTES * 60 * 1000
-    ).toISOString(),
-
-    reasons: [
-      setup.label,
-      'قیمت دریافتی هنگام بررسی داخل محدوده مرجع بود',
-      market.volumeRatio5m == null
-        ? 'حجم مقایسه‌ای پنج‌دقیقه‌ای نامشخص'
-        : 'حجم کندل بسته‌شده پنج‌دقیقه‌ای: ' +
-          round(market.volumeRatio5m, 2) +
-          ' برابر میانه ۲۰ کندل قبلی',
-    ],
-
-    riskNote:
-      'هشدار اولیه و سطوح فرضی‌اند؛ ' +
-      'پایان اصلاح و حرکت بزرگ تأیید نشده‌اند. ' +
-      'سفارش واقعی ثبت نمی‌شود.',
-
-    // امتیاز یا احتمال موفقیت آماری محاسبه نشده است.
-    score: 0,
-    rankScore: 0,
-    grade: 'UNRATED',
-
-    entryChecklist: checklist,
-
-    liveInsight: {
-      confidencePct: 'محاسبه نشده',
-      movePhase: setup.label,
-
-      manipulationStatus:
-        'نیت معامله‌گران از داده موجود مشخص نیست.',
-
-      entryInstruction:
-        'هشدار اولیه است؛ قبل از هر تصمیم قیمت و ریسک را بررسی کنید.',
-
-      targetProjection:
-        'اهداف مضرب فرضی ریسک هستند و مقاومت تاریخی محسوب نمی‌شوند.',
-    },
-
-    historyBehavior: {
-      resiliencePct: 'نامشخص',
-      beta: 'نامشخص',
-
-      whenBtcNeutral:
-        'تفاوت بازده شش‌ساعته ارز و BTC: ' +
-        (relativeToBtc == null
-          ? 'نامشخص'
-          : relativeToBtc + ' واحد درصد'),
-    },
-
-    btcIntel: btc,
-
-    dataQuality: {
-      btcAvailable: true,
-
-      volume5mAvailable:
-        market.volumeRatio5m != null,
-
-      quoteSourceTimeAvailable: false,
-      recent3mComplete: false,
-    },
-
-    recent3m: {
-      available: false,
-      sampleComplete: false,
-    },
-
-    volume: {
-      recent3m: {
-        available: false,
-        sampleComplete: false,
-      },
-    },
-
-    tradesObserved: 0,
-    fundingRate: null,
-    isSqueezeFuel: null,
-
-    costAssumptions: {
-      feeRatePerSide: CONFIG.FEE_RATE_PER_SIDE,
-      slippageRatePerSide: CONFIG.SLIPPAGE_RATE_PER_SIDE,
-      fundingIncludedInRR: false,
-      spreadIncludedInRR: false,
-    },
-  };
+  return { symbol: market.symbol, quoteVolume24h: market.quoteVolume24h, last5, previous5, c5, volumeRatio5m: volumeRatio5m(c5), pivots, atr1h, coinChange6hPct: c6h };
 }
 
 async function scanOnce() {
-  const startedAt = Date.now();
-  const asOf = startedAt / 1000;
+  const startedAt = Date.now(), asOf = startedAt / 1000;
+  const [contractsRaw, tickersRaw, btcRaw] = await Promise.all([
+    requestGate('contracts'), requestGate('tickers'),
+    requestGate('candlesticks', { contract: 'BTC_USDT', interval: '1h', limit: 90 }),
+  ]);
+  const contracts = requireArray(contractsRaw, 'contracts');
+  const tickers = requireArray(tickersRaw, 'tickers');
+  const tickerMap = new Map(tickers.map(t => [t.contract, t]));
+  const btcH = cleanCandles(btcRaw, HOUR, asOf);
+  const btc = btcSnapshot(btcH, asOf);
+  if (!btc) throw new Error('BTC_DATA_INCOMPLETE');
 
-  const [contractsRaw, tickersRaw, btcRaw] =
-    await Promise.all([
-      requestGate('contracts'),
-      requestGate('tickers'),
+  const active = contracts.filter(c => typeof c?.name === 'string' && c.name.endsWith('_USDT') && c.status === 'trading' && c.in_delisting !== true);
+  const liquid = active.map(c => { const t = tickerMap.get(c.name); const v = number(t?.volume_24h_quote); return !t || !positive(number(t.last)) || v == null || v < CONFIG.MIN_QUOTE_VOLUME_24H ? null : { symbol: c.name, quoteVolume24h: v }; }).filter(Boolean).sort((a, b) => b.quoteVolume24h - a.quoteVolume24h);
+  const markets = CONFIG.SCAN_LIMIT > 0 ? liquid.slice(0, CONFIG.SCAN_LIMIT) : liquid;
 
-      requestGate('candlesticks', {
-        contract: 'BTC_USDT',
-        interval: '1h',
-        limit: 90,
-      }),
-    ]);
+  console.log('[SCAN]', 'Active:', active.length, '| Liquid:', liquid.length, '| Scanning:', markets.length, '| BTC:', btc.regime);
 
-  const contracts = requireArray(
-    contractsRaw,
-    'contracts'
-  );
+  const results = await mapPool(markets, CONFIG.CONCURRENCY, m => loadMarket(m, asOf));
+  const freshTickers = requireArray(await requestGate('tickers'), 'fresh tickers');
+  const checkedAtMs = Date.now(), checkedAt = new Date(checkedAtMs).toISOString(), checkedAtSec = checkedAtMs / 1000;
+  const freshMap = new Map(freshTickers.map(t => [t.contract, t]));
+  const scanAge = checkedAtSec - asOf;
+  const fiveAge = checkedAtSec - (expectedLast(asOf, M5) + M5);
+  const rolled = fiveAge >= M5;
+  const fresh = scanAge >= 0 && scanAge <= CONFIG.MAX_SCAN_AGE_SECONDS && fiveAge >= 0 && !rolled;
 
-  const tickers = requireArray(
-    tickersRaw,
-    'tickers'
-  );
+  const filterStats = { GLOBAL: {}, LONG: {}, SHORT: {} };
+  const count = (g, r) => { filterStats[g][r] = (filterStats[g][r] ?? 0) + 1; };
+  const candidates = [], watchCandidates = [];
+  let failed = 0, usable = 0;
 
-  const tickerMap = new Map(
-    tickers.map(ticker => [
-      ticker.contract,
-      ticker,
-    ])
-  );
+  for (const r of results) {
+    if (r?.__error) { failed++; count('GLOBAL', 'ERROR'); continue; }
+    if (r?.errorCode) { count('GLOBAL', r.errorCode); continue; }
+    if (!r) { failed++; continue; }
+    usable++;
+    const t = freshMap.get(r.symbol), p = number(t?.last);
+    if (!positive(p)) { count('GLOBAL', 'BAD_PRICE'); continue; }
+    if (!fresh) { count('GLOBAL', 'DATA_TOO_OLD'); continue; }
 
-  const btcHourly = cleanCandles(
-    btcRaw,
-    HOUR,
-    asOf
-  );
-
-  const btc = btcSnapshot(btcHourly, asOf);
-
-  if (!btc) {
-    throw new Error(
-      'BTC_DATA_INCOMPLETE: no new alerts issued'
-    );
-  }
-
-  const btcHourEnd =
-    btcHourly.at(-1).time + HOUR;
-
-  const active = contracts.filter(contract =>
-    typeof contract?.name === 'string' &&
-    contract.name.endsWith('_USDT') &&
-    contract.status === 'trading' &&
-    contract.in_delisting !== true
-  );
-
-  const liquid = active
-    .map(contract => {
-      const ticker = tickerMap.get(contract.name);
-
-      const quoteVolume24h = number(
-        ticker?.volume_24h_quote
-      );
-
-      if (
-        !ticker ||
-        !positive(number(ticker.last)) ||
-        quoteVolume24h == null ||
-        quoteVolume24h < CONFIG.MIN_QUOTE_VOLUME_24H
-      ) {
-        return null;
+    const entry = detectStructuralEntry(r, p);
+    if (entry) {
+      const cand = buildCandidate(r, entry, p, t, checkedAt, asOf, btc);
+      if (cand) candidates.push(cand);
+      else count(entry.side, 'INVALID_RISK');
+    } else {
+      if (r.pivots.length > 0) {
+        const nearest = r.pivots.reduce((best, pv) => {
+          const d = Math.abs(p - pv.price);
+          return d < best.d ? { d, pv } : best;
+        }, { d: Infinity, pv: null });
+        if (nearest.pv && nearest.d <= CONFIG.NEAR_LEVEL_ATR * 2 * r.atr1h) {
+          watchCandidates.push({ symbol: r.symbol, side: nearest.pv.type === 'LOW' ? 'LONG' : 'SHORT', status: 'WATCH', price: p, level: nearest.pv.price, pivotScore: nearest.pv.score, priceCheckedAt: checkedAt, note: 'نزدیک سطح ساختاری' });
+        }
       }
-
-      return {
-        symbol: contract.name,
-        quoteVolume24h,
-      };
-    })
-    .filter(Boolean)
-    .sort(
-      (a, b) =>
-        b.quoteVolume24h - a.quoteVolume24h
-    );
-
-  const markets = CONFIG.SCAN_LIMIT > 0
-    ? liquid.slice(0, CONFIG.SCAN_LIMIT)
-    : liquid;
-
-  console.log(
-    '[SCAN]',
-    'Active:', active.length,
-    '| Liquid:', liquid.length,
-    '| Scanning:', markets.length,
-    '| BTC:', btc.regime
-  );
-
-  const results = await mapPool(
-    markets,
-    CONFIG.CONCURRENCY,
-    market => loadMarket(market, asOf, btcHourEnd)
-  );
-
-  const freshTickers = requireArray(
-    await requestGate('tickers'),
-    'fresh tickers'
-  );
-
-  const checkedAtMs = Date.now();
-  const checkedAt = new Date(checkedAtMs).toISOString();
-  const checkedAtSeconds = checkedAtMs / 1000;
-
-  const freshMap = new Map(
-    freshTickers.map(ticker => [
-      ticker.contract,
-      ticker,
-    ])
-  );
-
-  const scanAgeSeconds =
-    checkedAtSeconds - asOf;
-
-  const last5mEnd =
-    expectedLast(asOf, M5) + M5;
-
-  const fiveMinuteAgeSeconds =
-    checkedAtSeconds - last5mEnd;
-
-  const candleRolledDuringScan =
-    fiveMinuteAgeSeconds >= M5;
-
-  const freshEnough =
-    scanAgeSeconds >= 0 &&
-    scanAgeSeconds <= CONFIG.MAX_SCAN_AGE_SECONDS &&
-    fiveMinuteAgeSeconds >= 0 &&
-    !candleRolledDuringScan;
-
-  const filterStats = {
-    GLOBAL: {},
-    LONG: {},
-    SHORT: {},
-  };
-
-  function count(group, reason) {
-    const target = filterStats[group];
-
-    target[reason] = (target[reason] ?? 0) + 1;
-  }
-
-  const candidates = [];
-  const watchCandidates = [];
-
-  let failed = 0;
-  let usableMarkets = 0;
-
-  for (const result of results) {
-    if (result?.__error) {
-      failed++;
-      count('GLOBAL', 'REQUEST_OR_PARSE_ERROR');
-      continue;
-    }
-
-    if (result?.errorCode) {
-      count('GLOBAL', result.errorCode);
-      continue;
-    }
-
-    if (!result) {
-      failed++;
-      count('GLOBAL', 'EMPTY_RESULT');
-      continue;
-    }
-
-    usableMarkets++;
-
-    const ticker = freshMap.get(result.symbol);
-    const price = number(ticker?.last);
-
-    if (!positive(price)) {
-      count('GLOBAL', 'BAD_FRESH_PRICE');
-      continue;
-    }
-
-    if (!freshEnough) {
-      count('GLOBAL', 'DATA_TOO_OLD');
-      continue;
-    }
-
-    const setup = detectPreBreak(result, price);
-
-    if (setup) {
-      if (
-        setup.side === 'LONG' &&
-        !CONFIG.ENABLE_LONG
-      ) continue;
-
-      if (
-        setup.side === 'SHORT' &&
-        !CONFIG.ENABLE_SHORT
-      ) continue;
-
-      const candidate = buildCandidate(
-        result,
-        setup,
-        price,
-        ticker,
-        checkedAt,
-        asOf,
-        btc
-      );
-
-      if (candidate) {
-        candidates.push(candidate);
-      } else {
-        count(setup.side, 'INVALID_RISK_OR_COST');
-      }
-
-      continue;
-    }
-
-    /*
-     * موارد نزدیک سطح که هنوز نشانه اولیه
-     * پنج‌دقیقه‌ای ندارند، فقط برای رصد هستند.
-     */
-    const inside =
-      price >= result.rangeLow &&
-      price <= result.rangeHigh;
-
-    if (!inside) {
-      count('GLOBAL', 'OUTSIDE_RANGE');
-      continue;
-    }
-
-    if (
-      result.rangeHigh - price <=
-      CONFIG.NEAR_EDGE_ATR * result.atr15
-    ) {
-      watchCandidates.push({
-        symbol: result.symbol,
-        side: 'LONG',
-        status: 'WATCH',
-
-        price,
-        level: result.rangeHigh,
-        atr15m: result.atr15,
-
-        priceCheckedAt: checkedAt,
-        btcChange6hPct: btc.change6hPct,
-
-        note:
-          'نزدیک سقف رنج؛ جهت حرکت تأیید نشده است.',
-      });
-    }
-
-    if (
-      price - result.rangeLow <=
-      CONFIG.NEAR_EDGE_ATR * result.atr15
-    ) {
-      watchCandidates.push({
-        symbol: result.symbol,
-        side: 'SHORT',
-        status: 'WATCH',
-
-        price,
-        level: result.rangeLow,
-        atr15m: result.atr15,
-
-        priceCheckedAt: checkedAt,
-        btcChange6hPct: btc.change6hPct,
-
-        note:
-          'نزدیک کف رنج؛ جهت حرکت تأیید نشده است.',
-      });
     }
   }
 
-  /*
-   * مرتب‌سازی بر اساس حجم بازار است؛
-   * به معنی رتبه‌بندی احتمال موفقیت نیست.
-   */
-  candidates.sort((a, b) =>
-    (b.quoteVolume24h ?? 0) -
-    (a.quoteVolume24h ?? 0)
-  );
-
-  const rankedCandidates = candidates.map(
-    (candidate, index) => ({
-      ...candidate,
-      rank: index + 1,
-    })
-  );
-
-  const success =
-    freshEnough &&
-    markets.length > 0 &&
-    usableMarkets > 0;
+  candidates.sort((a, b) => (b.pivotScore ?? 0) - (a.pivotScore ?? 0));
+  const ranked = candidates.map((c, i) => ({ ...c, rank: i + 1 }));
 
   const stats = {
-    active: active.length,
-    liquid: liquid.length,
-    scanned: markets.length,
-
-    success: usableMarkets,
-    failed,
-
-    candidates: rankedCandidates.length,
-
-    longCandidates: rankedCandidates.filter(
-      item => item.side === 'LONG'
-    ).length,
-
-    shortCandidates: rankedCandidates.filter(
-      item => item.side === 'SHORT'
-    ).length,
-
-    watchCandidates: watchCandidates.length,
-
-    scanAgeSeconds: round(scanAgeSeconds, 1),
-
-    fiveMinuteAgeSeconds:
-      round(fiveMinuteAgeSeconds, 1),
-
-    durationMs: Date.now() - startedAt,
+    active: active.length, liquid: liquid.length, scanned: markets.length, success: usable, failed,
+    candidates: ranked.length, longCandidates: ranked.filter(c => c.side === 'LONG').length, shortCandidates: ranked.filter(c => c.side === 'SHORT').length,
+    watchCandidates: watchCandidates.length, scanAgeSeconds: round(scanAge, 1), fiveMinuteAgeSeconds: round(fiveAge, 1), durationMs: Date.now() - startedAt,
   };
 
-  console.log(
-    '[FILTER STATS]',
-    JSON.stringify(filterStats)
-  );
-
-  console.log(
-    '[PREBREAK SUMMARY]',
-    JSON.stringify(stats)
-  );
-
-  for (const candidate of rankedCandidates) {
-    console.log(
-      '[PREBREAK CANDIDATE]',
-      JSON.stringify({
-        symbol: candidate.symbol,
-        side: candidate.side,
-        setup: candidate.setup,
-        stage: candidate.stage,
-        price: candidate.lastCheckedPrice,
-        priceCheckedAt: candidate.priceCheckedAt,
-        triggerCandleEndUtc:
-          candidate.triggerCandleEndUtc,
-      })
-    );
-  }
+  console.log('[FILTER STATS]', JSON.stringify(filterStats));
+  console.log('[PREBREAK SUMMARY]', JSON.stringify(stats));
+  for (const c of ranked) console.log('[PREBREAK CANDIDATE]', JSON.stringify({ symbol: c.symbol, side: c.side, setup: c.setup, stage: c.stage, price: c.lastCheckedPrice, pivotScore: c.pivotScore, priceCheckedAt: c.priceCheckedAt, triggerCandleEndUtc: c.triggerCandleEndUtc }));
 
   return {
-    success,
-
-    exchange: 'GATE.IO',
-    market: 'USDT FUTURES',
-
-    strategyVersion: STRATEGY_VERSION,
-    strategyConfig: CONFIG,
-
-    marketRegime: btc.regime,
-    btcIntel: btc,
-
-    scannedAt: new Date().toISOString(),
-
-    candidates: rankedCandidates,
-    rankedCandidates,
-    watchCandidates,
-
-    filterStats,
-    nearMisses: [],
-
-    stats,
-
-    dataQuality: {
-      scanFresh: freshEnough,
-      candleRolledDuringScan,
-      quoteSourceTimeAvailable: false,
-      scanPartial: failed > 0,
-    },
+    success: fresh && markets.length > 0 && usable > 0, exchange: 'GATE.IO', market: 'USDT FUTURES',
+    strategyVersion: STRATEGY_VERSION, strategyConfig: CONFIG, marketRegime: btc.regime, btcIntel: btc,
+    scannedAt: new Date().toISOString(), candidates: ranked, rankedCandidates: ranked, watchCandidates,
+    filterStats, nearMisses: [], stats,
+    dataQuality: { scanFresh: fresh, candleRolledDuringScan: rolled, quoteSourceTimeAvailable: false, scanPartial: failed > 0 },
   };
 }
 
 export async function scanGateMarkets() {
   const first = await scanOnce();
-
-  if (!first?.dataQuality?.candleRolledDuringScan) {
-    return first;
-  }
-
-  console.warn(
-    '[SCAN RETRY] A new 5m candle closed during the scan; retrying once.'
-  );
-
+  if (!first?.dataQuality?.candleRolledDuringScan) return first;
+  console.warn('[SCAN RETRY] 5m candle rolled; retrying once.');
   await sleep(2000);
-
   return await scanOnce();
 }
-
