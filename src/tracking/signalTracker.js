@@ -73,6 +73,7 @@ export const signalId = (c, strat) => hash([strat, c.symbol, c.side, c.triggerCa
 
 export function isStrongSignal(item) {
   if (!item) return false;
+  if (item.stage === 'PRE_BREAK' || String(item.setup || '').startsWith('PRE_')) return true;
   if (item.grade === 'A+') return true;
   if (item.setup === 'VelocityExplosion' || item.setup === 'EarlyIgnition') return true;
   if (Number(item.score ?? 0) >= STRONG_SCORE_THRESHOLD) return true;
