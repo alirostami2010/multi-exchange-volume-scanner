@@ -9,10 +9,10 @@ import {
   sleep,
 } from '../services/gate.js';
 
-export const STRATEGY_VERSION = 'gate-1h5m-breakout-v1';
+export const STRATEGY_VERSION = 'gate-prebreak-v1';
 
 export const CONFIG = Object.freeze({
-  MODE: 'BREAKOUT',
+  MODE: 'PRE_BREAK',
 
   ENABLE_LONG: true,
   ENABLE_SHORT: true,
@@ -23,16 +23,14 @@ export const CONFIG = Object.freeze({
 
   CONCURRENCY: 4,
 
-  LOOKBACK_HOURS: 24,
-  VOLUME_BASE_5M: 20,
-  MIN_VOLUME_RATIO_5M: 1.5,
+  RANGE_CANDLES_15M: 12,
+  MAX_RANGE_ATR: 4.5,
+  NEAR_EDGE_ATR: 0.5,
+  MAX_PRICE_DRIFT_ATR: 0.5,
 
-  MAX_BREAK_DISTANCE_ATR: 0.5,
   STOP_BUFFER_ATR: 0.25,
-
   ENTRY_BAND_ATR: 0.05,
   MAX_ENTRY_BAND_PCT: 0.05,
-
   MAX_STOP_PCT: 6,
   ENTRY_VALID_MINUTES: 5,
 
@@ -44,7 +42,8 @@ export const CONFIG = Object.freeze({
 });
 
 const HOUR = 3600;
-const FIVE_MINUTES = 300;
+const M15 = 900;
+const M5 = 300;
 
 function iso(seconds) {
   return new Date(seconds * 1000).toISOString();
@@ -69,17 +68,16 @@ function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
 
-  if (sorted.length % 2 === 1) {
-    return sorted[middle];
-  }
-
-  return (sorted[middle - 1] + sorted[middle]) / 2;
+  return sorted.length % 2
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-/*
- * دریافت کندل‌های بسته‌شده و جلوگیری از پذیرش
- * داده نامعتبر یا کندل‌های تکراری متناقض.
- */
+function percentChange(from, to) {
+  if (!positive(from) || !positive(to)) return null;
+  return ((to / from) - 1) * 100;
+}
+
 function cleanCandles(raw, seconds, asOf) {
   const rows = requireArray(raw, 'candlesticks');
   const byTime = new Map();
@@ -112,13 +110,13 @@ function cleanCandles(raw, seconds, asOf) {
       candle.quoteTurnover,
     ]);
 
-    const previous = byTime.get(time);
+    const old = byTime.get(time);
 
-    if (previous && previous.signature !== signature) {
+    if (old && old.signature !== signature) {
       throw new Error('CONFLICTING_CANDLES');
     }
 
-    if (!previous) {
+    if (!old) {
       byTime.set(time, { candle, signature });
     }
   }
@@ -128,24 +126,15 @@ function cleanCandles(raw, seconds, asOf) {
     .sort((a, b) => a.time - b.time);
 }
 
-function continuous(
-  candles,
-  count,
-  seconds,
-  expectedTime
-) {
+function continuous(candles, count, seconds, lastTime) {
   if (candles.length < count) return false;
 
   const recent = candles.slice(-count);
 
-  if (recent.at(-1).time !== expectedTime) {
-    return false;
-  }
+  if (recent.at(-1).time !== lastTime) return false;
 
   for (let i = 1; i < recent.length; i++) {
-    if (
-      recent[i].time - recent[i - 1].time !== seconds
-    ) {
+    if (recent[i].time - recent[i - 1].time !== seconds) {
       return false;
     }
   }
@@ -153,71 +142,436 @@ function continuous(
   return true;
 }
 
-/*
- * محاسبه سقف و کف ۲۴ ساعت قبلی و میانگین ساده
- * ۱۴ True Range، فقط با داده قبل از cutoff.
- */
-function referenceAt(hourly, cutoff) {
-  const prior = hourly.filter(
-    candle => candle.time + HOUR <= cutoff
-  );
+function ema(values, period) {
+  if (!values.length) return [];
 
-  if (
-    !continuous(
-      prior,
-      25,
-      HOUR,
-      expectedLast(cutoff, HOUR)
-    )
-  ) {
-    return null;
+  const alpha = 2 / (period + 1);
+  let previous = values[0];
+
+  return values.map((value, index) => {
+    previous = index === 0
+      ? value
+      : alpha * value + (1 - alpha) * previous;
+
+    return previous;
+  });
+}
+
+function wilder(values, period = 14) {
+  const output = new Array(values.length).fill(null);
+  let previous = null;
+  let seed = [];
+
+  values.forEach((value, index) => {
+    if (!Number.isFinite(value)) {
+      previous = null;
+      seed = [];
+      return;
+    }
+
+    if (previous == null) {
+      seed.push(value);
+
+      if (seed.length === period) {
+        previous = mean(seed);
+        output[index] = previous;
+      }
+
+      return;
+    }
+
+    previous =
+      (previous * (period - 1) + value) / period;
+
+    output[index] = previous;
+  });
+
+  return output;
+}
+
+function rsi(closes, period = 14) {
+  const output = new Array(closes.length).fill(null);
+
+  if (closes.length <= period) return output;
+
+  let gain = 0;
+  let loss = 0;
+
+  for (let i = 1; i <= period; i++) {
+    const change = closes[i] - closes[i - 1];
+    gain += Math.max(change, 0);
+    loss += Math.max(-change, 0);
   }
 
-  const last25 = prior.slice(-25);
-  const last24 = last25.slice(-24);
+  gain /= period;
+  loss /= period;
 
-  const high = Math.max(
-    ...last24.map(candle => candle.high)
+  function current() {
+    if (gain === 0 && loss === 0) return 50;
+    if (loss === 0) return 100;
+    return 100 - 100 / (1 + gain / loss);
+  }
+
+  output[period] = current();
+
+  for (let i = period + 1; i < closes.length; i++) {
+    const change = closes[i] - closes[i - 1];
+
+    gain =
+      (gain * (period - 1) + Math.max(change, 0)) /
+      period;
+
+    loss =
+      (loss * (period - 1) + Math.max(-change, 0)) /
+      period;
+
+    output[i] = current();
+  }
+
+  return output;
+}
+
+/*
+ * این تابع برای سازگاری با signalTracker.js نیز
+ * صادر می‌شود.
+ */
+export function indicators(candles) {
+  if (!candles.length) return [];
+
+  const closes = candles.map(c => c.close);
+
+  const e9 = ema(closes, 9);
+  const e20 = ema(closes, 20);
+  const e50 = ema(closes, 50);
+  const e200 = ema(closes, 200);
+
+  const e12 = ema(closes, 12);
+  const e26 = ema(closes, 26);
+
+  const macd = closes.map(
+    (_, index) => e12[index] - e26[index]
   );
 
-  const low = Math.min(
-    ...last24.map(candle => candle.low)
-  );
+  const macdSignal = ema(macd, 9);
+  const rsiValues = rsi(closes);
 
   const ranges = [];
+  const plusMoves = [];
+  const minusMoves = [];
 
-  for (
-    let i = last25.length - 14;
-    i < last25.length;
-    i++
-  ) {
-    const current = last25[i];
-    const previous = last25[i - 1];
+  candles.forEach((candle, index) => {
+    const previous = candles[index - 1];
 
     ranges.push(
-      Math.max(
-        current.high - current.low,
-        Math.abs(current.high - previous.close),
-        Math.abs(current.low - previous.close)
-      )
+      previous
+        ? Math.max(
+            candle.high - candle.low,
+            Math.abs(candle.high - previous.close),
+            Math.abs(candle.low - previous.close)
+          )
+        : candle.high - candle.low
     );
-  }
 
-  const atr = mean(ranges);
+    const up = previous
+      ? candle.high - previous.high
+      : 0;
 
+    const down = previous
+      ? previous.low - candle.low
+      : 0;
+
+    plusMoves.push(up > down && up > 0 ? up : 0);
+    minusMoves.push(down > up && down > 0 ? down : 0);
+  });
+
+  const atrValues = wilder(ranges);
+  const plusSmooth = wilder(plusMoves);
+  const minusSmooth = wilder(minusMoves);
+
+  const plusDI = atrValues.map((atr, index) =>
+    positive(atr) && Number.isFinite(plusSmooth[index])
+      ? 100 * plusSmooth[index] / atr
+      : null
+  );
+
+  const minusDI = atrValues.map((atr, index) =>
+    positive(atr) && Number.isFinite(minusSmooth[index])
+      ? 100 * minusSmooth[index] / atr
+      : null
+  );
+
+  const dx = atrValues.map((_, index) => {
+    const plus = plusDI[index];
+    const minus = minusDI[index];
+
+    if (
+      !Number.isFinite(plus) ||
+      !Number.isFinite(minus)
+    ) {
+      return null;
+    }
+
+    const total = plus + minus;
+
+    return total > 0
+      ? 100 * Math.abs(plus - minus) / total
+      : 0;
+  });
+
+  const adxValues = wilder(dx);
+
+  return candles.map((candle, index) => {
+    const previous20 = candles.slice(
+      Math.max(0, index - 20),
+      index
+    );
+
+    const quoteAvailable =
+      Number.isFinite(candle.quoteTurnover) &&
+      candle.quoteTurnover >= 0 &&
+      previous20.every(item =>
+        Number.isFinite(item.quoteTurnover) &&
+        item.quoteTurnover >= 0
+      );
+
+    const volumes = previous20.map(item =>
+      quoteAvailable
+        ? item.quoteTurnover
+        : item.volumeContracts
+    );
+
+    const validVolumes =
+      volumes.length === 20 &&
+      volumes.every(value =>
+        Number.isFinite(value) && value >= 0
+      );
+
+    const baseline = validVolumes
+      ? mean(volumes)
+      : null;
+
+    const volume = quoteAvailable
+      ? candle.quoteTurnover
+      : candle.volumeContracts;
+
+    return {
+      ...candle,
+
+      ema9: e9[index],
+      ema20: e20[index],
+      ema50: e50[index],
+      ema200: e200[index],
+
+      rsi: rsiValues[index],
+      macdHist: macd[index] - macdSignal[index],
+
+      atr: atrValues[index],
+      adx: adxValues[index],
+      plusDI: plusDI[index],
+      minusDI: minusDI[index],
+
+      volumeRatio:
+        positive(baseline) &&
+        Number.isFinite(volume) &&
+        volume >= 0
+          ? volume / baseline
+          : null,
+    };
+  });
+}
+
+/*
+ * برای سازگاری با ردیاب موجود؛ حجم کندل جاری
+ * به‌صورت ساختگی به حجم یک کندل کامل تبدیل نمی‌شود.
+ */
+export function extractDevelopingCandle(
+  rawRows,
+  closedList,
+  intervalSeconds,
+  asOf
+) {
   if (
-    !positive(high) ||
-    !positive(low) ||
-    !positive(atr)
+    !Array.isArray(rawRows) ||
+    !closedList?.length ||
+    !Number.isFinite(asOf)
   ) {
     return null;
   }
 
+  const expected =
+    Math.floor(asOf / intervalSeconds) *
+    intervalSeconds;
+
+  const matches = rawRows
+    .map(row => normalizeCandle(row))
+    .filter(candle => candle?.time === expected);
+
+  if (matches.length !== 1) return null;
+
   return {
-    high,
-    low,
-    atr,
-    endTime: last24.at(-1).time + HOUR,
+    ...matches[0],
+    isLiveCandle: true,
+    elapsedSeconds: Math.floor(asOf - expected),
+    progressPct: Math.floor(
+      (asOf - expected) / intervalSeconds * 100
+    ),
+  };
+}
+
+/*
+ * این تابع برای سازگاری با ردیاب قدیمی حفظ شده است.
+ */
+export async function analyzeBtcDeep(
+  asOf = Date.now() / 1000
+) {
+  try {
+    const [raw4h, raw15m] = await Promise.all([
+      requestGate('candlesticks', {
+        contract: 'BTC_USDT',
+        interval: '4h',
+        limit: 100,
+      }),
+
+      requestGate('candlesticks', {
+        contract: 'BTC_USDT',
+        interval: '15m',
+        limit: 70,
+      }),
+    ]);
+
+    const c4raw = cleanCandles(raw4h, 14400, asOf);
+    const c15raw = cleanCandles(raw15m, M15, asOf);
+
+    if (
+      !continuous(c4raw, 55, 14400, expectedLast(asOf, 14400)) ||
+      !continuous(c15raw, 30, M15, expectedLast(asOf, M15))
+    ) {
+      throw new Error('BTC_DATA_INCOMPLETE');
+    }
+
+    const c4 = indicators(c4raw);
+    const c15 = indicators(c15raw);
+
+    const last4 = c4.at(-1);
+    const last15 = c15.at(-1);
+
+    let regime = 'NEUTRAL';
+
+    if (
+      last4.close > last4.ema50 &&
+      last4.ema20 > last4.ema50
+    ) {
+      regime = 'BULLISH';
+    } else if (
+      last4.close < last4.ema50 &&
+      last4.ema20 < last4.ema50
+    ) {
+      regime = 'BEARISH';
+    }
+
+    const labels = {
+      BULLISH: 'صعودی بر اساس EMA چهار‌ساعته',
+      BEARISH: 'نزولی بر اساس EMA چهار‌ساعته',
+      NEUTRAL: 'خنثی بر اساس EMA چهار‌ساعته',
+    };
+
+    return {
+      regime,
+      regimeFa: labels[regime],
+      rsi4h: round(last4.rsi, 1),
+      rsi15m: round(last15.rsi, 1),
+      adx4h: round(last4.adx, 1),
+      nextMoveForecast: 'جهت بعدی BTC قطعی نیست.',
+      c4,
+      c15,
+    };
+  } catch (error) {
+    console.error('[BTC TRACKER]', error.message);
+
+    return {
+      regime: 'UNKNOWN',
+      regimeFa: 'نامشخص',
+      nextMoveForecast: 'داده کافی نیست.',
+      c4: [],
+      c15: [],
+    };
+  }
+}
+
+export function formatInitialAiReport(candidate) {
+  return [
+    'نوع هشدار: ' + candidate.statusLabel,
+    'احتمال موفقیت: محاسبه نشده',
+    'این پیام سفارش واقعی ثبت نمی‌کند.',
+  ].join('\n');
+}
+
+function btcSnapshot(hourly, asOf) {
+  if (!continuous(
+    hourly,
+    60,
+    HOUR,
+    expectedLast(asOf, HOUR)
+  )) {
+    return null;
+  }
+
+  const calculated = indicators(hourly);
+  const last = calculated.at(-1);
+
+  const change1h = percentChange(
+    hourly.at(-2).close,
+    hourly.at(-1).close
+  );
+
+  const change6h = percentChange(
+    hourly.at(-7).close,
+    hourly.at(-1).close
+  );
+
+  if (
+    !Number.isFinite(change1h) ||
+    !Number.isFinite(change6h)
+  ) {
+    return null;
+  }
+
+  let regime = 'NEUTRAL';
+
+  if (
+    last.close > last.ema50 &&
+    last.ema20 > last.ema50
+  ) {
+    regime = 'BULLISH';
+  } else if (
+    last.close < last.ema50 &&
+    last.ema20 < last.ema50
+  ) {
+    regime = 'BEARISH';
+  }
+
+  const labels = {
+    BULLISH: 'صعودی بر اساس EMA یک‌ساعته',
+    BEARISH: 'نزولی بر اساس EMA یک‌ساعته',
+    NEUTRAL: 'خنثی بر اساس EMA یک‌ساعته',
+  };
+
+  return {
+    regime,
+    regimeFa: labels[regime],
+
+    change1hPct: round(change1h, 2),
+    change6hPct: round(change6h, 2),
+
+    lastClosedHourEndUtc:
+      iso(hourly.at(-1).time + HOUR),
+
+    rsi4h: null,
+    rsi15m: null,
+    adx4h: null,
+
+    nextMoveForecast:
+      'حرکت بعدی BTC از این داده قابل تضمین نیست.',
   };
 }
 
@@ -248,192 +602,25 @@ function volumeRatio5m(candles) {
   return last.volumeContracts / baseline;
 }
 
-function percentChange(oldPrice, newPrice) {
-  if (!positive(oldPrice) || !positive(newPrice)) {
-    return null;
-  }
+function coinChangeAtBtcTime(
+  candles15m,
+  btcHourEnd
+) {
+  const endCandle = candles15m.find(
+    candle => candle.time + M15 === btcHourEnd
+  );
 
-  return ((newPrice / oldPrice) - 1) * 100;
-}
+  const oldCandle = candles15m.find(
+    candle =>
+      candle.time + M15 === btcHourEnd - 6 * HOUR
+  );
 
-function sixHourChange(hourly, asOf) {
-  if (
-    !continuous(
-      hourly,
-      7,
-      HOUR,
-      expectedLast(asOf, HOUR)
-    )
-  ) {
-    return null;
-  }
-
-  const recent = hourly.slice(-7);
+  if (!endCandle || !oldCandle) return null;
 
   return percentChange(
-    recent[0].close,
-    recent.at(-1).close
+    oldCandle.close,
+    endCandle.close
   );
-}
-
-function btcSnapshot(hourly, asOf) {
-  if (
-    !continuous(
-      hourly,
-      7,
-      HOUR,
-      expectedLast(asOf, HOUR)
-    )
-  ) {
-    return null;
-  }
-
-  const recent = hourly.slice(-7);
-  const last = recent.at(-1);
-
-  const change1h = percentChange(
-    recent.at(-2).close,
-    last.close
-  );
-
-  const change6h = percentChange(
-    recent[0].close,
-    last.close
-  );
-
-  if (
-    !Number.isFinite(change1h) ||
-    !Number.isFinite(change6h)
-  ) {
-    return null;
-  }
-
-  /*
-   * این فقط دسته‌بندی تغییر شش‌ساعته است،
-   * نه پیش‌بینی حرکت بعدی BTC.
-   */
-  let regime = 'NEUTRAL';
-
-  if (change6h > 0.3) regime = 'BULLISH';
-  if (change6h < -0.3) regime = 'BEARISH';
-
-  const labels = {
-    BULLISH: 'افزایش در شش ساعت بسته‌شده',
-    BEARISH: 'کاهش در شش ساعت بسته‌شده',
-    NEUTRAL: 'تغییر محدود در شش ساعت بسته‌شده',
-  };
-
-  return {
-    regime,
-    regimeFa: labels[regime],
-
-    change1hPct: round(change1h, 2),
-    change6hPct: round(change6h, 2),
-
-    lastClosedHourEndUtc: iso(last.time + HOUR),
-
-    rsi4h: null,
-    rsi15m: null,
-    adx4h: null,
-
-    nextMoveForecast:
-      'جهت بعدی BTC از این داده‌ها قابل تضمین نیست.',
-  };
-}
-
-function isBeyond(side, price, level) {
-  return side === 'LONG'
-    ? price > level
-    : price < level;
-}
-
-function validDistance(side, price, level, atr) {
-  const distance = side === 'LONG'
-    ? price - level
-    : level - price;
-
-  return (
-    distance > 0 &&
-    distance <= CONFIG.MAX_BREAK_DISTANCE_ATR * atr
-  );
-}
-
-function findBreakout(
-  side,
-  price,
-  previous5m,
-  last5m,
-  ratio,
-  confirmedReference,
-  currentReference
-) {
-  const confirmedLevel = side === 'LONG'
-    ? confirmedReference.high
-    : confirmedReference.low;
-
-  const lastClosedBeyond = isBeyond(
-    side,
-    last5m.close,
-    confirmedLevel
-  );
-
-  const previousClosedBeyond = isBeyond(
-    side,
-    previous5m.close,
-    confirmedLevel
-  );
-
-  const directionalCandle = side === 'LONG'
-    ? last5m.close > last5m.open
-    : last5m.close < last5m.open;
-
-  const confirmed =
-    lastClosedBeyond &&
-    !previousClosedBeyond &&
-    directionalCandle &&
-    ratio != null &&
-    ratio >= CONFIG.MIN_VOLUME_RATIO_5M &&
-    validDistance(
-      side,
-      price,
-      confirmedLevel,
-      confirmedReference.atr
-    );
-
-  if (confirmed) {
-    return {
-      stage: 'CONFIRMED_5M',
-      level: confirmedLevel,
-      reference: confirmedReference,
-      triggerTime: last5m.time,
-      triggerVolumeRatio: ratio,
-    };
-  }
-
-  const currentLevel = side === 'LONG'
-    ? currentReference.high
-    : currentReference.low;
-
-  const early =
-    !isBeyond(side, last5m.close, currentLevel) &&
-    validDistance(
-      side,
-      price,
-      currentLevel,
-      currentReference.atr
-    );
-
-  if (early) {
-    return {
-      stage: 'EARLY_UNCONFIRMED',
-      level: currentLevel,
-      reference: currentReference,
-      triggerTime: last5m.time + FIVE_MINUTES,
-      triggerVolumeRatio: null,
-    };
-  }
-
-  return null;
 }
 
 function spreadPct(ticker) {
@@ -475,18 +662,306 @@ function riskReward(side, entry, stop, target) {
     : null;
 }
 
+async function loadMarket(market, asOf, btcHourEnd) {
+  const [raw15m, raw5m] = await Promise.all([
+    requestGate('candlesticks', {
+      contract: market.symbol,
+      interval: '15m',
+      limit: 90,
+    }),
+
+    requestGate('candlesticks', {
+      contract: market.symbol,
+      interval: '5m',
+      limit: 30,
+    }),
+  ]);
+
+  const c15 = cleanCandles(raw15m, M15, asOf);
+  const c5 = cleanCandles(raw5m, M5, asOf);
+
+  if (
+    !continuous(c15, 60, M15, expectedLast(asOf, M15))
+  ) {
+    return {
+      symbol: market.symbol,
+      errorCode: 'INCOMPLETE_15M',
+    };
+  }
+
+  if (
+    !continuous(c5, 21, M5, expectedLast(asOf, M5))
+  ) {
+    return {
+      symbol: market.symbol,
+      errorCode: 'INCOMPLETE_5M',
+    };
+  }
+
+  const last5 = c5.at(-1);
+  const previous5 = c5.at(-2);
+
+  /*
+   * محدوده ۱۵دقیقه‌ای باید قبل از شروع آخرین
+   * کندل پنج‌دقیقه‌ای بسته شده باشد.
+   */
+  const prior15 = c15.filter(
+    candle => candle.time + M15 <= last5.time
+  );
+
+  if (
+    !continuous(
+      prior15,
+      55,
+      M15,
+      expectedLast(last5.time, M15)
+    )
+  ) {
+    return {
+      symbol: market.symbol,
+      errorCode: 'INCOMPLETE_PREVIOUS_RANGE',
+    };
+  }
+
+  const calculated15 = indicators(prior15);
+  const last15 = calculated15.at(-1);
+
+  const rangeCandles = calculated15.slice(
+    -CONFIG.RANGE_CANDLES_15M
+  );
+
+  const rangeHigh = Math.max(
+    ...rangeCandles.map(candle => candle.high)
+  );
+
+  const rangeLow = Math.min(
+    ...rangeCandles.map(candle => candle.low)
+  );
+
+  if (
+    !positive(last15.atr) ||
+    !positive(rangeHigh) ||
+    !positive(rangeLow) ||
+    rangeHigh <= rangeLow
+  ) {
+    return {
+      symbol: market.symbol,
+      errorCode: 'INVALID_RANGE_OR_ATR',
+    };
+  }
+
+  return {
+    symbol: market.symbol,
+    quoteVolume24h: market.quoteVolume24h,
+
+    last5,
+    previous5,
+
+    volumeRatio5m: volumeRatio5m(c5),
+
+    prior15: calculated15,
+    last15,
+
+    rangeHigh,
+    rangeLow,
+    atr15: last15.atr,
+
+    rangeEndUtc:
+      iso(rangeCandles.at(-1).time + M15),
+
+    coinChange6hPct:
+      coinChangeAtBtcTime(c15, btcHourEnd),
+  };
+}
+
+function detectPreBreak(market, price) {
+  const {
+    last5,
+    previous5,
+    last15,
+    prior15,
+    rangeHigh,
+    rangeLow,
+    atr15,
+  } = market;
+
+  /*
+   * اگر قیمت جدید از آخرین کندل بسته‌شده خیلی
+   * فاصله گرفته باشد، هشدار اولیه صادر نمی‌کنیم.
+   */
+  if (
+    Math.abs(price - last5.close) >
+    CONFIG.MAX_PRICE_DRIFT_ATR * atr15
+  ) {
+    return null;
+  }
+
+  const insideRange =
+    price >= rangeLow &&
+    price <= rangeHigh;
+
+  if (!insideRange) return null;
+
+  const bullish5m =
+    last5.close > last5.open &&
+    last5.close > previous5.high &&
+    price >= previous5.high;
+
+  const bearish5m =
+    last5.close < last5.open &&
+    last5.close < previous5.low &&
+    price <= previous5.low;
+
+  const nearHigh =
+    rangeHigh - price <=
+    CONFIG.NEAR_EDGE_ATR * atr15;
+
+  const nearLow =
+    price - rangeLow <=
+    CONFIG.NEAR_EDGE_ATR * atr15;
+
+  const rangeWidth = rangeHigh - rangeLow;
+
+  const compressed =
+    rangeWidth <= CONFIG.MAX_RANGE_ATR * atr15;
+
+  const recent15 = prior15.slice(-4);
+
+  const longCorrection = recent15.some(candle =>
+    candle.close < candle.open ||
+    (
+      Number.isFinite(candle.ema20) &&
+      candle.low <= candle.ema20 + atr15 * 0.25
+    )
+  );
+
+  const shortCorrection = recent15.some(candle =>
+    candle.close > candle.open ||
+    (
+      Number.isFinite(candle.ema20) &&
+      candle.high >= candle.ema20 - atr15 * 0.25
+    )
+  );
+
+  const trendLong =
+    last15.ema20 > last15.ema50;
+
+  const trendShort =
+    last15.ema20 < last15.ema50;
+
+  const nearEma20 =
+    Math.abs(price - last15.ema20) <=
+    atr15 * 0.75;
+
+  /*
+   * ۱. نفوذ و بازگشت از لبه رنج.
+   */
+  if (
+    bullish5m &&
+    nearLow &&
+    last5.low < rangeLow &&
+    last5.close > rangeLow
+  ) {
+    return {
+      side: 'LONG',
+      setup: 'PRE_RANGE_REBOUND',
+      label: 'بازگشت احتمالی از کف رنج',
+      level: rangeLow,
+    };
+  }
+
+  if (
+    bearish5m &&
+    nearHigh &&
+    last5.high > rangeHigh &&
+    last5.close < rangeHigh
+  ) {
+    return {
+      side: 'SHORT',
+      setup: 'PRE_RANGE_REBOUND',
+      label: 'بازگشت احتمالی از سقف رنج',
+      level: rangeHigh,
+    };
+  }
+
+  /*
+   * ۲. نشانه احتمالی پایان اصلاح.
+   */
+  if (
+    bullish5m &&
+    trendLong &&
+    longCorrection &&
+    nearEma20 &&
+    price < rangeHigh
+  ) {
+    return {
+      side: 'LONG',
+      setup: 'PRE_PULLBACK',
+      label: 'نشانه احتمالی پایان اصلاح صعودی',
+      level: last15.ema20,
+    };
+  }
+
+  if (
+    bearish5m &&
+    trendShort &&
+    shortCorrection &&
+    nearEma20 &&
+    price > rangeLow
+  ) {
+    return {
+      side: 'SHORT',
+      setup: 'PRE_PULLBACK',
+      label: 'نشانه احتمالی پایان اصلاح نزولی',
+      level: last15.ema20,
+    };
+  }
+
+  /*
+   * ۳. فشردگی و نزدیک‌شدن به لبه محدوده.
+   */
+  if (
+    compressed &&
+    bullish5m &&
+    nearHigh &&
+    price <= rangeHigh
+  ) {
+    return {
+      side: 'LONG',
+      setup: 'PRE_COMPRESSION',
+      label: 'فشردگی و نزدیک‌شدن به سقف رنج',
+      level: rangeHigh,
+    };
+  }
+
+  if (
+    compressed &&
+    bearish5m &&
+    nearLow &&
+    price >= rangeLow
+  ) {
+    return {
+      side: 'SHORT',
+      setup: 'PRE_COMPRESSION',
+      label: 'فشردگی و نزدیک‌شدن به کف رنج',
+      level: rangeLow,
+    };
+  }
+
+  return null;
+}
+
 function buildCandidate(
   market,
-  side,
-  breakout,
+  setup,
   price,
-  freshTicker,
+  ticker,
   checkedAt,
+  asOf,
   btc
 ) {
-  const long = side === 'LONG';
-  const atr = breakout.reference.atr;
-  const level = breakout.level;
+  const long = setup.side === 'LONG';
+  const atr = market.atr15;
 
   const width = Math.min(
     atr * CONFIG.ENTRY_BAND_ATR,
@@ -499,8 +974,14 @@ function buildCandidate(
   const entry = long ? entryHigh : entryLow;
 
   const stop = long
-    ? level - atr * CONFIG.STOP_BUFFER_ATR
-    : level + atr * CONFIG.STOP_BUFFER_ATR;
+    ? Math.min(
+        market.last5.low,
+        market.previous5.low
+      ) - atr * CONFIG.STOP_BUFFER_ATR
+    : Math.max(
+        market.last5.high,
+        market.previous5.high
+      ) + atr * CONFIG.STOP_BUFFER_ATR;
 
   const invalidStop = long
     ? stop >= entryLow
@@ -531,9 +1012,7 @@ function buildCandidate(
       entry + direction * risk * multiplier
   );
 
-  if (!prices.every(positive)) {
-    return null;
-  }
+  if (!prices.every(positive)) return null;
 
   const targets = prices.map((target, index) => {
     const gain = long
@@ -545,26 +1024,29 @@ function buildCandidate(
       price: target,
       zoneLow: target,
       zoneHigh: target,
+
+      // هدف محاسباتی است، نه پیوت تاریخی.
       source: 'HYPOTHETICAL_R_MULTIPLE',
       timeframes: [],
       touches: null,
+
       pct: round(gain / entry * 100, 2),
       rrNet: round(
-        riskReward(side, entry, stop, target),
+        riskReward(setup.side, entry, stop, target),
         2
       ),
     };
   });
 
   const rr1 = riskReward(
-    side,
+    setup.side,
     entry,
     stop,
     targets[0].price
   );
 
   const rr2 = riskReward(
-    side,
+    setup.side,
     entry,
     stop,
     targets[1].price
@@ -574,94 +1056,47 @@ function buildCandidate(
     return null;
   }
 
-  const confirmed =
-    breakout.stage === 'CONFIRMED_5M';
-
-  const stageText = confirmed
-    ? 'شکست با کندل پنج‌دقیقه‌ای بسته‌شده'
-    : 'شکست احتمالی؛ کندل جاری تأیید نشده';
-
-  const items = [
-    {
-      id: 1,
-      passed: true,
-      label: 'عبور قیمت از سطح مشاهده شده است',
-    },
-    {
-      id: 2,
-      passed: true,
-      label: 'قیمت در فاصله تعیین‌شده از سطح است',
-    },
-    {
-      id: 3,
-      passed: confirmed,
-      label: confirmed
-        ? 'کندل پنج‌دقیقه‌ای بسته شده است'
-        : 'کندل پنج‌دقیقه‌ای هنوز تأیید نشده',
-    },
-    {
-      id: 4,
-      passed: confirmed,
-      label: confirmed
-        ? 'حجم کندل بسته طبق قانون اولیه تأیید شد'
-        : 'حجم کندل جاری تأیید نشده است',
-    },
-    {
-      id: 5,
-      passed: true,
-      label: 'داده کندل‌های اخیر BTC موجود است',
-    },
-  ];
-
-  const checklist = {
-    passedCount: items.filter(
-      item => item.passed
-    ).length,
-
-    totalCount: items.length,
-
-    // این عدد احتمال موفقیت نیست.
-    matchPct: 'نامشخص',
-
-    badgeLabel: stageText,
-
-    verdictTitle:
-      stageText + '؛ احتمال موفقیت محاسبه نشده است.',
-
-    items,
-  };
-
-  const coinChange6h = market.coinChange6hPct;
+  const coinChange = market.coinChange6hPct;
 
   const relativeToBtc =
-    Number.isFinite(coinChange6h)
-      ? round(
-          coinChange6h - btc.change6hPct,
-          2
-        )
+    Number.isFinite(coinChange)
+      ? round(coinChange - btc.change6hPct, 2)
       : null;
 
-  const currentSpread = spreadPct(freshTicker);
+  const currentSpread = spreadPct(ticker);
+
+  const checklist = {
+    passedCount: 0,
+    totalCount: 0,
+    matchPct: 'محاسبه نشده',
+
+    badgeLabel: '⚠️ هشدار اولیه پیش از شکست',
+
+    verdictTitle:
+      'وضعیت اولیه است؛ حرکت بزرگ یا سود تأیید نشده است.',
+
+    items: [],
+  };
 
   return {
     symbol: market.symbol,
     contract: market.symbol,
-    side,
+    side: setup.side,
 
-    setup: 'BREAKOUT_1H_5M',
-    stage: breakout.stage,
+    setup: setup.setup,
+    stage: 'PRE_BREAK',
     strategyVersion: STRATEGY_VERSION,
 
-    status: side + '_ENTRY',
-    statusLabel: side + ' | ' + stageText,
+    status: setup.side + '_ENTRY',
+    statusLabel: setup.side + ' | ' + setup.label,
 
-    isIntrabar: !confirmed,
+    isIntrabar: false,
 
     price,
     lastCheckedPrice: price,
     priceCheckedAt: checkedAt,
 
-    // زمان خود قیمت در پاسخ صرافی تأیید نشده است.
+    // زمان واقعی آخرین معامله در تیکر تأیید نشده است.
     quoteSourceTime: null,
 
     entryLow,
@@ -692,32 +1127,37 @@ function buildCandidate(
     riskRewardToTp2: round(rr2, 2),
     rr: round(rr2, 2),
 
-    breakoutLevel: level,
-    atr1h: atr,
+    rangeHigh: market.rangeHigh,
+    rangeLow: market.rangeLow,
+    rangeEndUtc: market.rangeEndUtc,
 
-    volumeRatio5m:
-      breakout.triggerVolumeRatio,
+    breakoutLevel: setup.level,
+    atr15m: atr,
+
+    volumeRatio5m: market.volumeRatio5m == null
+      ? null
+      : round(market.volumeRatio5m, 2),
 
     spreadPct: currentSpread == null
       ? null
       : round(currentSpread, 3),
 
-    coinChange6hPct:
-      Number.isFinite(coinChange6h)
-        ? round(coinChange6h, 2)
-        : null,
+    coinChange6hPct: Number.isFinite(coinChange)
+      ? round(coinChange, 2)
+      : null,
 
     relativeToBtc6hPct: relativeToBtc,
 
     quoteVolume24h:
-      number(freshTicker?.volume_24h_quote) ??
+      number(ticker?.volume_24h_quote) ??
       market.quoteVolume24h,
 
-    change24h:
-      number(freshTicker?.change_percentage),
+    change24h: number(ticker?.change_percentage),
 
-    triggerCandleTime: iso(breakout.triggerTime),
-    referenceEndUtc: iso(breakout.reference.endTime),
+    triggerCandleTime: iso(market.last5.time),
+    triggerCandleEndUtc: iso(market.last5.time + M5),
+
+    dataAsOfUtc: iso(asOf),
     analyzedAt: checkedAt,
 
     validUntil: new Date(
@@ -726,20 +1166,21 @@ function buildCandidate(
     ).toISOString(),
 
     reasons: [
-      stageText,
-      'مقایسه با سقف یا کف ۲۴ کندل یک‌ساعته قبلی',
-      confirmed
-        ? 'حجم کندل شکست: ' +
-          round(breakout.triggerVolumeRatio, 2) +
-          ' برابر میانه ۲۰ کندل قبلی'
-        : 'حجم کندل جاری تأیید نشده است',
+      setup.label,
+      'قیمت دریافتی هنگام بررسی داخل محدوده مرجع بود',
+      market.volumeRatio5m == null
+        ? 'حجم مقایسه‌ای پنج‌دقیقه‌ای نامشخص'
+        : 'حجم کندل بسته‌شده پنج‌دقیقه‌ای: ' +
+          round(market.volumeRatio5m, 2) +
+          ' برابر میانه ۲۰ کندل قبلی',
     ],
 
     riskNote:
-      'هشدار و سطوح فرضی‌اند؛ سفارش اجرا نمی‌شود. ' +
-      'قیمت و حد ضرر حساب واقعی را در صرافی بررسی کنید.',
+      'هشدار اولیه و سطوح فرضی‌اند؛ ' +
+      'پایان اصلاح و حرکت بزرگ تأیید نشده‌اند. ' +
+      'سفارش واقعی ثبت نمی‌شود.',
 
-    // امتیاز پیش‌بینی یا احتمال موفقیت نداریم.
+    // امتیاز یا احتمال موفقیت آماری محاسبه نشده است.
     score: 0,
     rankScore: 0,
     grade: 'UNRATED',
@@ -747,17 +1188,17 @@ function buildCandidate(
     entryChecklist: checklist,
 
     liveInsight: {
-      confidencePct: 'نامشخص',
-      movePhase: stageText,
+      confidencePct: 'محاسبه نشده',
+      movePhase: setup.label,
 
       manipulationStatus:
-        'علت حرکت یا نیت معامله‌گران از این داده مشخص نیست.',
+        'نیت معامله‌گران از داده موجود مشخص نیست.',
 
       entryInstruction:
-        'هشدار فرضی است؛ قیمت و ریسک را دوباره بررسی کنید.',
+        'هشدار اولیه است؛ قبل از هر تصمیم قیمت و ریسک را بررسی کنید.',
 
       targetProjection:
-        'اهداف برابر مضرب ریسک فرضی هستند؛ پیوت تاریخی نیستند.',
+        'اهداف مضرب فرضی ریسک هستند و مقاومت تاریخی محسوب نمی‌شوند.',
     },
 
     historyBehavior: {
@@ -775,7 +1216,10 @@ function buildCandidate(
 
     dataQuality: {
       btcAvailable: true,
-      volume5mAvailable: confirmed,
+
+      volume5mAvailable:
+        market.volumeRatio5m != null,
+
       quoteSourceTimeAvailable: false,
       recent3mComplete: false,
     },
@@ -805,500 +1249,8 @@ function buildCandidate(
   };
 }
 
-/*
- * این توابع برای سازگاری با signalTracker.js موجود
- * حفظ شده‌اند.
- */
-
-function ema(values, period) {
-  if (!values.length) return [];
-
-  const alpha = 2 / (period + 1);
-  let previous = values[0];
-
-  return values.map((value, index) => {
-    previous = index === 0
-      ? value
-      : alpha * value + (1 - alpha) * previous;
-
-    return previous;
-  });
-}
-
-function wilder(values, period = 14) {
-  const output = new Array(values.length).fill(null);
-
-  let previous = null;
-  let seed = [];
-
-  values.forEach((value, index) => {
-    if (!Number.isFinite(value)) {
-      previous = null;
-      seed = [];
-      return;
-    }
-
-    if (previous == null) {
-      seed.push(value);
-
-      if (seed.length === period) {
-        previous = mean(seed);
-        output[index] = previous;
-      }
-
-      return;
-    }
-
-    previous =
-      (previous * (period - 1) + value) / period;
-
-    output[index] = previous;
-  });
-
-  return output;
-}
-
-function rsi(closes, period = 14) {
-  const output = new Array(closes.length).fill(null);
-
-  if (closes.length <= period) return output;
-
-  let gain = 0;
-  let loss = 0;
-
-  for (let i = 1; i <= period; i++) {
-    const delta = closes[i] - closes[i - 1];
-
-    gain += Math.max(delta, 0);
-    loss += Math.max(-delta, 0);
-  }
-
-  gain /= period;
-  loss /= period;
-
-  const current = () => {
-    if (gain === 0 && loss === 0) return 50;
-    if (loss === 0) return 100;
-    return 100 - 100 / (1 + gain / loss);
-  };
-
-  output[period] = current();
-
-  for (let i = period + 1; i < closes.length; i++) {
-    const delta = closes[i] - closes[i - 1];
-
-    gain =
-      (gain * (period - 1) + Math.max(delta, 0)) /
-      period;
-
-    loss =
-      (loss * (period - 1) + Math.max(-delta, 0)) /
-      period;
-
-    output[i] = current();
-  }
-
-  return output;
-}
-
-export function indicators(candles) {
-  if (!candles.length) return [];
-
-  const closes = candles.map(candle => candle.close);
-
-  const e9 = ema(closes, 9);
-  const e20 = ema(closes, 20);
-  const e50 = ema(closes, 50);
-  const e200 = ema(closes, 200);
-
-  const e12 = ema(closes, 12);
-  const e26 = ema(closes, 26);
-
-  const macd = closes.map(
-    (_, index) => e12[index] - e26[index]
-  );
-
-  const macdSignal = ema(macd, 9);
-  const rsiValues = rsi(closes);
-
-  const trueRanges = [];
-  const plusMoves = [];
-  const minusMoves = [];
-
-  candles.forEach((candle, index) => {
-    const previous = candles[index - 1];
-
-    trueRanges.push(
-      previous
-        ? Math.max(
-            candle.high - candle.low,
-            Math.abs(candle.high - previous.close),
-            Math.abs(candle.low - previous.close)
-          )
-        : candle.high - candle.low
-    );
-
-    const up = previous
-      ? candle.high - previous.high
-      : 0;
-
-    const down = previous
-      ? previous.low - candle.low
-      : 0;
-
-    plusMoves.push(
-      up > down && up > 0 ? up : 0
-    );
-
-    minusMoves.push(
-      down > up && down > 0 ? down : 0
-    );
-  });
-
-  const atrValues = wilder(trueRanges);
-  const plusSmoothed = wilder(plusMoves);
-  const minusSmoothed = wilder(minusMoves);
-
-  const plusDI = atrValues.map((atr, index) =>
-    positive(atr) &&
-    Number.isFinite(plusSmoothed[index])
-      ? 100 * plusSmoothed[index] / atr
-      : null
-  );
-
-  const minusDI = atrValues.map((atr, index) =>
-    positive(atr) &&
-    Number.isFinite(minusSmoothed[index])
-      ? 100 * minusSmoothed[index] / atr
-      : null
-  );
-
-  const dx = atrValues.map((_, index) => {
-    const plus = plusDI[index];
-    const minus = minusDI[index];
-
-    if (
-      !Number.isFinite(plus) ||
-      !Number.isFinite(minus)
-    ) {
-      return null;
-    }
-
-    const total = plus + minus;
-
-    return total > 0
-      ? 100 * Math.abs(plus - minus) / total
-      : 0;
-  });
-
-  const adxValues = wilder(dx);
-
-  return candles.map((candle, index) => {
-    const previous20 = candles.slice(
-      Math.max(0, index - 20),
-      index
-    );
-
-    const quoteAvailable =
-      Number.isFinite(candle.quoteTurnover) &&
-      candle.quoteTurnover >= 0 &&
-      previous20.every(item =>
-        Number.isFinite(item.quoteTurnover) &&
-        item.quoteTurnover >= 0
-      );
-
-    const previousVolumes = previous20.map(item =>
-      quoteAvailable
-        ? item.quoteTurnover
-        : item.volumeContracts
-    );
-
-    const validVolumes =
-      previousVolumes.length === 20 &&
-      previousVolumes.every(value =>
-        Number.isFinite(value) && value >= 0
-      );
-
-    const baseline = validVolumes
-      ? mean(previousVolumes)
-      : null;
-
-    const volume = quoteAvailable
-      ? candle.quoteTurnover
-      : candle.volumeContracts;
-
-    const volumeRatio =
-      positive(baseline) &&
-      Number.isFinite(volume) &&
-      volume >= 0
-        ? volume / baseline
-        : null;
-
-    return {
-      ...candle,
-
-      ema9: e9[index],
-      ema20: e20[index],
-      ema50: e50[index],
-      ema200: e200[index],
-
-      rsi: rsiValues[index],
-      macdHist: macd[index] - macdSignal[index],
-
-      atr: atrValues[index],
-      adx: adxValues[index],
-      plusDI: plusDI[index],
-      minusDI: minusDI[index],
-
-      volumeRatio,
-    };
-  });
-}
-
-export function extractDevelopingCandle(
-  rawRows,
-  closedList,
-  intervalSeconds,
-  asOf
-) {
-  if (
-    !Array.isArray(rawRows) ||
-    !closedList?.length ||
-    !Number.isFinite(asOf)
-  ) {
-    return null;
-  }
-
-  const expected =
-    Math.floor(asOf / intervalSeconds) *
-    intervalSeconds;
-
-  const matches = rawRows
-    .map(row => normalizeCandle(row))
-    .filter(candle => candle?.time === expected);
-
-  if (matches.length !== 1) return null;
-
-  return {
-    ...matches[0],
-
-    isLiveCandle: true,
-
-    elapsedSeconds:
-      Math.floor(asOf - expected),
-
-    progressPct: Math.floor(
-      (asOf - expected) / intervalSeconds * 100
-    ),
-  };
-}
-
-export async function analyzeBtcDeep(
-  asOf = Date.now() / 1000
-) {
-  try {
-    const [raw4h, raw15m] = await Promise.all([
-      requestGate('candlesticks', {
-        contract: 'BTC_USDT',
-        interval: '4h',
-        limit: 100,
-      }),
-
-      requestGate('candlesticks', {
-        contract: 'BTC_USDT',
-        interval: '15m',
-        limit: 70,
-      }),
-    ]);
-
-    const c4raw = cleanCandles(
-      raw4h,
-      14400,
-      asOf
-    );
-
-    const c15raw = cleanCandles(
-      raw15m,
-      900,
-      asOf
-    );
-
-    if (
-      !continuous(
-        c4raw,
-        55,
-        14400,
-        expectedLast(asOf, 14400)
-      ) ||
-      !continuous(
-        c15raw,
-        30,
-        900,
-        expectedLast(asOf, 900)
-      )
-    ) {
-      throw new Error('BTC_DATA_INCOMPLETE');
-    }
-
-    const c4 = indicators(c4raw);
-    const c15 = indicators(c15raw);
-
-    const last4 = c4.at(-1);
-    const last15 = c15.at(-1);
-
-    let regime = 'NEUTRAL';
-
-    if (
-      last4.close > last4.ema50 &&
-      last4.ema20 > last4.ema50
-    ) {
-      regime = 'BULLISH';
-    } else if (
-      last4.close < last4.ema50 &&
-      last4.ema20 < last4.ema50
-    ) {
-      regime = 'BEARISH';
-    }
-
-    const labels = {
-      BULLISH: 'صعودی بر اساس کندل بسته ۴ ساعته',
-      BEARISH: 'نزولی بر اساس کندل بسته ۴ ساعته',
-      NEUTRAL: 'خنثی بر اساس معیار EMA',
-    };
-
-    return {
-      regime,
-      regimeFa: labels[regime],
-
-      rsi4h: round(last4.rsi, 1),
-      rsi15m: round(last15.rsi, 1),
-      adx4h: round(last4.adx, 1),
-
-      nextMoveForecast:
-        'حرکت بعدی BTC قابل پیش‌بینی قطعی نیست.',
-
-      c4,
-      c15,
-    };
-  } catch (error) {
-    console.error('[BTC TRACKER]', error.message);
-
-    return {
-      regime: 'UNKNOWN',
-      regimeFa: 'نامشخص',
-      nextMoveForecast: 'داده کافی نیست.',
-      c4: [],
-      c15: [],
-    };
-  }
-}
-
-export function formatInitialAiReport(candidate) {
-  return [
-    'نوع هشدار: ' + candidate.statusLabel,
-    'احتمال موفقیت: محاسبه نشده',
-    'اهداف و حد ضرر فرضی‌اند؛ سفارش ثبت نمی‌شود.',
-  ].join('\n');
-}
-
-async function loadMarket(market, asOf) {
-  const [rawHourly, raw5m] = await Promise.all([
-    requestGate('candlesticks', {
-      contract: market.symbol,
-      interval: '1h',
-      limit: 35,
-    }),
-
-    requestGate('candlesticks', {
-      contract: market.symbol,
-      interval: '5m',
-      limit: 25,
-    }),
-  ]);
-
-  const hourly = cleanCandles(
-    rawHourly,
-    HOUR,
-    asOf
-  );
-
-  const candles5m = cleanCandles(
-    raw5m,
-    FIVE_MINUTES,
-    asOf
-  );
-
-  if (
-    !continuous(
-      hourly,
-      25,
-      HOUR,
-      expectedLast(asOf, HOUR)
-    )
-  ) {
-    return {
-      symbol: market.symbol,
-      errorCode: 'INCOMPLETE_1H',
-    };
-  }
-
-  if (
-    !continuous(
-      candles5m,
-      21,
-      FIVE_MINUTES,
-      expectedLast(asOf, FIVE_MINUTES)
-    )
-  ) {
-    return {
-      symbol: market.symbol,
-      errorCode: 'INCOMPLETE_5M',
-    };
-  }
-
-  const last5m = candles5m.at(-1);
-  const previous5m = candles5m.at(-2);
-
-  const confirmedReference = referenceAt(
-    hourly,
-    last5m.time
-  );
-
-  const currentReference = referenceAt(
-    hourly,
-    last5m.time + FIVE_MINUTES
-  );
-
-  if (!confirmedReference || !currentReference) {
-    return {
-      symbol: market.symbol,
-      errorCode: 'INCOMPLETE_REFERENCE',
-    };
-  }
-
-  return {
-    symbol: market.symbol,
-    quoteVolume24h: market.quoteVolume24h,
-
-    last5m,
-    previous5m,
-    volumeRatio: volumeRatio5m(candles5m),
-
-    confirmedReference,
-    currentReference,
-
-    coinChange6hPct: sixHourChange(hourly, asOf),
-  };
-}
-
-async function scanGateMarketsOnce() {
+async function scanOnce() {
   const startedAt = Date.now();
-
-  /*
-   * نقطه زمانی ثابت برای این دور اسکن.
-   * اگر کندل بعدی حین اسکن بسته شود،
-   * نتیجه این دور به عنوان داده تازه استفاده نمی‌شود.
-   */
   const asOf = startedAt / 1000;
 
   const [contractsRaw, tickersRaw, btcRaw] =
@@ -1309,7 +1261,7 @@ async function scanGateMarketsOnce() {
       requestGate('candlesticks', {
         contract: 'BTC_USDT',
         interval: '1h',
-        limit: 12,
+        limit: 90,
       }),
     ]);
 
@@ -1336,16 +1288,16 @@ async function scanGateMarketsOnce() {
     asOf
   );
 
-  const btc = btcSnapshot(
-    btcHourly,
-    asOf
-  );
+  const btc = btcSnapshot(btcHourly, asOf);
 
   if (!btc) {
     throw new Error(
-      'BTC_DATA_INCOMPLETE: no signals issued'
+      'BTC_DATA_INCOMPLETE: no new alerts issued'
     );
   }
+
+  const btcHourEnd =
+    btcHourly.at(-1).time + HOUR;
 
   const active = contracts.filter(contract =>
     typeof contract?.name === 'string' &&
@@ -1397,7 +1349,7 @@ async function scanGateMarketsOnce() {
   const results = await mapPool(
     markets,
     CONFIG.CONCURRENCY,
-    market => loadMarket(market, asOf)
+    market => loadMarket(market, asOf, btcHourEnd)
   );
 
   const freshTickers = requireArray(
@@ -1420,14 +1372,13 @@ async function scanGateMarketsOnce() {
     checkedAtSeconds - asOf;
 
   const last5mEnd =
-    expectedLast(asOf, FIVE_MINUTES) +
-    FIVE_MINUTES;
+    expectedLast(asOf, M5) + M5;
 
   const fiveMinuteAgeSeconds =
     checkedAtSeconds - last5mEnd;
 
   const candleRolledDuringScan =
-    fiveMinuteAgeSeconds >= FIVE_MINUTES;
+    fiveMinuteAgeSeconds >= M5;
 
   const freshEnough =
     scanAgeSeconds >= 0 &&
@@ -1441,10 +1392,10 @@ async function scanGateMarketsOnce() {
     SHORT: {},
   };
 
-  function count(side, reason) {
-    const group = filterStats[side];
+  function count(group, reason) {
+    const target = filterStats[group];
 
-    group[reason] = (group[reason] ?? 0) + 1;
+    target[reason] = (target[reason] ?? 0) + 1;
   }
 
   const candidates = [];
@@ -1456,7 +1407,7 @@ async function scanGateMarketsOnce() {
   for (const result of results) {
     if (result?.__error) {
       failed++;
-      count('GLOBAL', 'REQUEST_ERROR');
+      count('GLOBAL', 'REQUEST_OR_PARSE_ERROR');
       continue;
     }
 
@@ -1486,97 +1437,102 @@ async function scanGateMarketsOnce() {
       continue;
     }
 
-    for (const side of ['LONG', 'SHORT']) {
+    const setup = detectPreBreak(result, price);
+
+    if (setup) {
       if (
-        side === 'LONG' &&
+        setup.side === 'LONG' &&
         !CONFIG.ENABLE_LONG
       ) continue;
 
       if (
-        side === 'SHORT' &&
+        setup.side === 'SHORT' &&
         !CONFIG.ENABLE_SHORT
       ) continue;
 
-      const breakout = findBreakout(
-        side,
+      const candidate = buildCandidate(
+        result,
+        setup,
         price,
-        result.previous5m,
-        result.last5m,
-        result.volumeRatio,
-        result.confirmedReference,
-        result.currentReference
+        ticker,
+        checkedAt,
+        asOf,
+        btc
       );
 
-      if (breakout) {
-        const candidate = buildCandidate(
-          result,
-          side,
-          breakout,
-          price,
-          ticker,
-          checkedAt,
-          btc
-        );
-
-        if (candidate) {
-          candidates.push(candidate);
-        } else {
-          count(side, 'INVALID_RISK_OR_COST');
-        }
-
-        continue;
-      }
-
-      const reference = result.currentReference;
-
-      const level = side === 'LONG'
-        ? reference.high
-        : reference.low;
-
-      const insideDistance = side === 'LONG'
-        ? level - price
-        : price - level;
-
-      if (
-        insideDistance >= 0 &&
-        insideDistance <=
-          CONFIG.MAX_BREAK_DISTANCE_ATR *
-          reference.atr
-      ) {
-        watchCandidates.push({
-          symbol: result.symbol,
-          side,
-          status: 'WATCH',
-
-          price,
-          level,
-          atr1h: reference.atr,
-
-          priceCheckedAt: checkedAt,
-          btcChange6hPct: btc.change6hPct,
-        });
+      if (candidate) {
+        candidates.push(candidate);
       } else {
-        count(side, 'NO_NEW_BREAKOUT');
+        count(setup.side, 'INVALID_RISK_OR_COST');
       }
+
+      continue;
+    }
+
+    /*
+     * موارد نزدیک سطح که هنوز نشانه اولیه
+     * پنج‌دقیقه‌ای ندارند، فقط برای رصد هستند.
+     */
+    const inside =
+      price >= result.rangeLow &&
+      price <= result.rangeHigh;
+
+    if (!inside) {
+      count('GLOBAL', 'OUTSIDE_RANGE');
+      continue;
+    }
+
+    if (
+      result.rangeHigh - price <=
+      CONFIG.NEAR_EDGE_ATR * result.atr15
+    ) {
+      watchCandidates.push({
+        symbol: result.symbol,
+        side: 'LONG',
+        status: 'WATCH',
+
+        price,
+        level: result.rangeHigh,
+        atr15m: result.atr15,
+
+        priceCheckedAt: checkedAt,
+        btcChange6hPct: btc.change6hPct,
+
+        note:
+          'نزدیک سقف رنج؛ جهت حرکت تأیید نشده است.',
+      });
+    }
+
+    if (
+      price - result.rangeLow <=
+      CONFIG.NEAR_EDGE_ATR * result.atr15
+    ) {
+      watchCandidates.push({
+        symbol: result.symbol,
+        side: 'SHORT',
+        status: 'WATCH',
+
+        price,
+        level: result.rangeLow,
+        atr15m: result.atr15,
+
+        priceCheckedAt: checkedAt,
+        btcChange6hPct: btc.change6hPct,
+
+        note:
+          'نزدیک کف رنج؛ جهت حرکت تأیید نشده است.',
+      });
     }
   }
 
-  candidates.sort((a, b) => {
-    const aConfirmed =
-      a.stage === 'CONFIRMED_5M';
-
-    const bConfirmed =
-      b.stage === 'CONFIRMED_5M';
-
-    if (aConfirmed !== bConfirmed) {
-      return bConfirmed ? 1 : -1;
-    }
-
-    return (
-      (b.quoteVolume24h ?? 0) -
-      (a.quoteVolume24h ?? 0)
-    );
-  });
+  /*
+   * مرتب‌سازی بر اساس حجم بازار است؛
+   * به معنی رتبه‌بندی احتمال موفقیت نیست.
+   */
+  candidates.sort((a, b) =>
+    (b.quoteVolume24h ?? 0) -
+    (a.quoteVolume24h ?? 0)
+  );
 
   const rankedCandidates = candidates.map(
     (candidate, index) => ({
@@ -1608,14 +1564,6 @@ async function scanGateMarketsOnce() {
       item => item.side === 'SHORT'
     ).length,
 
-    earlyCandidates: rankedCandidates.filter(
-      item => item.stage === 'EARLY_UNCONFIRMED'
-    ).length,
-
-    confirmedCandidates: rankedCandidates.filter(
-      item => item.stage === 'CONFIRMED_5M'
-    ).length,
-
     watchCandidates: watchCandidates.length,
 
     scanAgeSeconds: round(scanAgeSeconds, 1),
@@ -1632,9 +1580,25 @@ async function scanGateMarketsOnce() {
   );
 
   console.log(
-    '[BREAKOUT SUMMARY]',
+    '[PREBREAK SUMMARY]',
     JSON.stringify(stats)
   );
+
+  for (const candidate of rankedCandidates) {
+    console.log(
+      '[PREBREAK CANDIDATE]',
+      JSON.stringify({
+        symbol: candidate.symbol,
+        side: candidate.side,
+        setup: candidate.setup,
+        stage: candidate.stage,
+        price: candidate.lastCheckedPrice,
+        priceCheckedAt: candidate.priceCheckedAt,
+        triggerCandleEndUtc:
+          candidate.triggerCandleEndUtc,
+      })
+    );
+  }
 
   return {
     success,
@@ -1652,7 +1616,6 @@ async function scanGateMarketsOnce() {
 
     candidates: rankedCandidates,
     rankedCandidates,
-
     watchCandidates,
 
     filterStats,
@@ -1669,13 +1632,8 @@ async function scanGateMarketsOnce() {
   };
 }
 
-/*
- * خروجی اصلی اسکنر.
- * فقط اگر کندل پنج‌دقیقه‌ای وسط اسکن عوض شود،
- * یک بار دیگر بازار اسکن می‌شود.
- */
 export async function scanGateMarkets() {
-  const first = await scanGateMarketsOnce();
+  const first = await scanOnce();
 
   if (!first?.dataQuality?.candleRolledDuringScan) {
     return first;
@@ -1687,5 +1645,6 @@ export async function scanGateMarkets() {
 
   await sleep(2000);
 
-  return await scanGateMarketsOnce();
-  }
+  return await scanOnce();
+}
+
