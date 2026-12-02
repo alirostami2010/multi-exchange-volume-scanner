@@ -2282796,6 +2282796,183 @@
       "scoreRaw": 0,
       "timestamp": "2026-12-02T17:56:20.799Z",
       "recordType": "SCANNER_CANDIDATE"
+    },
+    {
+      "symbol": "OPENAI_USDT",
+      "contract": "OPENAI_USDT",
+      "side": "SHORT",
+      "setup": "BREAKOUT_1H_5M",
+      "stage": "CONFIRMED_5M",
+      "strategyVersion": "gate-1h5m-breakout-v1",
+      "status": "SHORT_ENTRY",
+      "statusLabel": "SHORT | شکست با کندل پنج‌دقیقه‌ای بسته‌شده",
+      "isIntrabar": false,
+      "price": 1252.46,
+      "lastCheckedPrice": 1252.46,
+      "priceCheckedAt": "2026-12-02T18:06:14.093Z",
+      "quoteSourceTime": null,
+      "entryLow": 1251.83377,
+      "entryHigh": 1253.0862300000001,
+      "referenceEntry": 1251.83377,
+      "entry": {
+        "low": 1251.83377,
+        "high": 1253.0862300000001,
+        "price": 1252.46
+      },
+      "stopLoss": 1260.3360714285716,
+      "stopLossPct": -0.68,
+      "tp1": 1243.3314685714283,
+      "tp2": 1234.8291671428567,
+      "tp3": 1226.326865714285,
+      "tp1Pct": 0.68,
+      "tp2Pct": 1.36,
+      "tp3Pct": 2.04,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 1243.3314685714283,
+          "zoneLow": 1243.3314685714283,
+          "zoneHigh": 1243.3314685714283,
+          "source": "HYPOTHETICAL_R_MULTIPLE",
+          "timeframes": [],
+          "touches": null,
+          "pct": 0.68,
+          "rrNet": 0.58
+        },
+        {
+          "level": 2,
+          "price": 1234.8291671428567,
+          "zoneLow": 1234.8291671428567,
+          "zoneHigh": 1234.8291671428567,
+          "source": "HYPOTHETICAL_R_MULTIPLE",
+          "timeframes": [],
+          "touches": null,
+          "pct": 1.36,
+          "rrNet": 1.37
+        },
+        {
+          "level": 3,
+          "price": 1226.326865714285,
+          "zoneLow": 1226.326865714285,
+          "zoneHigh": 1226.326865714285,
+          "source": "HYPOTHETICAL_R_MULTIPLE",
+          "timeframes": [],
+          "touches": null,
+          "pct": 2.04,
+          "rrNet": 2.16
+        }
+      ],
+      "targetCount": 3,
+      "riskRewardToTp1": 0.58,
+      "riskRewardToTp2": 1.37,
+      "rr": 1.37,
+      "breakoutLevel": 1256.91,
+      "atr1h": 13.704285714285723,
+      "volumeRatio5m": 3.797814207650273,
+      "spreadPct": 0.054,
+      "coinChange6hPct": -1.23,
+      "relativeToBtc6hPct": -0.46,
+      "quoteVolume24h": 2688955,
+      "change24h": -1.96,
+      "triggerCandleTime": "2026-12-02T18:00:00.000Z",
+      "referenceEndUtc": "2026-12-02T18:00:00.000Z",
+      "analyzedAt": "2026-12-02T18:06:14.093Z",
+      "validUntil": "2026-12-02T18:11:14.093Z",
+      "reasons": [
+        "شکست با کندل پنج‌دقیقه‌ای بسته‌شده",
+        "مقایسه با سقف یا کف ۲۴ کندل یک‌ساعته قبلی",
+        "حجم کندل شکست: 3.8 برابر میانه ۲۰ کندل قبلی"
+      ],
+      "riskNote": "هشدار و سطوح فرضی‌اند؛ سفارش اجرا نمی‌شود. قیمت و حد ضرر حساب واقعی را در صرافی بررسی کنید.",
+      "score": 0,
+      "rankScore": 0,
+      "grade": "UNRATED",
+      "entryChecklist": {
+        "passedCount": 5,
+        "totalCount": 5,
+        "matchPct": "نامشخص",
+        "badgeLabel": "شکست با کندل پنج‌دقیقه‌ای بسته‌شده",
+        "verdictTitle": "شکست با کندل پنج‌دقیقه‌ای بسته‌شده؛ احتمال موفقیت محاسبه نشده است.",
+        "items": [
+          {
+            "id": 1,
+            "passed": true,
+            "label": "عبور قیمت از سطح مشاهده شده است"
+          },
+          {
+            "id": 2,
+            "passed": true,
+            "label": "قیمت در فاصله تعیین‌شده از سطح است"
+          },
+          {
+            "id": 3,
+            "passed": true,
+            "label": "کندل پنج‌دقیقه‌ای بسته شده است"
+          },
+          {
+            "id": 4,
+            "passed": true,
+            "label": "حجم کندل بسته طبق قانون اولیه تأیید شد"
+          },
+          {
+            "id": 5,
+            "passed": true,
+            "label": "داده کندل‌های اخیر BTC موجود است"
+          }
+        ]
+      },
+      "liveInsight": {
+        "confidencePct": "نامشخص",
+        "movePhase": "شکست با کندل پنج‌دقیقه‌ای بسته‌شده",
+        "manipulationStatus": "علت حرکت یا نیت معامله‌گران از این داده مشخص نیست.",
+        "entryInstruction": "هشدار فرضی است؛ قیمت و ریسک را دوباره بررسی کنید.",
+        "targetProjection": "اهداف برابر مضرب ریسک فرضی هستند؛ پیوت تاریخی نیستند."
+      },
+      "historyBehavior": {
+        "resiliencePct": "نامشخص",
+        "beta": "نامشخص",
+        "whenBtcNeutral": "تفاوت بازده شش‌ساعته ارز و BTC: -0.46 واحد درصد"
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "کاهش در شش ساعت بسته‌شده",
+        "change1hPct": -0.32,
+        "change6hPct": -0.77,
+        "lastClosedHourEndUtc": "2026-12-02T18:00:00.000Z",
+        "rsi4h": null,
+        "rsi15m": null,
+        "adx4h": null,
+        "nextMoveForecast": "جهت بعدی BTC از این داده‌ها قابل تضمین نیست."
+      },
+      "dataQuality": {
+        "btcAvailable": true,
+        "volume5mAvailable": true,
+        "quoteSourceTimeAvailable": false,
+        "recent3mComplete": false
+      },
+      "recent3m": {
+        "available": false,
+        "sampleComplete": false
+      },
+      "volume": {
+        "recent3m": {
+          "available": false,
+          "sampleComplete": false
+        }
+      },
+      "tradesObserved": 0,
+      "fundingRate": null,
+      "isSqueezeFuel": null,
+      "costAssumptions": {
+        "feeRatePerSide": 0.0006,
+        "slippageRatePerSide": 0.0003,
+        "fundingIncludedInRR": false,
+        "spreadIncludedInRR": false
+      },
+      "rank": 1,
+      "scoreRaw": 0,
+      "timestamp": "2026-12-02T18:06:14.467Z",
+      "recordType": "SCANNER_CANDIDATE"
     }
   ],
   "summaries": {
@@ -2294885,6 +2295062,21 @@
       "lastSeenAt": "2026-12-02T17:07:24.586Z",
       "lastPrice": 0.09859,
       "lastScore": 0
+    },
+    "OPENAI_USDT:SHORT": {
+      "symbol": "OPENAI_USDT",
+      "side": "SHORT",
+      "firstDiscoveredAt": "2026-12-02T18:06:14.467Z",
+      "firstDiscoveryPrice": 1252.46,
+      "highestPrice": 1252.46,
+      "lowestPrice": 1252.46,
+      "bestRank": 1,
+      "bestScore": 0,
+      "observations": 1,
+      "maxFavorableObservedPct": 0,
+      "lastSeenAt": "2026-12-02T18:06:14.467Z",
+      "lastPrice": 1252.46,
+      "lastScore": 0
     }
   },
   "rankMemory": {
@@ -2298859,6 +2299051,13 @@
       "score": 0,
       "rank": 2,
       "updatedAt": "2026-12-02T17:07:24.586Z"
+    },
+    "OPENAI_USDT:SHORT": {
+      "symbol": "OPENAI_USDT",
+      "side": "SHORT",
+      "score": 0,
+      "rank": 1,
+      "updatedAt": "2026-12-02T18:06:14.467Z"
     }
   },
   "tradeStates": {
@@ -2312448,10 +2312647,12 @@
     }
   },
   "scanMeta": {
-    "timestamp": "2026-12-02T18:01:28.242Z",
-    "candidateCount": 0,
-    "ranks": {}
+    "timestamp": "2026-12-02T18:06:14.467Z",
+    "candidateCount": 1,
+    "ranks": {
+      "OPENAI_USDT:SHORT": 1
+    }
   },
-  "updatedAt": "2026-12-02T18:01:28.242Z",
+  "updatedAt": "2026-12-02T18:06:14.467Z",
   "schemaVersion": 2
 }
