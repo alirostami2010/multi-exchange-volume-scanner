@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>ترمینال VIP | Gate.io Dual Mode</title>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ترمینال VIP | 🟣 شکار سقف و کف ساختاری</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <style>
 :root{--bg:#05070c;--card:#0e131ef2;--hover:#1e293bcc;--border:#ffffff14;--text:#f1f5f9;--muted:#94a3b8;--long:#10b981;--long-bg:#10b98124;--short:#f43f5e;--short-bg:#f43f5e24;--accent:#6366f1;--warn:#f59e0b;--warn-bg:#f59e0b29;--purple:#c084fc;--purple-bg:#c084fc26;--cyan:#38bdf8;--gold:#fbbf24;--gold-bg:#fbbf242e;--blue:#3b82f6;--blue-bg:#3b82f624}
@@ -33,12 +34,10 @@ body{background:radial-gradient(circle at top right,#111827,var(--bg) 65%);color
 .metric-row{display:flex;justify-content:space-between;padding:3px 0;font-size:.75rem;border-bottom:1px dashed #ffffff0d}
 .tab{background:#ffffff08;border:1px solid var(--border);color:var(--muted);padding:6px 11px;border-radius:8px;cursor:pointer;font-size:.76rem;font-weight:600}
 .list-container{display:flex;flex-direction:column;gap:6px}
-.sig-row,.day-row{background:var(--card);border:1px solid var(--border);border-radius:11px;overflow:hidden}
+.sig-row,.day-row{background:var(--card);border:1px solid var(--border);border-radius:11px;overflow:hidden;border-left:3px solid var(--purple)}
 .sig-row.long,.day-row.pos{border-right:4px solid var(--long)}
 .sig-row.short,.day-row.neg{border-right:4px solid var(--short)}
-.sig-row.structural{border-left:3px solid var(--purple)}
-.sig-row.breakout{border-left:3px solid var(--blue)}
-.sig-summary,.day-summary{display:grid;grid-template-columns:125px 80px 150px 1fr .9fr 1.3fr 90px;align-items:center;gap:7px;padding:9px 12px;cursor:pointer;font-size:.77rem}
+.sig-summary,.day-summary{display:grid;grid-template-columns:130px 85px 140px 1fr .9fr 1.3fr 90px;align-items:center;gap:7px;padding:9px 12px;cursor:pointer;font-size:.77rem}
 .day-summary{grid-template-columns:160px 110px 1.1fr 1.3fr 1.1fr 115px 100px;background:#171f30bf}
 .sig-summary:hover,.day-summary:hover{background:var(--hover)}
 .col-sym{font-weight:800;font-size:.87rem;white-space:nowrap}
@@ -47,7 +46,6 @@ body{background:radial-gradient(circle at top right,#111827,var(--bg) 65%);color
 .badge.short{background:var(--short-bg);color:var(--short)}
 .badge.grade{background:var(--warn-bg);color:var(--warn)}
 .badge.struct{background:var(--purple-bg);color:var(--purple)}
-.badge.brk{background:var(--blue-bg);color:var(--blue)}
 .badge.setup{background:#6366f126;color:#a5b4fc}
 .badge.cancel{background:#94a3b824;color:var(--muted)}
 .badge.forensic{background:var(--purple-bg);color:var(--purple)}
@@ -76,21 +74,116 @@ body{background:radial-gradient(circle at top right,#111827,var(--bg) 65%);color
 </style>
 </head>
 <body>
-<div class="toast-alert" id="vipToast"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><strong style="color:var(--gold);font-size:.88rem" id="toastTitle">👑 شکار VIP!</strong><button class="btn btn-ghost" onclick="document.getElementById('vipToast').classList.remove('show')">✖</button></div><div style="font-size:.78rem;line-height:1.5" id="toastBody"></div></div>
+<div class="toast-alert" id="vipToast">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+    <strong style="color:var(--gold);font-size:.88rem" id="toastTitle">👑 شکار VIP!</strong>
+    <button class="btn btn-ghost" onclick="document.getElementById('vipToast').classList.remove('show')">✖</button>
+  </div>
+  <div style="font-size:.78rem;line-height:1.5" id="toastBody"></div>
+</div>
+
 <div class="container">
-<header class="header"><div class="brand"><div class="pulse"></div><h1>ترمینال VIP | 🟣 ساختاری + 🔵 شکست</h1></div><div class="meta-bar"><button class="btn btn-bell" id="soundToggleBtn" onclick="toggleAudioRadar()">🔕 آژیر</button><select id="alertMinRules" class="select-box" onchange="saveAlertPrefs()"><option value="5">۵/۵</option><option value="4" selected>۴/۵+</option><option value="3">همه</option></select><button class="btn btn-ghost" onclick="testVipAlarm()">🔊 تست</button><button class="btn btn-ai" onclick="copyReportForAI()">📋 کپی</button><button class="btn" onclick="loadAllData()">🔄</button><span id="lastUpdate">...</span></div></header>
-<section class="btc-banner"><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem"><div>BTC: <strong id="btcRegimeText">—</strong></div><div id="btcMetrics" style="color:var(--muted)">—</div></div><div class="btc-forecast" id="btcForecast">🧠 در حال دریافت...</div></section>
-<section class="analytics-wrapper">
-<div class="chart-card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;font-size:.78rem"><strong>📈 نمودار روزانه</strong><span style="color:var(--muted)">🟣 ساختاری | 🔵 شکست</span></div><div class="svg-box" id="chartContainer"></div></div>
-<div class="deep-grid">
-<div class="analytic-box"><div class="analytic-title"><span>🏆 آمار کلی</span><span id="totBadge">—</span></div><div class="metric-row"><span>سودده:</span><strong style="color:var(--long)" id="totProf">0</strong></div><div class="metric-row"><span>دقت واقعی:</span><strong style="color:var(--purple)" id="totTrue">0</strong></div><div class="metric-row"><span>بازده کل:</span><strong class="mono" id="totNet">0%</strong></div><div class="metric-row"><span>وضعیت:</span><strong id="totCnt">0</strong></div></div>
-<div class="analytic-box"><div class="analytic-title"><span>🟣🔵 ساختاری vs شکست</span></div><div class="metric-row"><span>🟣 ساختاری:</span><strong style="color:var(--purple)" id="structStat">—</strong></div><div class="metric-row"><span>🟣 بازده:</span><strong class="mono" id="structNet">—</strong></div><div class="metric-row"><span>🔵 شکست:</span><strong style="color:var(--blue)" id="brkStat">—</strong></div><div class="metric-row"><span>🔵 بازده:</span><strong class="mono" id="brkNet">—</strong></div></div>
-<div class="analytic-box"><div class="analytic-title"><span>🎯 اهداف</span></div><div class="metric-row"><span>TP1:</span><strong style="color:var(--long)" id="tp1s">0</strong></div><div class="metric-row"><span>TP2:</span><strong style="color:var(--cyan)" id="tp2s">0</strong></div><div class="metric-row"><span>TP3:</span><strong style="color:var(--purple)" id="tp3s">0</strong></div><div class="metric-row"><span>استاپ‌هانت:</span><strong style="color:var(--warn)" id="hunt">0</strong></div></div>
-<div class="analytic-box"><div class="analytic-title"><span>₿ تأثیر BTC</span></div><div class="metric-row"><span>هم‌جهت:</span><strong style="color:var(--long)" id="btcAl">—</strong></div><div class="metric-row"><span>خلاف:</span><strong style="color:var(--short)" id="btcCt">—</strong></div><div class="metric-row"><span>قوی vs BTC:</span><strong style="color:var(--gold)" id="strongStat">—</strong></div><div class="metric-row"><span>بهترین:</span><strong style="color:var(--cyan)" id="bestDir">—</strong></div></div>
-</div></section>
-<div class="controls"><div class="tabs"><button class="tab active" onclick="setF('DAILY',this)">📅 روزانه</button><button class="tab" onclick="setF('ACTIVE',this)">📡 فعال (<span id="actNum">0</span>)</button><button class="tab" onclick="setF('STRUCT',this)">🟣 ساختاری</button><button class="tab" onclick="setF('BREAK',this)">🔵 شکست</button><button class="tab" onclick="setF('STRONG',this)">💪 قوی</button><button class="tab" onclick="setF('FORENSIC',this)">🔬 استاپ</button></div><div class="right-tools"><button class="btn btn-ghost" onclick="expAll()">📂 باز</button><button class="btn btn-ghost" onclick="colAll()">📁 بست</button><input type="text" id="searchInput" class="search-box" placeholder="🔍 ارز..." oninput="renderView()"/></div></div>
-<main id="mainView"></main></div>
-<div class="modal-backdrop" id="aiModal"><div class="modal-box"><div style="display:flex;justify-content:space-between;align-items:center"><strong style="color:#fff;font-size:.86rem">📋 گزارش AI</strong><button class="btn btn-ghost" onclick="document.getElementById('aiModal').classList.remove('show')">✖</button></div><div style="font-size:.75rem;color:var(--muted)" id="aiStatus"></div><textarea class="modal-textarea" id="aiText" readonly></textarea></div></div>
+  <header class="header">
+    <div class="brand">
+      <div class="pulse"></div>
+      <h1>ترمینال VIP | 🟣 شکار سقف و کف ساختاری</h1>
+    </div>
+    <div class="meta-bar">
+      <button class="btn btn-bell" id="soundToggleBtn" onclick="toggleAudioRadar()">🔕 آژیر</button>
+      <select id="alertMinRules" class="select-box" onchange="saveAlertPrefs()">
+        <option value="5">۵/۵ شرط</option>
+        <option value="4" selected>۴/۵+ شرط</option>
+        <option value="3">همه</option>
+      </select>
+      <button class="btn btn-ghost" onclick="testVipAlarm()">🔊 تست</button>
+      <button class="btn btn-ai" onclick="copyReportForAI()">📋 کپی برای AI</button>
+      <button class="btn" onclick="loadAllData()">🔄</button>
+      <span id="lastUpdate">...</span>
+    </div>
+  </header>
+
+  <section class="btc-banner">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem">
+      <div>روند BTC: <strong id="btcRegimeText">—</strong></div>
+      <div id="btcMetrics" style="color:var(--muted)">—</div>
+    </div>
+    <div class="btc-forecast" id="btcForecast">🧠 در حال پایش وضعیت ساختار و نقدینگی BTC...</div>
+  </section>
+
+  <section class="analytics-wrapper">
+    <div class="chart-card">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;font-size:.78rem">
+        <strong>📈 نمودار بازدهی و وین‌ریت روزانه</strong>
+        <span style="color:var(--purple)">🟣 استراتژی سقف و کف</span>
+      </div>
+      <div class="svg-box" id="chartContainer"></div>
+    </div>
+
+    <div class="deep-grid">
+      <div class="analytic-box">
+        <div class="analytic-title"><span>🏆 عملکرد کلی</span><span id="totBadge">—</span></div>
+        <div class="metric-row"><span>معاملات سودده:</span><strong style="color:var(--long)" id="totProf">0</strong></div>
+        <div class="metric-row"><span>دقت واقعی (با هانت):</span><strong style="color:var(--purple)" id="totTrue">0</strong></div>
+        <div class="metric-row"><span>بازده خالص کل:</span><strong class="mono" id="totNet">0%</strong></div>
+        <div class="metric-row"><span>وضعیت:</span><strong id="totCnt">0</strong></div>
+      </div>
+
+      <div class="analytic-box">
+        <div class="analytic-title"><span>🟢 کف (لانگ) vs 🔴 سقف (شورت)</span></div>
+        <div class="metric-row"><span>🟢 شکار کف (LONG):</span><strong style="color:var(--long)" id="longStat">—</strong></div>
+        <div class="metric-row"><span>🟢 بازده لانگ:</span><strong class="mono" id="longNet">—</strong></div>
+        <div class="metric-row"><span>🔴 شکار سقف (SHORT):</span><strong style="color:var(--short)" id="shortStat">—</strong></div>
+        <div class="metric-row"><span>🔴 بازده شورت:</span><strong class="mono" id="shortNet">—</strong></div>
+      </div>
+
+      <div class="analytic-box">
+        <div class="analytic-title"><span>🎯 وضعیت اهداف</span></div>
+        <div class="metric-row"><span>تارگت اول (TP1):</span><strong style="color:var(--long)" id="tp1s">0</strong></div>
+        <div class="metric-row"><span>تارگت دوم (TP2):</span><strong style="color:var(--cyan)" id="tp2s">0</strong></div>
+        <div class="metric-row"><span>تارگت سوم (TP3):</span><strong style="color:var(--purple)" id="tp3s">0</strong></div>
+        <div class="metric-row"><span>استاپ‌هانت (شکار شدو):</span><strong style="color:var(--warn)" id="hunt">0</strong></div>
+      </div>
+
+      <div class="analytic-box">
+        <div class="analytic-title"><span>₿ اثر روند بیت‌کوین</span></div>
+        <div class="metric-row"><span>هم‌جهت با BTC:</span><strong style="color:var(--long)" id="btcAl">—</strong></div>
+        <div class="metric-row"><span>خلاف جهت BTC:</span><strong style="color:var(--short)" id="btcCt">—</strong></div>
+        <div class="metric-row"><span>قدرت برتر vs BTC:</span><strong style="color:var(--gold)" id="strongStat">—</strong></div>
+        <div class="metric-row"><span>جهت سودآورتر:</span><strong style="color:var(--cyan)" id="bestDir">—</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <div class="tabs">
+      <button class="tab active" onclick="setF('DAILY',this)">📅 روزانه</button>
+      <button class="tab" onclick="setF('ACTIVE',this)">📡 فعال (<span id="actNum">0</span>)</button>
+      <button class="tab" onclick="setF('LONG',this)">🟢 شکار کف (LONG)</button>
+      <button class="tab" onclick="setF('SHORT',this)">🔴 شکار سقف (SHORT)</button>
+      <button class="tab" onclick="setF('STRONG',this)">💪 قوی vs BTC</button>
+      <button class="tab" onclick="setF('FORENSIC',this)">🔬 استاپ‌هانت</button>
+    </div>
+    <div class="right-tools">
+      <button class="btn btn-ghost" onclick="expAll()">📂 باز کردن همه</button>
+      <button class="btn btn-ghost" onclick="colAll()">📁 بستن همه</button>
+      <input type="text" id="searchInput" class="search-box" placeholder="🔍 جستجوی نماد..." oninput="renderView()"/>
+    </div>
+  </div>
+
+  <main id="mainView"></main>
+</div>
+
+<div class="modal-backdrop" id="aiModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="color:#fff;font-size:.86rem">📋 گزارش آماده برای هوش مصنوعی</strong>
+      <button class="btn btn-ghost" onclick="document.getElementById('aiModal').classList.remove('show')">✖</button>
+    </div>
+    <div style="font-size:.75rem;color:var(--muted)" id="aiStatus"></div>
+    <textarea class="modal-textarea" id="aiText" readonly></textarea>
+  </div>
+</div>
+
 <script>
 var NK='GATE_NOTIF_V1',RK='GATE_RADAR_ON',RB='https://raw.githubusercontent.com/alirostami2010/multi-exchange-volume-scanner/main/data/';
 var FIN=['CLOSED','EXPIRED_NO_ENTRY','AMBIGUOUS','CANCELED'];
@@ -102,7 +195,7 @@ var fpct=function(s,e,t){var a=Number(e),b=Number(t);if(!Number.isFinite(a)||!Nu
 var fc=function(iso){if(!iso)return '—';try{return new Date(iso).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}catch(e){return iso.slice(11,16)}};
 
 function loadCache(){
-  var keys=['GATE_VIP_PERSISTENT_SIGNALS_V3','GATE_VIP_PERSISTENT_SIGNALS_V2','GATE_VIP_PERSISTENT_SIGNALS_V1'];
+  var keys=['GATE_VIP_PERSISTENT_SIGNALS_V3','GATE_VIP_PERSISTENT_SIGNALS_V2'];
   var merged={};
   for(var i=0;i<keys.length;i++){
     try{var d=JSON.parse(localStorage.getItem(keys[i])||'{}');for(var k in d){if(!merged[k])merged[k]=d[k]}}catch(e){}
@@ -115,48 +208,153 @@ function saveCache(cache){
 }
 
 function iA(){if(!aC){var A=window.AudioContext||window.webkitAudioContext;if(A)aC=new A()}if(aC&&aC.state==='suspended')aC.resume()}
-function sBU(){var b=document.getElementById('soundToggleBtn');if(!b)return;b.classList.toggle('active',aE);b.textContent=aE?'🔔 فعال':'🔕 آژیر'}
+function sBU(){var b=document.getElementById('soundToggleBtn');if(!b)return;b.classList.toggle('active',aE);b.textContent=aE?'🔔 آژیر فعال':'🔕 آژیر'}
 function pA(f){try{iA();if(!aC)return;var n=aC.currentTime,ns=f?[587,784,1046,1318,1568]:[523,659,784,1046];ns.forEach(function(fr,i){var o=aC.createOscillator(),g=aC.createGain();o.type=f?'triangle':'sine';o.frequency.setValueAtTime(fr,n+i*.15);g.gain.setValueAtTime(.001,n+i*.15);g.gain.exponentialRampToValueAtTime(.3,n+i*.15+.04);g.gain.exponentialRampToValueAtTime(.001,n+i*.15+.28);o.connect(g);g.connect(aC.destination);o.start(n+i*.15);o.stop(n+i*.15+.3)});if(navigator.vibrate)navigator.vibrate(f?[250,100,250]:[200,100])}catch(e){}}
+
 async function toggleAudioRadar(){iA();if('Notification'in window&&Notification.permission!=='granted')try{await Notification.requestPermission()}catch(e){}aE=!aE;try{localStorage.setItem(RK,aE?'1':'0')}catch(e){}sBU();if(aE)pA(false)}
 function saveAlertPrefs(){try{localStorage.setItem('GATE_MIN_R',document.getElementById('alertMinRules').value)}catch(e){}}
-function fire(t,b,f){pA(f);var el=document.getElementById('vipToast');document.getElementById('toastTitle').textContent=t;document.getElementById('toastBody').textContent=b;el.classList.add('show');setTimeout(function(){el.classList.remove('show')},14000);if('Notification'in window&&Notification.permission==='granted')try{var n=new Notification(t,{body:b,tag:'v'+Date.now(),renotify:true});n.onclick=function(){window.focus();n.close()}}catch(e){}}
-function testVipAlarm(){iA();if(!aE){aE=true;try{localStorage.setItem(RK,'1')}catch(e){}sBU()}fire('👑 تست','#SSV | LONG | +3.5%',true)}
+
+function fire(t,b,f){
+  pA(f);
+  var el=document.getElementById('vipToast');
+  document.getElementById('toastTitle').textContent=t;
+  document.getElementById('toastBody').textContent=b;
+  el.classList.add('show');
+  setTimeout(function(){el.classList.remove('show')},14000);
+  if('Notification'in window&&Notification.permission==='granted')try{var n=new Notification(t,{body:b,tag:'v'+Date.now(),renotify:true});n.onclick=function(){window.focus();n.close()}}catch(e){}
+}
+
+function testVipAlarm(){iA();if(!aE){aE=true;try{localStorage.setItem(RK,'1')}catch(e){}sBU()}fire('👑 شکار ساختاری VIP','#SSV | LONG | ستاپ شکار استاپ کف',true)}
 ['click','touchstart','keydown'].forEach(function(e){window.addEventListener(e,function(){if(aE)iA()},{passive:true})});
 
-function chkNew(list){var m={};try{m=JSON.parse(localStorage.getItem(NK)||'{}')}catch(e){}var first=Object.keys(m).length===0;var minR=Number((document.getElementById('alertMinRules')||{}).value||4);var fired=false;for(var i=0;i<list.length;i++){var s=list[i];if(s.status!=='PENDING_ENTRY'&&s.status!=='OPEN')continue;var ck=s.uiChecklist||calcCk(s);var age=(Date.now()-Date.parse(s.createdAt||new Date().toISOString()))/60000;if(!m[s.uid]){m[s.uid]=Date.now();if(!first&&aE&&ck.passedCount>=minR&&35>=age&&!fired){fire((ck.passedCount===5?'👑 ۵/۵: #':'⭐ ')+s.symbol,(s.side==='LONG'?'🟢':'🔴')+' | '+fp(s.entryLow)+'-'+fp(s.entryHigh),ck.passedCount===5);fired=true}}}try{localStorage.setItem(NK,JSON.stringify(m))}catch(e){}}
+function chkNew(list){
+  var m={};try{m=JSON.parse(localStorage.getItem(NK)||'{}')}catch(e){}
+  var first=Object.keys(m).length===0;
+  var minR=Number((document.getElementById('alertMinRules')||{}).value||4);
+  var fired=false;
+  for(var i=0;i<list.length;i++){
+    var s=list[i];
+    if(s.status!=='PENDING_ENTRY'&&s.status!=='OPEN')continue;
+    var ck=s.uiChecklist||calcCk(s);
+    var age=(Date.now()-Date.parse(s.createdAt||new Date().toISOString()))/60000;
+    if(!m[s.uid]){
+      m[s.uid]=Date.now();
+      if(!first&&aE&&ck.passedCount>=minR&&35>=age&&!fired){
+        fire((ck.passedCount===5?'👑 ۵/۵: #':'⭐ ')+s.symbol,(s.side==='LONG'?'🟢 لانگ (کف)':'🔴 شورت (سقف)')+' | ورود: '+fp(s.entryLow)+'-'+fp(s.entryHigh),ck.passedCount===5);
+        fired=true;
+      }
+    }
+  }
+  try{localStorage.setItem(NK,JSON.stringify(m))}catch(e){}
+}
 
-function fDur(a,b){var s=Date.parse(a),e=b?Date.parse(b):Date.now();if(!Number.isFinite(s)||!Number.isFinite(e)||s>=e)return '۱ دقیقه';var m=Math.floor((e-s)/60000);if(59>=m)return m+' دقیقه';var h=Math.floor(m/60);return 23>=h?h+' ساعت و '+(m%60)+' دقیقه':Math.floor(h/24)+' روز'}
+function fDur(a,b){
+  var s=Date.parse(a),e=b?Date.parse(b):Date.now();
+  if(!Number.isFinite(s)||!Number.isFinite(e)||s>=e)return '۱ دقیقه';
+  var m=Math.floor((e-s)/60000);
+  if(59>=m)return m+' دقیقه';
+  var h=Math.floor(m/60);
+  return 23>=h?h+' ساعت و '+(m%60)+' دقیقه':Math.floor(h/24)+' روز';
+}
+
 function fDt(k){try{return new Intl.DateTimeFormat('fa-IR',{month:'short',day:'numeric',weekday:'short'}).format(new Date(k+'T12:00:00Z'))+' ('+k.slice(5)+')'}catch(e){return k}}
-async function fJ(f){for(var i=0;i<2;i++){var b=i===0?'./data/':RB;try{var r=await fetch(b+f+'?t='+Date.now());if(r.ok)return await r.json()}catch(e){}}return null}
+
+async function fJ(f){
+  for(var i=0;i<2;i++){
+    var b=i===0?'./data/':RB;
+    try{var r=await fetch(b+f+'?t='+Date.now());if(r.ok)return await r.json()}catch(e){}
+  }
+  return null;
+}
+
 var isP=function(s){return Number(s.netPct)>0||s.targetHits?.[0]!=null||s.exitReason==='ALL_TARGETS'||s.exitReason==='PROFIT_LOCK_STOP'};
-function isH(s){if(s.status!=='CLOSED'||isP(s))return false;if(s.postMortem?.stopHuntedThenWon)return true;var t=s.targets?.[0];return Boolean(t&&s.entry>0&&Number(s.observationMfePct||0)>=Math.abs((t-s.entry)/s.entry)*95)}
+function isH(s){
+  if(s.status!=='CLOSED'||isP(s))return false;
+  if(s.postMortem?.stopHuntedThenWon)return true;
+  var t=s.targets?.[0];
+  return Boolean(t&&s.entry>0&&Number(s.observationMfePct||0)>=Math.abs((t-s.entry)/s.entry)*95);
+}
 
 function calcCk(s){
   if(s.entryChecklist&&s.entryChecklist.items)return s.entryChecklist;
   var stP=s.entry>0&&s.stopLoss>0?Math.abs((s.entry-s.stopLoss)/s.entry*100):0;
   var c1=s.btcAlignment!=='COUNTER';
-  var c2=['STRUCTURAL_BOUNCE','STRUCTURAL_SWEEP','STRUCTURAL_REJECT','BREAKOUT_5M','LiquiditySweep','EarlyIgnition','VelocityExplosion'].indexOf(s.setup)>=0&&Number(s.score||0)>=60;
-  var c3=Number(s.score||0)>=60;
+  var c2=String(s.setup||'').startsWith('STRUCTURAL_')||Number(s.score||0)>=60;
+  var c3=Number(s.score||s.pivotScore||0)>=65;
   var c4=stP>=0.8&&stP<=5;
   var c5=Math.abs(Number(s.relativeToBtc6hPct||0))>=0.5;
-  var items=[{passed:c1,label:'هم‌سویی BTC'},{passed:c2,label:'ستاپ مناسب'},{passed:c3,label:'امتیاز کافی'},{passed:c4,label:'حد ضرر منطقی'},{passed:c5,label:'قدرت vs BTC'}];
+  var items=[{passed:c1,label:'هم‌سویی با روند BTC'},{passed:c2,label:'تأیید ستاپ ساختاری'},{passed:c3,label:'امتیاز اعتبار پیوت'},{passed:c4,label:'حد ضرر بهینه (۰.۸ تا ۵٪)'},{passed:c5,label:'قدرت نسبی vs بیت‌کوین'}];
   var p=items.filter(function(i){return i.passed}).length;
-  return{passedCount:p,totalCount:5,matchPct:p*20,badgeLabel:p>=5?'👑 ۵/۵':p>=4?'⭐ ۴/۵':p>=3?'✅ ۳/۵':'⚠️ '+p+'/۵',items:items}
+  return{passedCount:p,totalCount:5,matchPct:p*20,badgeLabel:p>=5?'👑 ۵/۵':p>=4?'⭐ ۴/۵':p>=3?'✅ ۳/۵':'⚠️ '+p+'/۵',items:items};
 }
 
 function bList(){
   var cache=loadCache();
-  if(sS&&sS.signals){var sigs=Object.values(sS.signals);for(var i=0;i<sigs.length;i++){var s=sigs[i];var k=s.id||(s.symbol+'_'+s.side+'_'+s.triggerCandleTime);var old=cache[k]||{};cache[k]={uid:k,symbol:s.symbol,side:s.side,status:s.status,score:s.score||old.score||0,grade:s.grade||old.grade||'B',setup:s.setup||old.setup||'',signalType:s.signalType||old.signalType||'UNKNOWN',entryLow:s.entryLow||s.entry,entryHigh:s.entryHigh||s.entry,entry:s.entry,stopLoss:s.stop,targets:s.targets||[],targetHits:s.targetHits||[null,null,null],createdAt:s.sentAt||s.createdAt||old.createdAt,entryTime:s.entryTime||null,exitTime:s.exitTime||null,validUntil:s.validUntil,netPct:s.netPct,netR:s.netR,exitReason:s.exitReason,observedMfePct:s.observedMfePct||0,observationMfePct:s.observationMfePct||0,postMortem:s.postMortem||null,diagnosis:s.diagnosis||null,entryChecklist:s.entryChecklist||old.entryChecklist||null,historyBehavior:s.historyBehavior||old.historyBehavior||null,btcIntel:s.btcIntel||old.btcIntel||null,riskNote:s.riskNote||null,reasons:s.reasons||old.reasons||[],alertHistory:s.alertHistory||old.alertHistory||[],liveAlertsSent:s.liveAlertsSent||old.liveAlertsSent||{},strengthVsBtc:s.strengthVsBtc||old.strengthVsBtc||null,relativeToBtc6hPct:s.relativeToBtc6hPct!=null?s.relativeToBtc6hPct:(old.relativeToBtc6hPct||null),pivotScore:s.pivotScore||old.pivotScore||null}}}
-  if(lS&&lS.rankedCandidates){var cands=lS.rankedCandidates;for(var j=0;j<cands.length;j++){var c=cands[j];var ex=null;var vals=Object.values(cache);for(var v=0;v<vals.length;v++){if(vals[v].symbol===c.symbol&&vals[v].side===c.side&&FIN.indexOf(vals[v].status)<0){ex=vals[v];break}}var k2=ex?ex.uid:(c.symbol+'_'+c.side+'_'+c.triggerCandleTime);var p2=cache[k2]||{};cache[k2]={uid:k2,symbol:c.symbol,side:c.side,status:(p2.status&&FIN.indexOf(p2.status)>=0)?p2.status:(p2.status||'PENDING_ENTRY'),score:c.score||p2.score||0,grade:c.grade||p2.grade||'B',setup:c.setup||p2.setup||'',signalType:c.signalType||p2.signalType||'UNKNOWN',entryLow:c.entryLow,entryHigh:c.entryHigh,entry:c.referenceEntry||c.price,stopLoss:c.stopLoss,targets:(c.takeProfits||[]).map(function(t){return t.price}),targetHits:p2.targetHits||[null,null,null],createdAt:p2.createdAt||c.analyzedAt||new Date().toISOString(),validUntil:c.validUntil,entryChecklist:c.entryChecklist||p2.entryChecklist||null,strengthVsBtc:c.strengthVsBtc||p2.strengthVsBtc||null,relativeToBtc6hPct:c.relativeToBtc6hPct!=null?c.relativeToBtc6hPct:(p2.relativeToBtc6hPct||null),pivotScore:c.pivotScore||p2.pivotScore||null,reasons:c.reasons||p2.reasons||[]}}}
+  if(sS&&sS.signals){
+    var sigs=Object.values(sS.signals);
+    for(var i=0;i<sigs.length;i++){
+      var s=sigs[i];
+      var k=s.id||(s.symbol+'_'+s.side+'_'+s.triggerCandleTime);
+      var old=cache[k]||{};
+      cache[k]={
+        uid:k,symbol:s.symbol,side:s.side,status:s.status,score:s.score||old.score||0,
+        grade:s.grade||old.grade||'A',setup:s.setup||old.setup||'STRUCTURAL_REVERSAL',
+        signalType:'STRUCTURAL',entryLow:s.entryLow||s.entry,entryHigh:s.entryHigh||s.entry,
+        entry:s.entry,stopLoss:s.stop,targets:s.targets||[],targetHits:s.targetHits||[null,null,null],
+        createdAt:s.sentAt||s.createdAt||old.createdAt,entryTime:s.entryTime||null,exitTime:s.exitTime||null,
+        validUntil:s.validUntil,netPct:s.netPct,netR:s.netR,exitReason:s.exitReason,
+        observedMfePct:s.observedMfePct||0,observationMfePct:s.observationMfePct||0,
+        postMortem:s.postMortem||null,diagnosis:s.diagnosis||null,entryChecklist:s.entryChecklist||old.entryChecklist||null,
+        reasons:s.reasons||old.reasons||[],alertHistory:s.alertHistory||old.alertHistory||[],
+        strengthVsBtc:s.strengthVsBtc||old.strengthVsBtc||null,
+        relativeToBtc6hPct:s.relativeToBtc6hPct!=null?s.relativeToBtc6hPct:(old.relativeToBtc6hPct||null),
+        pivotScore:s.pivotScore||old.pivotScore||null
+      };
+    }
+  }
+  if(lS&&lS.rankedCandidates){
+    var cands=lS.rankedCandidates;
+    for(var j=0;j<cands.length;j++){
+      var c=cands[j];
+      var ex=null;
+      var vals=Object.values(cache);
+      for(var v=0;v<vals.length;v++){
+        if(vals[v].symbol===c.symbol&&vals[v].side===c.side&&FIN.indexOf(vals[v].status)<0){ex=vals[v];break}
+      }
+      var k2=ex?ex.uid:(c.symbol+'_'+c.side+'_'+c.triggerCandleTime);
+      var p2=cache[k2]||{};
+      cache[k2]={
+        uid:k2,symbol:c.symbol,side:c.side,
+        status:(p2.status&&FIN.indexOf(p2.status)>=0)?p2.status:(p2.status||'PENDING_ENTRY'),
+        score:c.score||p2.score||0,grade:c.grade||p2.grade||'A',
+        setup:c.setup||p2.setup||'STRUCTURAL_REVERSAL',signalType:'STRUCTURAL',
+        entryLow:c.entryLow,entryHigh:c.entryHigh,entry:c.referenceEntry||c.price,
+        stopLoss:c.stopLoss,targets:(c.takeProfits||[]).map(function(t){return t.price}),
+        targetHits:p2.targetHits||[null,null,null],
+        createdAt:p2.createdAt||c.analyzedAt||new Date().toISOString(),
+        validUntil:c.validUntil,entryChecklist:c.entryChecklist||p2.entryChecklist||null,
+        strengthVsBtc:c.strengthVsBtc||p2.strengthVsBtc||null,
+        relativeToBtc6hPct:c.relativeToBtc6hPct!=null?c.relativeToBtc6hPct:(p2.relativeToBtc6hPct||null),
+        pivotScore:c.pivotScore||p2.pivotScore||null,reasons:c.reasons||p2.reasons||[]
+      };
+    }
+  }
   saveCache(cache);
   var arr=Object.values(cache).sort(function(a,b){return Date.parse(b.exitTime||b.createdAt||0)-Date.parse(a.exitTime||a.createdAt||0)});
   var stops=arr.filter(function(s){return s.status==='CLOSED'&&!isP(s)&&s.exitTime});
-  for(var x=0;x<arr.length;x++){var s2=arr[x];var ms=Date.parse(s2.exitTime);s2.btcWaveStop=s2.status==='CLOSED'&&!isP(s2)&&Number.isFinite(ms)&&stops.filter(function(o){return o.side===s2.side&&1500000>=Math.abs(Date.parse(o.exitTime)-ms)}).length>=3;s2.btcAlignment=s2.riskNote&&s2.riskNote.indexOf('خلاف')>=0?'COUNTER':s2.side==='SHORT'?'ALIGNED':s2.btcWaveStop?'COUNTER':'ALIGNED';s2.uiChecklist=calcCk(s2)}
+  for(var x=0;x<arr.length;x++){
+    var s2=arr[x];
+    var ms=Date.parse(s2.exitTime);
+    s2.btcWaveStop=s2.status==='CLOSED'&&!isP(s2)&&Number.isFinite(ms)&&stops.filter(function(o){return o.side===s2.side&&1500000>=Math.abs(Date.parse(o.exitTime)-ms)}).length>=3;
+    s2.btcAlignment=s2.riskNote&&s2.riskNote.indexOf('خلاف')>=0?'COUNTER':s2.side==='SHORT'?'ALIGNED':s2.btcWaveStop?'COUNTER':'ALIGNED';
+    s2.uiChecklist=calcCk(s2);
+  }
   return arr;
 }
 
 function cM(items){
-  var cl=items.filter(function(s){return s.status==='CLOSED'&&Number.isFinite(s.netPct)});var dn=cl.length||1;
+  var cl=items.filter(function(s){return s.status==='CLOSED'&&Number.isFinite(s.netPct)});
+  var dn=cl.length||1;
   var pr=cl.filter(isP),lo=cl.filter(function(s){return!isP(s)}),hu=lo.filter(isH);
   var nP=cl.reduce(function(a,s){return a+Number(s.netPct||0)},0);
   var t1=cl.filter(function(s){return s.targetHits&&s.targetHits[0]!=null||Number(s.netPct)>0}).length;
@@ -166,69 +364,119 @@ function cM(items){
   var Lp=L.filter(isP).length,Sp=S.filter(isP).length;
   var Ln=L.reduce(function(a,s){return a+Number(s.netPct||0)},0),Sn=S.reduce(function(a,s){return a+Number(s.netPct||0)},0);
   var al=cl.filter(function(s){return s.btcAlignment==='ALIGNED'}),ct=cl.filter(function(s){return s.btcAlignment==='COUNTER'});
-  var st=cl.filter(function(s){return s.signalType==='STRUCTURAL'}),br=cl.filter(function(s){return s.signalType==='BREAKOUT'});
-  var stW=st.filter(isP).length,brW=br.filter(isP).length;
-  var stN=st.reduce(function(a,s){return a+Number(s.netPct||0)},0),brN=br.reduce(function(a,s){return a+Number(s.netPct||0)},0);
   var strong=cl.filter(function(s){var r=Number(s.relativeToBtc6hPct||0);return(s.side==='LONG'&&r>0)||(s.side==='SHORT'&&r<0)});
   var strongW=strong.filter(isP).length;
   var p=function(c,t){return t>0?Math.round(c/t*100):0};
-  return{total:items.length,closed:cl.length,prof:pr.length,profPct:p(pr.length,dn),losses:lo.length,hunted:hu.length,canc:items.filter(function(s){return s.status==='EXPIRED_NO_ENTRY'}).length,trueAcc:pr.length+hu.length,truePct:p(pr.length+hu.length,dn),nP:nP,t1:t1,t2:t2,t3:t3,t1P:p(t1,dn),t2P:p(t2,dn),t3P:p(t3,dn),Lc:L.length,Lp:Lp,LpP:p(Lp,L.length),Ln:Ln,Sc:S.length,Sp:Sp,SpP:p(Sp,S.length),Sn:Sn,alC:al.length,alP:al.filter(isP).length,alW:p(al.filter(isP).length,al.length),ctC:ct.length,ctP:ct.filter(isP).length,ctW:p(ct.filter(isP).length,ct.length),stC:st.length,stW:stW,stP:p(stW,st.length),stN:stN,brC:br.length,brW:brW,brP:p(brW,br.length),brN:brN,strongC:strong.length,strongW:strongW,strongP:p(strongW,strong.length)}
+  return{
+    total:items.length,closed:cl.length,prof:pr.length,profPct:p(pr.length,dn),
+    losses:lo.length,hunted:hu.length,canc:items.filter(function(s){return s.status==='EXPIRED_NO_ENTRY'}).length,
+    trueAcc:pr.length+hu.length,truePct:p(pr.length+hu.length,dn),nP:nP,
+    t1:t1,t2:t2,t3:t3,t1P:p(t1,dn),t2P:p(t2,dn),t3P:p(t3,dn),
+    Lc:L.length,Lp:Lp,LpP:p(Lp,L.length),Ln:Ln,
+    Sc:S.length,Sp:Sp,SpP:p(Sp,S.length),Sn:Sn,
+    alC:al.length,alP:al.filter(isP).length,alW:p(al.filter(isP).length,al.length),
+    ctC:ct.length,ctP:ct.filter(isP).length,ctW:p(ct.filter(isP).length,ct.length),
+    strongC:strong.length,strongW:strongW,strongP:p(strongW,strong.length)
+  };
 }
 
 function rChart(groups){
   var box=document.getElementById('chartContainer');
   var days=[];groups.forEach(function(v,k){days.push({k:k,m:cM(v)})});
   days=days.filter(function(d){return d.m.closed>0}).reverse();
-  if(!days.length){box.innerHTML=tg('div','empty','در انتظار داده...');return}
+  if(!days.length){box.innerHTML=tg('div','empty','در انتظار ثبت اولین داده‌های روزانه...');return}
   var w=660,h=180,px=42,py=24,bot=h-py,ch=bot-22,step=days.length>1?(w-px*2)/(days.length-1):0;
   var bars='',pts='',lbls='';
   for(var i=0;i<days.length;i++){
-    var d=days[i],x=days.length===1?w/2:px+i*step,wp=d.m.profPct,bh=Math.max(5,wp/100*ch),by=bot-bh;
-    bars+=O+'rect x="'+(x-13)+'" y="'+by+'" width="13" height="'+bh+'" rx="3" fill="#c084fc" opacity="0.8"/'+C;
-    bars+=O+'rect x="'+x+'" y="'+(bot-Math.max(5,d.m.brP/100*ch))+'" width="13" height="'+Math.max(5,d.m.brP/100*ch)+'" rx="3" fill="#3b82f6" opacity="0.8"/'+C;
+    var d=days[i],x=days.length===1?w/2:px+i*step,wp=d.m.profPct,bh=Math.max(6,wp/100*ch),by=bot-bh;
+    var col=wp>=50?'#10b981':'#f43f5e';
+    bars+=O+'rect x="'+(x-12)+'" y="'+by+'" width="24" height="'+bh+'" rx="4" fill="'+col+'" opacity="0.85"/'+C;
     pts+=(i>0?' ':'')+x+','+(bot-wp/100*ch);
     lbls+=O+'text x="'+x+'" y="'+(h-5)+'" fill="#94a3b8" font-size="10" text-anchor="middle"'+C+d.k.slice(5)+O+'/text'+C;
-    lbls+=O+'text x="'+x+'" y="'+(by-5)+'" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle"'+C+wp+'%'+O+'/text'+C;
+    lbls+=O+'text x="'+x+'" y="'+(by-6)+'" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle"'+C+wp+'%'+O+'/text'+C;
   }
-  var poly=days.length>1?O+'polyline fill="none" stroke="#38bdf8" stroke-width="2" points="'+pts+'"/'+C:'';
+  var poly=days.length>1?O+'polyline fill="none" stroke="#c084fc" stroke-width="2.5" stroke-dasharray="4" points="'+pts+'"/'+C:'';
   box.innerHTML=O+'svg viewBox="0 0 '+w+' '+h+'" width="100%" height="100%"'+C+bars+poly+lbls+O+'/svg'+C;
 }
 
-function gR(s){var h=(s.targetHits||[]).map(function(t,i){return t?'TP'+(i+1):null}).filter(Boolean);var ht=h.length?h.join('، '):'—';var d=fDur(s.entryTime||s.createdAt,s.exitTime);if(s.status==='EXPIRED_NO_ENTRY')return{c:'cancel',t:'🚫 کنسل',d:d};if(s.status==='CLOSED'){var n=Number(s.netPct||0),sg=n>=0?'+':'';if(isP(s))return{c:'ok',t:'✅ '+(h.length?ht:'سود')+' ('+sg+n.toFixed(2)+'%)',d:d};if(isH(s))return{c:'forensic',t:'🪤 استاپ‌هانت',d:d};return{c:'short',t:'🛑 حد ضرر ('+sg+n.toFixed(2)+'%)',d:d}}return{c:s.status==='OPEN'?'ok':'setup',t:s.status==='OPEN'?'📡 باز':'⏳ منتظر',d:fDur(s.createdAt,null)}}
+function gR(s){
+  var h=(s.targetHits||[]).map(function(t,i){return t?'TP'+(i+1):null}).filter(Boolean);
+  var ht=h.length?h.join('، '):'—';
+  var d=fDur(s.entryTime||s.createdAt,s.exitTime);
+  if(s.status==='EXPIRED_NO_ENTRY')return{c:'cancel',t:'🚫 کنسل بدون ورود',d:d};
+  if(s.status==='CLOSED'){
+    var n=Number(s.netPct||0),sg=n>=0?'+':'';
+    if(isP(s))return{c:'ok',t:'✅ '+(h.length?ht:'سود')+' ('+sg+n.toFixed(2)+'%)',d:d};
+    if(isH(s))return{c:'forensic',t:'🪤 استاپ‌هانت ساختاری',d:d};
+    return{c:'short',t:'🛑 حد ضرر ('+sg+n.toFixed(2)+'%)',d:d};
+  }
+  return{c:s.status==='OPEN'?'ok':'setup',t:s.status==='OPEN'?'📡 در معامله':'⏳ منتظر ورود',d:fDur(s.createdAt,null)};
+}
 
 function tRow(id,e){if(e)e.stopPropagation();if(eR.has(id))eR.delete(id);else eR.add(id);var el=document.getElementById('s_'+id);if(el)el.classList.toggle('open')}
 function tDay(k,e){if(e)e.stopPropagation();if(eD.has(k))eD.delete(k);else eD.add(k);var el=document.getElementById('d_'+k);if(el)el.classList.toggle('open')}
 function expAll(){document.querySelectorAll('.day-row,.sig-row').forEach(function(x){x.classList.add('open');if(x.id.indexOf('d_')===0)eD.add(x.id.slice(2));else eR.add(x.id.slice(2))})}
 function colAll(){eD.clear();eR.clear();document.querySelectorAll('.day-row,.sig-row').forEach(function(x){x.classList.remove('open')})}
-function setF(f,b){cF=f;document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active')});if(b)b.classList.add('active');renderView()}
+
+function setF(f,b){
+  cF=f;
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active')});
+  if(b)b.classList.add('active');
+  renderView();
+}
 
 function rSig(s){
-  var isL=s.side==='LONG',r=gR(s),op=eR.has(s.uid),tp1=s.targets? s.targets[0]:null,ck=s.uiChecklist,st=s.signalType==='STRUCTURAL';
-  var tps='';if(s.targets)for(var i=0;i<s.targets.length;i++){var t=s.targets[i];var hit=s.targetHits&&s.targetHits[i];tps+=tg('div','tp-item'+(hit?' hit':''),tg('small','','TP'+(i+1)+(hit?' ✓':''))+tg('div','mono',fp(t))+tg('small','',fpct(s.side,s.entry,t),'style="color:var(--long)"'))}
-  var cks='';if(ck&&ck.items)for(var j=0;j<ck.items.length;j++){cks+=tg('div','',(ck.items[j].passed?'✅ ':'❌ ')+ck.items[j].label)}
-  var diag=s.diagnosis||{title:'—',why:'در حال بررسی',lesson:''};
-  var tl='';if(s.alertHistory)for(var a=0;a<s.alertHistory.length;a++){tl+=tg('div','tl-item',tg('span','tl-time',fc(s.alertHistory[a].time))+tg('span','',s.alertHistory[a].text))}
-  var sum=tg('div','sig-summary',tg('div','col-sym',(st?'🟣':'🔵')+' #'+s.symbol)+tg('div','',tg('span','badge '+(isL?'long':'short'),isL?'LONG':'SHORT'))+tg('div','',tg('span','badge '+(st?'struct':'brk'),st?'ساختاری':'شکست'))+tg('div','',tg('span','mono',fp(s.entryLow)+'-'+fp(s.entryHigh)))+tg('div','',tg('span','mono',fp(tp1))+' '+tg('small','',fpct(s.side,s.entry,tp1),'style="color:var(--long)"'))+tg('div','',tg('span','badge '+r.c,r.t))+tg('button','toggle-btn','🔽','onclick="tRow(\''+s.uid+'\',event)"'),'onclick="tRow(\''+s.uid+'\',event)"');
-  var b1=tg('div','box',tg('div','analytic-title',tg('span','','🎯 اهداف'),tg('span','','استاپ: '+fp(s.stopLoss)))+tg('div','tp-grid',tps)+(s.strengthVsBtc?tg('div','','💪 '+s.strengthVsBtc,'style="margin-top:5px;color:var(--gold)"'):''));
-  var b2=tg('div','box',tg('div','analytic-title',tg('span','','👑 ۵ شرط ('+ck.matchPct+'٪)'),tg('span','','⏱ '+r.d))+tg('div','',cks)+(tl?tg('div','timeline-box',tg('div','analytic-title',tg('span','','📡 تایم‌لاین'),tg('span',''))+tl,'style="margin-top:6px"'):''));
-  var dg=tg('div','diag-box',tg('div','analytic-title',tg('span','','🔬 کالبدشکافی'),tg('span','',r.t))+tg('div','','• '+diag.why)+tg('div','',diag.lesson,'style="color:var(--gold)"'));
-  return tg('div','sig-row '+(isL?'long':'short')+(st?' structural':' breakout')+(op?' open':''),sum+tg('div','sig-details',tg('div','details-grid',b1+b2)+dg),'id="s_'+s.uid+'"');
+  var isL=s.side==='LONG',r=gR(s),op=eR.has(s.uid),tp1=s.targets?s.targets[0]:null,ck=s.uiChecklist;
+  var tps='';
+  if(s.targets)for(var i=0;i<s.targets.length;i++){
+    var t=s.targets[i];
+    var hit=s.targetHits&&s.targetHits[i];
+    tps+=tg('div','tp-item'+(hit?' hit':''),tg('small','','TP'+(i+1)+(hit?' ✓':''))+tg('div','mono',fp(t))+tg('small','',fpct(s.side,s.entry,t),'style="color:var(--long)"'));
+  }
+  var cks='';
+  if(ck&&ck.items)for(var j=0;j<ck.items.length;j++){
+    cks+=tg('div','',(ck.items[j].passed?'✅ ':'❌ ')+ck.items[j].label);
+  }
+  var diag=s.diagnosis||{title:'—',why:'داده‌های ساختاری در حال پایش',lesson:''};
+  var tl='';
+  if(s.alertHistory)for(var a=0;a<s.alertHistory.length;a++){
+    tl+=tg('div','tl-item',tg('span','tl-time',fc(s.alertHistory[a].time))+tg('span','',s.alertHistory[a].text));
+  }
+  var sum=tg('div','sig-summary',
+    tg('div','col-sym','🟣 #'+s.symbol)+
+    tg('div','',tg('span','badge '+(isL?'long':'short'),isL?'🟢 LONG':'🔴 SHORT'))+
+    tg('div','',tg('span','badge struct',isL?'شکار کف':'شکار سقف'))+
+    tg('div','',tg('span','mono',fp(s.entryLow)+'-'+fp(s.entryHigh)))+
+    tg('div','',tg('span','mono',fp(tp1))+' '+tg('small','',fpct(s.side,s.entry,tp1),'style="color:var(--long)"'))+
+    tg('div','',tg('span','badge '+r.c,r.t))+
+    tg('button','toggle-btn','🔽','onclick="tRow(\''+s.uid+'\',event)"'),
+    'onclick="tRow(\''+s.uid+'\',event)"'
+  );
+  var b1=tg('div','box',tg('div','analytic-title',tg('span','','🎯 اهداف سود'),tg('span','','استاپ محافظ: '+fp(s.stopLoss)))+tg('div','tp-grid',tps)+(s.strengthVsBtc?tg('div','','💪 '+s.strengthVsBtc,'style="margin-top:5px;color:var(--gold)"'):''));
+  var b2=tg('div','box',tg('div','analytic-title',tg('span','','👑 ۵ شرط VIP ('+ck.matchPct+'٪)'),tg('span','','⏱ '+r.d))+tg('div','',cks)+(tl?tg('div','timeline-box',tg('div','analytic-title',tg('span','','📡 تایم‌لاین زنده'),tg('span',''))+tl,'style="margin-top:6px"'):''));
+  var dg=tg('div','diag-box',tg('div','analytic-title',tg('span','','🔬 کالبدشکافی ساختاری معامله'),tg('span','',r.t))+tg('div','','• '+diag.why)+tg('div','',diag.lesson,'style="color:var(--gold)"'));
+  return tg('div','sig-row '+(isL?'long':'short')+(op?' open':''),sum+tg('div','sig-details',tg('div','details-grid',b1+b2)+dg),'id="s_'+s.uid+'"');
 }
 
 function renderView(){
-  var box=document.getElementById('mainView');var q=document.getElementById('searchInput').value.trim().toUpperCase();var all=bList();var m=cM(all);
-  var act=all.filter(function(s){return FIN.indexOf(s.status)<0});var res=all.filter(function(s){return FIN.indexOf(s.status)>=0});
+  var box=document.getElementById('mainView');
+  var q=document.getElementById('searchInput').value.trim().toUpperCase();
+  var all=bList();
+  var m=cM(all);
+  var act=all.filter(function(s){return FIN.indexOf(s.status)<0});
+  var res=all.filter(function(s){return FIN.indexOf(s.status)>=0});
   chkNew(act);
+
   document.getElementById('actNum').textContent=act.length;
   document.getElementById('totProf').textContent=m.prof+' از '+m.closed+' ('+m.profPct+'%)';
   document.getElementById('totTrue').textContent=m.trueAcc+' از '+m.closed+' ('+m.truePct+'%)';
   document.getElementById('totNet').textContent=(m.nP>=0?'+':'')+m.nP.toFixed(2)+'%';
-  document.getElementById('totBadge').textContent=m.profPct+'% موفق';
-  document.getElementById('totCnt').textContent=act.length+' فعال | '+m.closed+' بسته';
-  document.getElementById('structStat').textContent=m.stW+'/'+m.stC+' ('+m.stP+'%)';
-  document.getElementById('structNet').textContent=(m.stN>=0?'+':'')+m.stN.toFixed(2)+'%';
-  document.getElementById('brkStat').textContent=m.brW+'/'+m.brC+' ('+m.brP+'%)';
-  document.getElementById('brkNet').textContent=(m.brN>=0?'+':'')+m.brN.toFixed(2)+'%';
+  document.getElementById('totBadge').textContent=m.profPct+'% برنده';
+  document.getElementById('totCnt').textContent=act.length+' فعال | '+m.closed+' نهایی';
+  document.getElementById('longStat').textContent=m.Lp+'/'+m.Lc+' ('+m.LpP+'%)';
+  document.getElementById('longNet').textContent=(m.Ln>=0?'+':'')+m.Ln.toFixed(2)+'%';
+  document.getElementById('shortStat').textContent=m.Sp+'/'+m.Sc+' ('+m.SpP+'%)';
+  document.getElementById('shortNet').textContent=(m.Sn>=0?'+':'')+m.Sn.toFixed(2)+'%';
   document.getElementById('tp1s').textContent=m.t1+' ('+m.t1P+'%)';
   document.getElementById('tp2s').textContent=m.t2+' ('+m.t2P+'%)';
   document.getElementById('tp3s').textContent=m.t3+' ('+m.t3P+'%)';
@@ -236,24 +484,106 @@ function renderView(){
   document.getElementById('btcAl').textContent=m.alP+'/'+m.alC+' ('+m.alW+'%)';
   document.getElementById('btcCt').textContent=m.ctP+'/'+m.ctC+' ('+m.ctW+'%)';
   document.getElementById('strongStat').textContent=m.strongW+'/'+m.strongC+' ('+m.strongP+'%)';
-  document.getElementById('bestDir').textContent=m.SpP>=m.LpP?'SHORT ('+m.SpP+'%)':'LONG ('+m.LpP+'%)';
-  var dG=new Map();for(var i=0;i<res.length;i++){var dk=(res[i].exitTime||res[i].createdAt||'').slice(0,10);if(!dk)continue;if(!dG.has(dk))dG.set(dk,[]);dG.get(dk).push(res[i])}
+  document.getElementById('bestDir').textContent=m.SpP>=m.LpP?'شکار سقف ('+m.SpP+'%)':'شکار کف ('+m.LpP+'%)';
+
+  var dG=new Map();
+  for(var i=0;i<res.length;i++){
+    var dk=(res[i].exitTime||res[i].createdAt||'').slice(0,10);
+    if(!dk)continue;
+    if(!dG.has(dk))dG.set(dk,[]);
+    dG.get(dk).push(res[i]);
+  }
   rChart(dG);
-  if(cF==='DAILY'){var fR=res.filter(function(s){return!q||s.symbol.toUpperCase().indexOf(q)>=0});if(!fR.length){box.innerHTML=tg('div','empty','موردی نیست.');return}var g=new Map();for(var j=0;j<fR.length;j++){var dk2=(fR[j].exitTime||fR[j].createdAt||'').slice(0,10);if(!g.has(dk2))g.set(dk2,[]);g.get(dk2).push(fR[j])}var h='';g.forEach(function(items,dk3){var dm=cM(items);var sg=dm.nP>=0?'+':'';var op=eD.has(dk3);var sigs='';for(var k=0;k<items.length;k++)sigs+=rSig(items[k]);h+=tg('div','day-row '+(dm.profPct>=50?'pos':'neg')+(op?' open':''),tg('div','day-summary',tg('div','col-sym','📅 '+fDt(dk3))+tg('div','',tg('span','badge setup','بسته:'+dm.closed))+tg('div','',tg('span','badge '+(dm.profPct>=50?'ok':'grade'),'✅ '+dm.prof+'/'+dm.closed+' ('+dm.profPct+'%)'))+tg('div','',tg('span','mono','🟣'+dm.stW+'/'+dm.stC+' 🔵'+dm.brW+'/'+dm.brC))+tg('div','','L:'+dm.Lp+'/'+dm.Lc+' S:'+dm.Sp+'/'+dm.Sc)+tg('div','',tg('span','badge '+(dm.nP>=0?'ok':'short'),sg+dm.nP.toFixed(1)+'%'))+tg('button','toggle-btn','🔽','onclick="tDay(\''+dk3+'\',event)"'),'onclick="tDay(\''+dk3+'\',event)"')+tg('div','day-details',tg('div','day-analytics-bar',tg('div','','🟣 ساختاری: '+dm.stW+'/'+dm.stC+' ('+dm.stP+'%) | 🔵 شکست: '+dm.brW+'/'+dm.brC+' ('+dm.brP+'%)')+tg('div','','💪 قوی vs BTC: '+dm.strongW+'/'+dm.strongC+' ('+dm.strongP+'%)'))+tg('div','list-container',sigs)),'id="d_'+dk3+'"')});box.innerHTML=tg('div','list-container',h);return}
+
+  if(cF==='DAILY'){
+    var fR=res.filter(function(s){return!q||s.symbol.toUpperCase().indexOf(q)>=0});
+    if(!fR.length){box.innerHTML=tg('div','empty','معامله نهایی شده‌ای یافت نشد.');return}
+    var g=new Map();
+    for(var j=0;j<fR.length;j++){
+      var dk2=(fR[j].exitTime||fR[j].createdAt||'').slice(0,10);
+      if(!g.has(dk2))g.set(dk2,[]);
+      g.get(dk2).push(fR[j]);
+    }
+    var h='';
+    g.forEach(function(items,dk3){
+      var dm=cM(items);
+      var sg=dm.nP>=0?'+':'';
+      var op=eD.has(dk3);
+      var sigs='';
+      for(var k=0;k<items.length;k++)sigs+=rSig(items[k]);
+      h+=tg('div','day-row '+(dm.profPct>=50?'pos':'neg')+(op?' open':''),
+        tg('div','day-summary',
+          tg('div','col-sym','📅 '+fDt(dk3))+
+          tg('div','',tg('span','badge setup','بسته:'+dm.closed))+
+          tg('div','',tg('span','badge '+(dm.profPct>=50?'ok':'grade'),'✅ '+dm.prof+'/'+dm.closed+' ('+dm.profPct+'%)'))+
+          tg('div','',tg('span','mono','🟢 لانگ:'+dm.Lp+'/'+dm.Lc+' | 🔴 شورت:'+dm.Sp+'/'+dm.Sc))+
+          tg('div','','دقت واقعی: '+dm.trueAcc+'/'+dm.closed)+
+          tg('div','',tg('span','badge '+(dm.nP>=0?'ok':'short'),sg+dm.nP.toFixed(1)+'%'))+
+          tg('button','toggle-btn','🔽','onclick="tDay(\''+dk3+'\',event)"'),
+          'onclick="tDay(\''+dk3+'\',event)"'
+        )+
+        tg('div','day-details',
+          tg('div','day-analytics-bar',
+            tg('div','','🟢 شکار کف: '+dm.Lp+'/'+dm.Lc+' ('+dm.LpP+'%) | 🔴 شکار سقف: '+dm.Sp+'/'+dm.Sc+' ('+dm.SpP+'%)')+
+            tg('div','','💪 برتر vs بیت‌کوین: '+dm.strongW+'/'+dm.strongC+' ('+dm.strongP+'%)')
+          )+
+          tg('div','list-container',sigs)
+        ),
+        'id="d_'+dk3+'"'
+      );
+    });
+    box.innerHTML=tg('div','list-container',h);
+    return;
+  }
+
   var list=act.filter(function(s){return!q||s.symbol.indexOf(q)>=0});
-  if(cF==='STRUCT')list=list.filter(function(s){return s.signalType==='STRUCTURAL'});
-  else if(cF==='BREAK')list=list.filter(function(s){return s.signalType==='BREAKOUT'});
+  if(cF==='LONG')list=list.filter(function(s){return s.side==='LONG'});
+  else if(cF==='SHORT')list=list.filter(function(s){return s.side==='SHORT'});
   else if(cF==='STRONG')list=list.filter(function(s){var r=Number(s.relativeToBtc6hPct||0);return(s.side==='LONG'&&r>0)||(s.side==='SHORT'&&r<0)});
   else if(cF==='FORENSIC')list=res.filter(function(s){return(!q||s.symbol.indexOf(q)>=0)&&isH(s)});
-  var html='';for(var x=0;x<list.length;x++)html+=rSig(list[x]);
-  box.innerHTML=list.length?tg('div','list-container',html):tg('div','empty','موردی نیست.');
+
+  var html='';
+  for(var x=0;x<list.length;x++)html+=rSig(list[x]);
+  box.innerHTML=list.length?tg('div','list-container',html):tg('div','empty','موردی در این دسته یافت نشد.');
 }
 
-async function copyReportForAI(){var all=bList(),m=cM(all),lines=['=== SUMMARY ===',JSON.stringify(m),'=== SIGNALS ==='];for(var i=0;i<all.length;i++){var s=all[i];lines.push([s.symbol,s.side,s.signalType,s.setup,Math.round(s.score||0),s.status,s.netPct!=null?+Number(s.netPct).toFixed(2):'—',s.relativeToBtc6hPct||'—',(s.targetHits||[]).map(function(h,i){return h?'T'+(i+1):''}).filter(Boolean).join(',')||'none'].join('|'))}var f=lines.join('\n');document.getElementById('aiText').value=f;try{await navigator.clipboard.writeText(f);document.getElementById('aiStatus').textContent='✅ کپی شد!'}catch(e){}document.getElementById('aiModal').classList.add('show')}
+async function copyReportForAI(){
+  var all=bList(),m=cM(all),lines=['=== STRUCTURAL REVERSAL VIP REPORT ===',JSON.stringify(m),'=== SIGNALS LIST ==='];
+  for(var i=0;i<all.length;i++){
+    var s=all[i];
+    lines.push([s.symbol,s.side,s.setup,Math.round(s.score||0),s.status,s.netPct!=null?+Number(s.netPct).toFixed(2):'—',s.relativeToBtc6hPct||'—',(s.targetHits||[]).map(function(h,i){return h?'T'+(i+1):''}).filter(Boolean).join(',')||'none'].join('|'));
+  }
+  var f=lines.join('\n');
+  document.getElementById('aiText').value=f;
+  try{await navigator.clipboard.writeText(f);document.getElementById('aiStatus').textContent='✅ گزارش کامل کپی شد! می‌توانید به هوش مصنوعی تحویل دهید.'}catch(e){}
+  document.getElementById('aiModal').classList.add('show');
+}
 
-async function loadAllData(){var r=await Promise.all([fJ('latest-scan.json'),fJ('signal-state.json')]);lS=r[0];sS=r[1];var u=(lS&&lS.updatedAt)||(sS&&sS.updatedAt);document.getElementById('lastUpdate').textContent=u?fDur(u,null)+' پیش':'آماده';if(lS&&lS.btcIntel){var b=lS.btcIntel;var el=document.getElementById('btcRegimeText');el.textContent=b.regimeFa||b.regime;el.style.color=b.regime==='BULLISH'?'var(--long)':b.regime==='BEARISH'?'var(--short)':'var(--warn)';document.getElementById('btcMetrics').textContent='RSI 4H: '+(b.rsi4h||'—')+' | ADX: '+(b.adx4h||'—');document.getElementById('btcForecast').textContent='🧠 '+(b.nextMoveForecast||'—')}renderView()}
-try{var r2=localStorage.getItem(RK);if(r2==='1'){aE=true;sBU()}var m2=localStorage.getItem('GATE_MIN_R');if(m2)document.getElementById('alertMinRules').value=m2}catch(e){}
-loadAllData();setInterval(loadAllData,15000);
+async function loadAllData(){
+  var r=await Promise.all([fJ('latest-scan.json'),fJ('signal-state.json')]);
+  lS=r[0];sS=r[1];
+  var u=(lS&&lS.updatedAt)||(sS&&sS.updatedAt);
+  document.getElementById('lastUpdate').textContent=u?fDur(u,null)+' پیش':'آماده';
+  if(lS&&lS.btcIntel){
+    var b=lS.btcIntel;
+    var el=document.getElementById('btcRegimeText');
+    el.textContent=b.regimeFa||b.regime;
+    el.style.color=b.regime==='BULLISH'?'var(--long)':b.regime==='BEARISH'?'var(--short)':'var(--warn)';
+    document.getElementById('btcMetrics').textContent='روند: '+(b.regimeFa||'—')+' | تغییر ۶ساعته: '+(b.change6hPct!=null?b.change6hPct+'%':'—');
+    document.getElementById('btcForecast').textContent='🧠 '+(b.nextMoveForecast||'رصد ساختار مارکت و هم‌سویی نقدینگی.');
+  }
+  renderView();
+}
+
+try{
+  var r2=localStorage.getItem(RK);
+  if(r2==='1'){aE=true;sBU()}
+  var m2=localStorage.getItem('GATE_MIN_R');
+  if(m2)document.getElementById('alertMinRules').value=m2;
+}catch(e){}
+
+loadAllData();
+setInterval(loadAllData,15000);
 </script>
 </body>
 </html>
