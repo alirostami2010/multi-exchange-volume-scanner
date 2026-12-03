@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-03T05:29:02.695Z",
+  "updatedAt": "2026-12-03T05:36:36.700Z",
   "success": true,
   "strategyVersion": "gate-dual-mode-v1",
   "marketRegime": "BEARISH",
@@ -16,26 +16,26 @@
   },
   "stats": {
     "active": 1049,
-    "liquid": 129,
-    "scanned": 129,
-    "success": 128,
+    "liquid": 132,
+    "scanned": 132,
+    "success": 131,
     "failed": 0,
     "candidates": 2,
-    "longCandidates": 0,
-    "shortCandidates": 2,
-    "structuralCandidates": 0,
-    "breakoutCandidates": 2,
+    "longCandidates": 1,
+    "shortCandidates": 1,
+    "structuralCandidates": 1,
+    "breakoutCandidates": 1,
     "strongVsBtc": 2,
-    "watchCandidates": 42,
-    "scanAgeSeconds": 48.1,
-    "fiveMinuteAgeSeconds": 240.5,
-    "durationMs": 48068,
-    "newSignalsSent": 1,
-    "liveRadarUpdatesSent": 4,
-    "trackedRecords": 919,
+    "watchCandidates": 35,
+    "scanAgeSeconds": 48.9,
+    "fiveMinuteAgeSeconds": 94.2,
+    "durationMs": 48873,
+    "newSignalsSent": 2,
+    "liveRadarUpdatesSent": 0,
+    "trackedRecords": 921,
     "candidateSkips": {
       "staleOrExpired": 0,
-      "registerDenied": 1,
+      "registerDenied": 0,
       "telegramNotConfigured": 0,
       "deliveryUnknown": 0,
       "notSent": 0
@@ -43,120 +43,120 @@
   },
   "rankedCandidates": [
     {
-      "symbol": "MARSCOIN_USDT",
-      "contract": "MARSCOIN_USDT",
-      "side": "SHORT",
-      "setup": "BREAKOUT_5M",
-      "stage": "BREAKOUT_ENTRY",
-      "signalType": "BREAKOUT",
+      "symbol": "ARB_USDT",
+      "contract": "ARB_USDT",
+      "side": "LONG",
+      "setup": "STRUCTURAL_BOUNCE",
+      "stage": "STRUCTURAL_ENTRY",
+      "signalType": "STRUCTURAL",
       "strategyVersion": "gate-dual-mode-v1",
-      "status": "SHORT_ENTRY",
-      "statusLabel": "🔵 شکست | SHORT | شکست سطح ۲۴ ساعته",
+      "status": "LONG_ENTRY",
+      "statusLabel": "🟣 ساختاری | LONG | برگشت از کف ساختاری",
       "isIntrabar": false,
-      "price": 0.04271,
-      "lastCheckedPrice": 0.04271,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z",
+      "price": 0.11599,
+      "lastCheckedPrice": 0.11599,
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z",
       "quoteSourceTime": null,
-      "entryLow": 0.042688645,
-      "entryHigh": 0.042731355,
-      "referenceEntry": 0.042688645,
+      "entryLow": 0.11593200499999999,
+      "entryHigh": 0.116047995,
+      "referenceEntry": 0.116047995,
       "entry": {
-        "low": 0.042688645,
-        "high": 0.042731355,
-        "price": 0.04271
+        "low": 0.11593200499999999,
+        "high": 0.116047995,
+        "price": 0.11599
       },
-      "stopLoss": 0.04387548622861721,
-      "stopLossPct": -2.78,
-      "tp1": 0.04055233078848902,
-      "tp2": 0.03912812131414837,
-      "tp3": 0.03734785947122256,
-      "tp1Pct": 5,
-      "tp2Pct": 8.34,
-      "tp3Pct": 12.51,
+      "stopLoss": 0.1148814478313354,
+      "stopLossPct": -1.01,
+      "tp1": 0.11822,
+      "tp2": 0.1196189335971661,
+      "tp3": 0.12147,
+      "tp1Pct": 1.87,
+      "tp2Pct": 3.08,
+      "tp3Pct": 4.67,
       "takeProfits": [
         {
           "level": 1,
-          "price": 0.04055233078848902,
-          "zoneLow": 0.04055233078848902,
-          "zoneHigh": 0.04055233078848902,
-          "source": "CALCULATED",
+          "price": 0.11822,
+          "zoneLow": 0.11822,
+          "zoneHigh": 0.11822,
+          "source": "STRUCTURAL_PIVOT",
           "timeframes": [],
           "touches": null,
-          "pct": 5,
-          "rrNet": 1.63
+          "pct": 1.87,
+          "rrNet": 1.43
         },
         {
           "level": 2,
-          "price": 0.03912812131414837,
-          "zoneLow": 0.03912812131414837,
-          "zoneHigh": 0.03912812131414837,
-          "source": "CALCULATED",
+          "price": 0.1196189335971661,
+          "zoneLow": 0.1196189335971661,
+          "zoneHigh": 0.1196189335971661,
+          "source": "STRUCTURAL_PIVOT",
           "timeframes": [],
           "touches": null,
-          "pct": 8.34,
-          "rrNet": 2.76
+          "pct": 3.08,
+          "rrNet": 2.44
         },
         {
           "level": 3,
-          "price": 0.03734785947122256,
-          "zoneLow": 0.03734785947122256,
-          "zoneHigh": 0.03734785947122256,
+          "price": 0.12147,
+          "zoneLow": 0.12147,
+          "zoneHigh": 0.12147,
           "source": "CALCULATED",
           "timeframes": [],
           "touches": null,
-          "pct": 12.51,
-          "rrNet": 4.17
+          "pct": 4.67,
+          "rrNet": 3.79
         }
       ],
       "targetCount": 3,
-      "riskRewardToTp1": 1.63,
-      "riskRewardToTp2": 2.76,
-      "rr": 2.76,
-      "pivotPrice": 0.04352,
-      "pivotScore": 85,
-      "pivotTime": "2026-12-03T05:20:00.000Z",
-      "atr1h": 0.0023699081907813417,
-      "volumeRatio5m": 4.58,
-      "coinChange6hPct": -6.04,
-      "relativeToBtc6hPct": -5.19,
-      "strengthVsBtc": "⚠️ بسیار ضعیف‌تر از BTC",
-      "quoteVolume24h": 4085977,
-      "change24h": 20.79,
-      "triggerCandleTime": "2026-12-03T05:20:00.000Z",
-      "triggerCandleEndUtc": "2026-12-03T05:25:00.000Z",
-      "dataAsOfUtc": "2026-12-03T05:28:12.434Z",
-      "analyzedAt": "2026-12-03T05:29:00.498Z",
-      "validUntil": "2026-12-03T05:39:00.498Z",
+      "riskRewardToTp1": 1.43,
+      "riskRewardToTp2": 2.44,
+      "rr": 2.44,
+      "pivotPrice": 0.1152,
+      "pivotScore": 70,
+      "pivotTime": "2026-12-01T14:00:00.000Z",
+      "atr1h": 0.0015927608433229969,
+      "volumeRatio5m": 9.78,
+      "coinChange6hPct": -0.65,
+      "relativeToBtc6hPct": 0.2,
+      "strengthVsBtc": "📈 قوی‌تر از BTC",
+      "quoteVolume24h": 1732758,
+      "change24h": -0.28,
+      "triggerCandleTime": "2026-12-03T05:30:00.000Z",
+      "triggerCandleEndUtc": "2026-12-03T05:35:00.000Z",
+      "dataAsOfUtc": "2026-12-03T05:35:45.337Z",
+      "analyzedAt": "2026-12-03T05:36:34.206Z",
+      "validUntil": "2026-12-03T05:46:34.206Z",
       "reasons": [
-        "🔵 شکست: شکست سطح ۲۴ ساعته",
-        "کف/سقف ساختاری: 0.04352 (امتیاز 85)",
-        "حد ضرر ساختاری: 0.043875 (2.78%)",
-        "قدرت vs BTC: ⚠️ بسیار ضعیف‌تر از BTC (-5.19%)",
-        "حجم ۵ دقیقه: 4.58x"
+        "🟣 ساختاری: برگشت از کف ساختاری",
+        "کف/سقف ساختاری: 0.1152 (امتیاز 70)",
+        "حد ضرر ساختاری: 0.114881 (1.01%)",
+        "قدرت vs BTC: 📈 قوی‌تر از BTC (0.2%)",
+        "حجم ۵ دقیقه: 9.78x"
       ],
       "riskNote": "هشدار اولیه؛ حد ضرر بر اساس ساختار قیمت. سفارش واقعی ثبت نمی‌شود.",
-      "score": 85,
-      "rankScore": 85,
-      "grade": "A+",
+      "score": 70,
+      "rankScore": 75,
+      "grade": "A",
       "entryChecklist": {
         "passedCount": 0,
         "totalCount": 0,
         "matchPct": "محاسبه نشده",
-        "badgeLabel": "🔵 شکست شکست سطح ۲۴ ساعته",
-        "verdictTitle": "ورود 🔵 شکست",
+        "badgeLabel": "🟣 ساختاری برگشت از کف ساختاری",
+        "verdictTitle": "ورود 🟣 ساختاری",
         "items": []
       },
       "liveInsight": {
         "confidencePct": "محاسبه نشده",
-        "movePhase": "شکست سطح ۲۴ ساعته",
+        "movePhase": "برگشت از کف ساختاری",
         "manipulationStatus": "نیت معامله‌گران از داده موجود مشخص نیست.",
-        "entryInstruction": "🔵 شکست | حد ضرر: 0.043875 | قدرت vs BTC: ⚠️ بسیار ضعیف‌تر از BTC",
-        "targetProjection": "هدف اول = محاسباتی"
+        "entryInstruction": "🟣 ساختاری | حد ضرر: 0.114881 | قدرت vs BTC: 📈 قوی‌تر از BTC",
+        "targetProjection": "هدف اول = سطح ساختاری واقعی"
       },
       "historyBehavior": {
         "resiliencePct": "نامشخص",
         "beta": "نامشخص",
-        "whenBtcNeutral": "آلفا: -5.19%"
+        "whenBtcNeutral": "آلفا: 0.2%"
       },
       "btcIntel": {
         "regime": "BEARISH",
@@ -197,8 +197,8 @@
       "rank": 1
     },
     {
-      "symbol": "SAHARA_USDT",
-      "contract": "SAHARA_USDT",
+      "symbol": "PONS_USDT",
+      "contract": "PONS_USDT",
       "side": "SHORT",
       "setup": "BREAKOUT_5M",
       "stage": "BREAKOUT_ENTRY",
@@ -207,86 +207,86 @@
       "status": "SHORT_ENTRY",
       "statusLabel": "🔵 شکست | SHORT | شکست سطح ۲۴ ساعته",
       "isIntrabar": false,
-      "price": 0.00485,
-      "lastCheckedPrice": 0.00485,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z",
+      "price": 0.1123,
+      "lastCheckedPrice": 0.1123,
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z",
       "quoteSourceTime": null,
-      "entryLow": 0.004847575,
-      "entryHigh": 0.0048524250000000005,
-      "referenceEntry": 0.004847575,
+      "entryLow": 0.11224384999999999,
+      "entryHigh": 0.11235615,
+      "referenceEntry": 0.11224384999999999,
       "entry": {
-        "low": 0.004847575,
-        "high": 0.0048524250000000005,
-        "price": 0.00485
+        "low": 0.11224384999999999,
+        "high": 0.11235615,
+        "price": 0.1123
       },
-      "stopLoss": 0.004893120274611496,
-      "stopLossPct": -0.94,
-      "tp1": 0.004735366775429915,
-      "tp2": 0.004679262663144873,
-      "tp3": 0.00439,
-      "tp1Pct": 2.31,
-      "tp2Pct": 3.47,
-      "tp3Pct": 9.44,
+      "stopLoss": 0.11423665199558293,
+      "stopLossPct": -1.78,
+      "tp1": 0.1086943342237487,
+      "tp2": 0.10632799037291452,
+      "tp3": 0.10337006055937178,
+      "tp1Pct": 3.16,
+      "tp2Pct": 5.27,
+      "tp3Pct": 7.91,
       "takeProfits": [
         {
           "level": 1,
-          "price": 0.004735366775429915,
-          "zoneLow": 0.004735366775429915,
-          "zoneHigh": 0.004735366775429915,
-          "source": "STRUCTURAL_PIVOT",
+          "price": 0.1086943342237487,
+          "zoneLow": 0.1086943342237487,
+          "zoneHigh": 0.1086943342237487,
+          "source": "CALCULATED",
           "timeframes": [],
           "touches": null,
-          "pct": 2.31,
-          "rrNet": 1.91
+          "pct": 3.16,
+          "rrNet": 1.53
         },
         {
           "level": 2,
-          "price": 0.004679262663144873,
-          "zoneLow": 0.004679262663144873,
-          "zoneHigh": 0.004679262663144873,
+          "price": 0.10632799037291452,
+          "zoneLow": 0.10632799037291452,
+          "zoneHigh": 0.10632799037291452,
           "source": "CALCULATED",
           "timeframes": [],
           "touches": null,
-          "pct": 3.47,
-          "rrNet": 2.94
+          "pct": 5.27,
+          "rrNet": 2.6
         },
         {
           "level": 3,
-          "price": 0.00439,
-          "zoneLow": 0.00439,
-          "zoneHigh": 0.00439,
+          "price": 0.10337006055937178,
+          "zoneLow": 0.10337006055937178,
+          "zoneHigh": 0.10337006055937178,
           "source": "CALCULATED",
           "timeframes": [],
           "touches": null,
-          "pct": 9.44,
-          "rrNet": 8.27
+          "pct": 7.91,
+          "rrNet": 3.95
         }
       ],
       "targetCount": 3,
-      "riskRewardToTp1": 1.91,
-      "riskRewardToTp2": 2.94,
-      "rr": 2.94,
-      "pivotPrice": 0.00486,
+      "riskRewardToTp1": 1.53,
+      "riskRewardToTp2": 2.6,
+      "rr": 2.6,
+      "pivotPrice": 0.1137,
       "pivotScore": 85,
-      "pivotTime": "2026-12-03T05:20:00.000Z",
-      "atr1h": 0.00022080183074330625,
-      "volumeRatio5m": 3.95,
-      "coinChange6hPct": -3.17,
-      "relativeToBtc6hPct": -2.32,
+      "pivotTime": "2026-12-03T05:30:00.000Z",
+      "atr1h": 0.003577679970552866,
+      "volumeRatio5m": 7.96,
+      "coinChange6hPct": -5.69,
+      "relativeToBtc6hPct": -4.84,
       "strengthVsBtc": "⚠️ بسیار ضعیف‌تر از BTC",
-      "quoteVolume24h": 3778408,
-      "change24h": 6.13,
-      "triggerCandleTime": "2026-12-03T05:20:00.000Z",
-      "triggerCandleEndUtc": "2026-12-03T05:25:00.000Z",
-      "dataAsOfUtc": "2026-12-03T05:28:12.434Z",
-      "analyzedAt": "2026-12-03T05:29:00.498Z",
-      "validUntil": "2026-12-03T05:39:00.498Z",
+      "quoteVolume24h": 1585721,
+      "change24h": -2.77,
+      "triggerCandleTime": "2026-12-03T05:30:00.000Z",
+      "triggerCandleEndUtc": "2026-12-03T05:35:00.000Z",
+      "dataAsOfUtc": "2026-12-03T05:35:45.337Z",
+      "analyzedAt": "2026-12-03T05:36:34.206Z",
+      "validUntil": "2026-12-03T05:46:34.206Z",
       "reasons": [
         "🔵 شکست: شکست سطح ۲۴ ساعته",
-        "کف/سقف ساختاری: 0.00486 (امتیاز 85)",
-        "حد ضرر ساختاری: 0.004893 (0.94%)",
-        "قدرت vs BTC: ⚠️ بسیار ضعیف‌تر از BTC (-2.32%)",
-        "حجم ۵ دقیقه: 3.95x"
+        "کف/سقف ساختاری: 0.1137 (امتیاز 85)",
+        "حد ضرر ساختاری: 0.114237 (1.78%)",
+        "قدرت vs BTC: ⚠️ بسیار ضعیف‌تر از BTC (-4.84%)",
+        "حجم ۵ دقیقه: 7.96x"
       ],
       "riskNote": "هشدار اولیه؛ حد ضرر بر اساس ساختار قیمت. سفارش واقعی ثبت نمی‌شود.",
       "score": 85,
@@ -304,13 +304,13 @@
         "confidencePct": "محاسبه نشده",
         "movePhase": "شکست سطح ۲۴ ساعته",
         "manipulationStatus": "نیت معامله‌گران از داده موجود مشخص نیست.",
-        "entryInstruction": "🔵 شکست | حد ضرر: 0.004893 | قدرت vs BTC: ⚠️ بسیار ضعیف‌تر از BTC",
-        "targetProjection": "هدف اول = سطح ساختاری واقعی"
+        "entryInstruction": "🔵 شکست | حد ضرر: 0.114237 | قدرت vs BTC: ⚠️ بسیار ضعیف‌تر از BTC",
+        "targetProjection": "هدف اول = محاسباتی"
       },
       "historyBehavior": {
         "resiliencePct": "نامشخص",
         "beta": "نامشخص",
-        "whenBtcNeutral": "آلفا: -2.32%"
+        "whenBtcNeutral": "آلفا: -4.84%"
       },
       "btcIntel": {
         "regime": "BEARISH",
@@ -356,136 +356,118 @@
       "symbol": "SOXS_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 42.5,
+      "price": 42.62,
       "level": 42.51,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "EVAA_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 13.031,
+      "price": 13.3102,
       "level": 14.3892,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "XAG_USDT",
-      "side": "SHORT",
-      "status": "WATCH",
-      "price": 45.38,
-      "level": 44.85,
-      "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "ANT_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 112.81,
+      "price": 113.03,
       "level": 113.12,
       "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "MU_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 737.13,
+      "price": 737.48,
       "level": 739.16,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "FIGHT_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 0.024214,
+      "price": 0.024824,
       "level": 0.023745,
       "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "MEME_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 0.0005185,
+      "price": 0.0005326,
       "level": 0.0005011,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "QCOM_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 167.7,
+      "price": 167.55,
       "level": 168.94,
       "pivotScore": 90,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "SPCX_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 140.46,
+      "price": 140.43,
       "level": 140.67,
       "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "SPY_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 740.76,
+      "price": 740.6,
       "level": 741.08,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "WLFI_USDT",
-      "side": "LONG",
-      "status": "WATCH",
-      "price": 0.0128,
-      "level": 0.01242,
-      "pivotScore": 85,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "WLD_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 0.236,
+      "price": 0.2363,
       "level": 0.2367,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "BTW_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 2.39725,
+      "price": 2.41977,
       "level": 2.433932,
       "pivotScore": 65,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "CL_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 86.69,
+      "price": 86.65,
       "level": 87.14,
       "pivotScore": 90,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "NEAR_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 3.1498,
+      "price": 3.15,
       "level": 3.1577,
       "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "MUU_USDT",
@@ -494,241 +476,196 @@
       "price": 13.92,
       "level": 14,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "H_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 0.00667,
-      "level": 0.00638,
-      "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "ORCL_USDT",
-      "side": "LONG",
-      "status": "WATCH",
-      "price": 108.5,
-      "level": 108.2,
-      "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "price": 0.00675,
+      "level": 0.00706,
+      "pivotScore": 75,
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "RKLB_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 59.24,
+      "price": 59.2,
       "level": 59.28,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "MSFT_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 475.5,
+      "price": 475.37,
       "level": 476.12,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "AXTI_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 39.43,
+      "price": 39.37,
       "level": 39.4,
       "pivotScore": 65,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "BLESS_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 0.013777,
+      "price": 0.013863,
       "level": 0.013555,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "AGT_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 0.022357,
+      "price": 0.022825,
       "level": 0.022037,
       "pivotScore": 95,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "BZ_USDT",
-      "side": "SHORT",
-      "status": "WATCH",
-      "price": 94.89,
-      "level": 95.35,
-      "pivotScore": 90,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "AMD_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 467.76,
+      "price": 467.75,
       "level": 468.4,
       "pivotScore": 75,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "OPENAI_USDT",
-      "side": "LONG",
-      "status": "WATCH",
-      "price": 1245.99,
-      "level": 1232.56,
-      "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "LITE_USDT",
-      "side": "SHORT",
-      "status": "WATCH",
-      "price": 602.72,
-      "level": 596.38,
-      "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "LINK_USDT",
-      "side": "LONG",
-      "status": "WATCH",
-      "price": 8.728,
-      "level": 8.775,
-      "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "AKE_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 0.0008023,
+      "price": 0.0008121,
       "level": 0.0008058,
       "pivotScore": 80,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
+    },
+    {
+      "symbol": "LINK_USDT",
+      "side": "LONG",
+      "status": "WATCH",
+      "price": 8.722,
+      "level": 8.775,
+      "pivotScore": 60,
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
+    },
+    {
+      "symbol": "LITE_USDT",
+      "side": "SHORT",
+      "status": "WATCH",
+      "price": 601.63,
+      "level": 596.38,
+      "pivotScore": 60,
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "RARE_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 0.01098,
+      "price": 0.01104,
       "level": 0.01068,
       "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "EUL_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 0.9129,
+      "price": 0.9182,
       "level": 0.9261,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "STONK_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 0.063,
+      "price": 0.06338,
       "level": 0.06563,
       "pivotScore": 65,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "USELESS_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 0.0989,
+      "price": 0.09986,
       "level": 0.098,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "GRAM_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 0.9111,
+      "price": 0.9128,
       "level": 0.9234,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "CRWV_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 52.93,
+      "price": 52.84,
       "level": 52.64,
       "pivotScore": 75,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "KAITO_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 0.159,
+      "price": 0.1591,
       "level": 0.1592,
       "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "ETC_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 5.433,
+      "price": 5.432,
       "level": 5.463,
       "pivotScore": 90,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "XMR_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 387.05,
+      "price": 386.48,
       "level": 381.5,
       "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "ARB_USDT",
-      "side": "LONG",
-      "status": "WATCH",
-      "price": 0.11568,
-      "level": 0.1152,
-      "pivotScore": 65,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "SQQQ_USDT",
       "side": "LONG",
       "status": "WATCH",
-      "price": 41.94,
+      "price": 42.04,
       "level": 41.69,
       "pivotScore": 75,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     },
     {
       "symbol": "NAS100_USDT",
       "side": "SHORT",
       "status": "WATCH",
-      "price": 27516.2,
+      "price": 27497.22,
       "level": 27572.44,
       "pivotScore": 60,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
-    },
-    {
-      "symbol": "PONS_USDT",
-      "side": "LONG",
-      "status": "WATCH",
-      "price": 0.115,
-      "level": 0.1147,
-      "pivotScore": 70,
-      "priceCheckedAt": "2026-12-03T05:29:00.498Z"
+      "priceCheckedAt": "2026-12-03T05:36:34.206Z"
     }
   ],
   "nearMisses": [],
@@ -736,9 +673,11 @@
     "GLOBAL": {
       "INCOMPLETE_1H": 1
     },
-    "LONG": {},
-    "SHORT": {
+    "LONG": {
       "INVALID_RISK": 1
+    },
+    "SHORT": {
+      "INVALID_RISK": 2
     }
   },
   "dataQuality": {
