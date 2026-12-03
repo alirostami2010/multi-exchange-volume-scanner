@@ -24,7 +24,7 @@ async function run() {
     await telegram.sendTrackerUpdateAlert(update);
   }
 
-  // ۲. اسکن بازار فیوچرز گیت برای یافتن ستاپ‌های بعد از جمع‌آوری استاپ
+  // ۲. اسکن بازار فیوچرز گیت
   console.log('Scanning market for manipulation-cleared setups...');
   const scanReport = await scanMarket();
 
@@ -34,8 +34,8 @@ async function run() {
     await telegram.sendNewSignalAlert(sig, scanReport.btcRegime);
   }
 
-  // ۴. ارسال خلاصه اسکن
-  if (registered.length > 0 || scanReport.signalsCount === 0) {
+  // ۴. ارسال گزارش اسکن فقط زمانی که سیگنالی پیدا شده باشد (جلوگیری از اسپم شدن تلگرام)
+  if (registered.length > 0) {
     await telegram.sendScanSummary(scanReport);
   }
 
