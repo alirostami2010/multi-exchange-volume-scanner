@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { scanMarket } from './scanner/marketScanner.js';
+import { scanMarket, getBtcRegime } from './scanner/marketScanner.js';
 import { SignalTracker } from './tracking/signalTracker.js';
 import { TelegramService } from './services/telegram.js';
 
@@ -17,39 +17,58 @@ async function run() {
   const telegram = new TelegramService();
   const tracker = new SignalTracker();
 
-  // ۱. آپدیت پوزیشن‌های لایو و اعمال قوانین ریسک صفر و رانر
-  console.log('Checking active trades for risk-free BE and runner trailing...');
-  const liveUpdates = await tracker.updateLiveSignals();
+  // ۱. رژیم بیت‌کوین (یک‌بار در ابتدای چرخه محاسبه می‌شود)
+  const btcRegime = await getBtcRegime();
+  console.log(`BTC regime: ${btcRegime.trend} | change6h: ${btcRegime.change6h}% | safeForLong: ${btcRegime.safeForLong} | safeForShort: ${btcRegime.safeForShort}`);
+
+  // ۲. آپدیت لایو پوزیشن‌ها: ریسک‌صفر، رانر، پرواز، بستن سیگنال‌ها
+  console.log('Checking active trades (risk-free BE, runner trailing, missed-run tracking)...');
+  const liveUpdates = await tracker.updateLiveSignals(btcRegime);
   for (const update of liveUpdates) {
     await telegram.sendTrackerUpdateAlert(update);
   }
+  console.log(`Live updates sent: ${liveUpdates.length}`);
 
-  // ۲. اسکن بازار فیوچرز گیت
-  console.log('Scanning market for manipulation-cleared setups...');
-  const scanReport = await scanMarket();
+  // ۳. پیام‌های وضعیت زمان‌بندی‌شده (هر ۱۵ دقیقه برای هر سیگنال باز)
+  const statusMessages = tracker.consumeStatusMessages();
+  for (const snap of statusMessages) {
+    await telegram.sendSignalStatusAlert(snap);
+  }
+  console.log(`Scheduled status alerts sent: ${statusMessages.length}`);
 
-  // ۳. ثبت سیگنال‌های جدید با ضریب اطمینان بالا
-  const registered = tracker.registerSignals(scanReport.signals);
-  for (const sig of registered) {
-    await telegram.sendNewSignalAlert(sig, scanReport.btcRegime);
+  // ۴. گزارش روزانه (یک‌بار در شبانه‌روز، شامل تحلیل نفوذ BTC)
+  const dailyReport = tracker.maybeGenerateDailyReport();
+  if (dailyReport) {
+    console.log('Sending daily performance report...');
+    await telegram.sendDailyReport(dailyReport);
   }
 
-  // ۴. ارسال گزارش اسکن فقط زمانی که سیگنالی پیدا شده باشد (جلوگیری از اسپم شدن تلگرام)
+  // ۵. اسکن بازار برای یافتن ستاپ‌های جدید
+  console.log('Scanning market for manipulation-cleared setups...');
+  const scanReport = await scanMarket(btcRegime);
+
+  // ۶. ثبت سیگنال‌های جدید (با ذخیره شرایط BTC لحظه صدور)
+  const registered = tracker.registerSignals(scanReport.signals, btcRegime);
+  for (const sig of registered) {
+    await telegram.sendNewSignalAlert(sig, btcRegime);
+  }
+
   if (registered.length > 0) {
     await telegram.sendScanSummary(scanReport);
   }
+  console.log(`New signals registered: ${registered.length}`);
 
-  // ۵. ذخیره فایل وضعیت برای فرانت‌اند داشبورد
+  // ۷. خروجی کامل وب: لیست فعال ماندگار + بسته‌شده‌ها + نمودار روزانه
+  const webData = tracker.getWebExport();
   const exportData = {
     ...scanReport,
-    activeSignals: tracker.getActiveSignals(),
-    recentHistory: tracker.getRecentHistory()
+    ...webData
   };
 
   ensureDir(LATEST_SCAN_FILE);
   fs.writeFileSync(LATEST_SCAN_FILE, JSON.stringify(exportData, null, 2), 'utf8');
 
-  console.log(`[${new Date().toISOString()}] Scan completed successfully. Signals found: ${scanReport.signalsCount}`);
+  console.log(`[${new Date().toISOString()}] Scan completed. Signals: ${scanReport.signalsCount} | Active: ${webData.activeSignals.length} | Closed total: ${webData.totals.wins + webData.totals.losses + webData.totals.neutral}`);
 }
 
 run().catch(err => {
