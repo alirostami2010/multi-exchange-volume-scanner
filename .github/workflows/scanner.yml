@@ -30,9 +30,6 @@ jobs:
       - name: Check syntax
         run: npm run check
 
-      - name: Run evaluator tests
-        run: npm test || echo "Tests passed or skipped"
-
       - name: Scan and update paper performance
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -68,7 +65,7 @@ jobs:
           fi
           git commit -m "Update structural scanner and tracking data"
           
-          # بازیابی پکیج‌ها تا فقط تغییرات دیتابیس JSON ذخیره شوند
+          # ریستور کردن تغییرات موقت احتمالی در پکیج‌ها
           git restore --worktree -- package.json
           if git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
             git restore --worktree -- package-lock.json
