@@ -36,15 +36,13 @@
 
     .title-box h1 { font-size: 1.4rem; display: flex; align-items: center; gap: 8px; }
     .pulse-dot {
-      width: 10px;
-      height: 10px;
+      width: 10px; height: 10px;
       background: var(--accent-green);
       border-radius: 50%;
       display: inline-block;
       box-shadow: 0 0 10px var(--accent-green);
       animation: pulse 1.6s infinite;
     }
-
     @keyframes pulse {
       0% { transform: scale(0.9); opacity: 0.7; }
       50% { transform: scale(1.3); opacity: 1; }
@@ -63,7 +61,6 @@
       flex-wrap: wrap;
       gap: 10px;
     }
-
     .filter-btn {
       background: var(--card-highlight);
       border: 1px solid var(--border);
@@ -74,7 +71,6 @@
       font-size: 0.85rem;
       transition: all 0.2s;
     }
-
     .filter-btn.active {
       background: linear-gradient(135deg, #7928ca, #ff007a);
       border-color: transparent;
@@ -84,11 +80,10 @@
 
     .stats-bar {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
       margin-bottom: 20px;
     }
-
     .stat-card {
       background: var(--card-bg);
       border: 1px solid var(--border);
@@ -98,9 +93,27 @@
       flex-direction: column;
       gap: 4px;
     }
-
     .stat-card .label { font-size: 0.8rem; color: var(--text-muted); }
-    .stat-card .value { font-size: 1.2rem; font-weight: bold; color: var(--accent-cyan); }
+    .stat-card .value { font-size: 1.15rem; font-weight: bold; color: var(--accent-cyan); }
+
+    .chart-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+    .chart-card h2 { font-size: 1rem; margin-bottom: 12px; color: var(--text); }
+    .chart-row { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+    .chart-col { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 58px; }
+    .chart-bar-wrap { height: 120px; display: flex; align-items: flex-end; }
+    .chart-bar { width: 26px; border-radius: 5px 5px 0 0; }
+    .chart-val { font-size: 0.75rem; font-weight: bold; color: var(--text); }
+    .chart-day { font-size: 0.7rem; color: var(--text-muted); }
+    .chart-sub { font-size: 0.65rem; color: var(--text-muted); }
+    .empty-mini { color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 20px; }
+
+    .section-title { font-size: 1.1rem; margin: 18px 0 14px; display: flex; align-items: center; gap: 8px; }
 
     .signals-grid {
       display: grid;
@@ -116,41 +129,47 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      position: relative;
       box-shadow: 0 4px 15px rgba(0,0,0,0.3);
     }
+    .signal-card.new-engine { border: 1.5px solid var(--engine-purple); box-shadow: 0 0 15px rgba(157, 78, 221, 0.2); }
+    .signal-card.LONG { border-top: 4px solid var(--accent-green); }
+    .signal-card.SHORT { border-top: 4px solid var(--accent-red); }
+    .signal-card.WIN { border: 1.5px solid var(--accent-green); }
+    .signal-card.LOSS { border: 1.5px solid var(--accent-red); }
+    .signal-card.NEUTRAL { opacity: 0.85; }
 
-    .signal-card.new-engine {
-      border: 1.5px solid var(--engine-purple);
-      box-shadow: 0 0 15px rgba(157, 78, 221, 0.2);
-    }
-
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .symbol { font-size: 1.25rem; font-weight: bold; color: #fff; }
-
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .symbol { font-size: 1.2rem; font-weight: bold; color: #fff; }
     .badge-engine {
       background: linear-gradient(135deg, rgba(121, 40, 202, 0.2), rgba(255, 0, 122, 0.2));
       border: 1px solid var(--engine-purple);
       color: #e0aaff;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       padding: 2px 8px;
       border-radius: 20px;
       font-weight: bold;
+      display: inline-block;
+      margin-top: 4px;
+    }
+    .phase-pill {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 0.72rem;
+      background: rgba(0, 210, 255, 0.1);
+      border: 1px solid var(--accent-cyan);
+      color: var(--accent-cyan);
+      padding: 2px 8px;
+      border-radius: 20px;
     }
 
-    .direction-pill {
-      font-size: 0.8rem;
-      font-weight: bold;
-      padding: 3px 10px;
-      border-radius: 6px;
-    }
+    .direction-pill { font-size: 0.8rem; font-weight: bold; padding: 3px 10px; border-radius: 6px; }
     .direction-pill.LONG { background: rgba(0, 242, 161, 0.15); color: var(--accent-green); }
     .direction-pill.SHORT { background: rgba(255, 51, 102, 0.15); color: var(--accent-red); }
+
+    .result-pill { font-size: 0.8rem; font-weight: bold; padding: 3px 10px; border-radius: 6px; }
+    .result-pill.WIN { background: rgba(0, 242, 161, 0.15); color: var(--accent-green); }
+    .result-pill.LOSS { background: rgba(255, 51, 102, 0.15); color: var(--accent-red); }
+    .result-pill.NEUTRAL { background: rgba(139, 148, 158, 0.15); color: var(--text-muted); }
 
     .price-table {
       background: var(--card-highlight);
@@ -159,24 +178,39 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
-
     .price-row { display: flex; justify-content: space-between; }
     .price-row .val { font-weight: bold; }
+
+    .targets-row { display: flex; gap: 8px; font-size: 0.78rem; }
+    .target-chip { flex: 1; text-align: center; padding: 5px 4px; border-radius: 6px; background: rgba(0,0,0,0.25); color: var(--text-muted); }
+    .target-chip.hit { background: rgba(0, 242, 161, 0.12); color: var(--accent-green); border: 1px solid var(--accent-green); }
 
     .features-list {
       background: rgba(0,0,0,0.25);
       border-radius: 6px;
       padding: 8px 10px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
-
     .features-list span { color: var(--accent-gold); font-weight: bold; }
+
+    .recommendation-box {
+      background: rgba(0, 210, 255, 0.06);
+      border: 1px dashed var(--accent-cyan);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      color: var(--text);
+    }
+
+    .pnl-big { font-size: 1.05rem; font-weight: bold; }
+    .pnl-pos { color: var(--accent-green); }
+    .pnl-neg { color: var(--accent-red); }
 
     .empty-msg {
       grid-column: 1 / -1;
@@ -193,14 +227,16 @@
     <header>
       <div class="title-box">
         <h1>رادار معاملات فیوچرز <span class="pulse-dot"></span></h1>
+        <span style="font-size:0.8rem;color:var(--text-muted);">🛡️ موتور آرامش — رصد مادام‌العمر تا اتمام تارگت‌ها یا حد ضرر</span>
       </div>
-      <div style="font-size: 0.85rem; color: var(--text-muted);" id="sync-status">در حال همگام‌سازی مستقیم با گیت‌هاب...</div>
+      <div style="font-size: 0.85rem; color: var(--text-muted);" id="sync-status">در حال همگام‌سازی...</div>
     </header>
 
     <div class="controls-bar">
       <div>
-        <button class="filter-btn active" id="btn-all" onclick="setFilter('ALL')">نمایش همه</button>
-        <button class="filter-btn" id="btn-new" onclick="setFilter('NEW_ENGINE')">🛡️ فقط موتور جدید (ضد دستکاری)</button>
+        <button class="filter-btn active" id="btn-active" onclick="setTab('ACTIVE')">⚡ فعال (در مسیر تارگت)</button>
+        <button class="filter-btn" id="btn-closed" onclick="setTab('CLOSED')">🏁 بسته‌شده (نتیجه‌دار)</button>
+        <button class="filter-btn" id="btn-all" onclick="setTab('ALL')">نمایش همه</button>
       </div>
       <div style="font-size: 0.8rem; color: var(--text-muted);">
         به‌روزرسانی بعدی: <span id="countdown" style="color: var(--accent-cyan); font-weight: bold;">10</span> ثانیه
@@ -217,46 +253,242 @@
         <span class="value" id="btc-change">...</span>
       </div>
       <div class="stat-card">
+        <span class="label">وین‌ریت کل (موفق/ناموفق)</span>
+        <span class="value" id="total-winrate">...</span>
+      </div>
+      <div class="stat-card">
+        <span class="label">مجموع بازدهی (R خالص)</span>
+        <span class="value" id="total-r">...</span>
+      </div>
+      <div class="stat-card">
         <span class="label">سیگنال‌های فعال</span>
         <span class="value" id="active-count">0</span>
       </div>
-      <div class="stat-card">
-        <span class="label">وضعیت اتصال</span>
-        <span class="value" style="color: var(--accent-green); font-size: 1rem;">زنده (Live)</span>
-      </div>
     </div>
 
+    <div class="chart-card">
+      <h2>📊 نمودار وین‌ریت روزانه (۱۴ روز اخیر — بر اساس وقت تهران)</h2>
+      <div id="daily-chart"><div class="empty-mini">در حال دریافت آمار روزانه...</div></div>
+    </div>
+
+    <div class="section-title" id="list-title">⚡ سیگنال‌های فعال (تا اتمام تارگت‌ها یا حد ضرر در لیست می‌مانند)</div>
     <div class="signals-grid" id="signals-container">
       <div class="empty-msg">در حال بررسی داده‌ها...</div>
     </div>
   </div>
 
   <script>
-    let currentFilter = 'ALL';
+    let currentTab = 'ACTIVE';
     let countdownVal = 10;
+    let globalData = {};
 
-    function setFilter(type) {
-      currentFilter = type;
-      document.getElementById('btn-all').classList.toggle('active', type === 'ALL');
-      document.getElementById('btn-new').classList.toggle('active', type === 'NEW_ENGINE');
+    function setTab(tab) {
+      currentTab = tab;
+      document.getElementById('btn-active').classList.toggle('active', tab === 'ACTIVE');
+      document.getElementById('btn-closed').classList.toggle('active', tab === 'CLOSED');
+      document.getElementById('btn-all').classList.toggle('active', tab === 'ALL');
       render();
     }
 
     function formatNum(n) {
-      if (!n || isNaN(n)) return '-';
+      if (n === undefined || n === null || isNaN(n)) return '-';
       const num = Number(n);
       return num >= 100 ? num.toFixed(2) : (num >= 1 ? num.toFixed(3) : num.toFixed(5));
     }
 
-    let globalData = { signals: [], activeSignals: [], btcRegime: {} };
+    const EXIT_REASON_FA = {
+      STOP_LOSS: '❌ حد ضرر',
+      RISK_FREE_BE_EXIT: '🛡️ سربه‌سر بعد تارگت ۱',
+      RUNNER_TRAIL_EXIT: '🏃 خروج تریلینگ رانر',
+      RUNNER_EXITED_AFTER_ALL_TARGETS: '🏆 اتمام همه تارگت‌ها + رانر',
+      EXPIRED_STAGNANT: '⏳ راکد/منقضی',
+      EXPIRED_NO_ENTRY: '⌛ بدون ورود (خنثی)',
+      MISSED_ENTRY_FULL_TARGET: '🕊️ پرواز کامل بدون ورود (موفق)',
+      MISSED_ENTRY_REVERSED: '🕊️↩️ پرواز سپس برگشت',
+      MISSED_ENTRY_LOSS: '❌ پرواز ناموفق (جهت اشتباه)'
+    };
 
-    // سیستم ضد کش و بارگذاری مستقیم از گیت‌هاب
+    function normalizeActive(s) {
+      const isLong = s.direction === 'LONG';
+      const entry = Number(s.entryPrice);
+      const last = Number(s.lastPrice || s.entryPrice);
+      const pnl = (s.pnlPercent !== undefined && s.pnlPercent !== null)
+        ? Number(s.pnlPercent)
+        : Number((((isLong ? last - entry : entry - last) / entry) * 100).toFixed(2));
+      const nextTarget = s.nextTarget || (!s.tp1Hit ? s.tp1 : (!s.tp2Hit ? s.tp2 : s.tp3));
+      const dist = (s.distancePercent !== undefined && s.distancePercent !== null)
+        ? Number(s.distancePercent)
+        : Number((Math.abs(nextTarget - last) / last * 100).toFixed(2));
+      return {
+        ...s,
+        pnlPercent: pnl,
+        nextTarget,
+        distancePercent: dist,
+        phaseLabel: s.phaseLabel || (!s.tp1Hit ? 'در مسیر تارگت ۱' : (!s.tp2Hit ? 'ریسک‌صفر' : 'رانر فعال')),
+        recommendation: s.recommendation || 'در حال رصد لحظه‌ای؛ پیام‌های وضعیت هر ۱۵ دقیقه در تلگرام ارسال می‌شود.',
+        maxProfitR: s.maxProfitR || 0,
+        missedEntry: !!s.missedEntry,
+        btcAtSignal: s.btcAtSignal || null,
+        currentStopLoss: s.currentStopLoss || s.stopLoss
+      };
+    }
+
+    function renderDailyChart(days) {
+      const el = document.getElementById('daily-chart');
+      if (!days || !days.length) {
+        el.innerHTML = '<div class="empty-mini">هنوز سیگنالی بسته نشده؛ با اولین بسته‌شدن‌ها، نمودار روزانه ساخته می‌شود.</div>';
+        return;
+      }
+      const bars = days.map(d => {
+        const h = Math.max(4, Math.round((d.winRate / 100) * 110));
+        const color = d.winRate >= 50 ? 'var(--accent-green)' : 'var(--accent-red)';
+        return `
+          <div class="chart-col">
+            <div class="chart-bar-wrap"><div class="chart-bar" style="height:${h}px;background:${color}"></div></div>
+            <div class="chart-val">${d.winRate}%</div>
+            <div class="chart-day">${d.date.slice(5)}</div>
+            <div class="chart-sub">✅${d.wins} ❌${d.losses} ${d.totalR > 0 ? '+' : ''}${d.totalR}R</div>
+          </div>
+        `;
+      }).join('');
+      el.innerHTML = `<div class="chart-row">${bars}</div>`;
+    }
+
+    function renderActiveCard(s) {
+      const sig = normalizeActive(s);
+      const isLong = sig.direction === 'LONG';
+      const pnlClass = sig.pnlPercent >= 0 ? 'pnl-pos' : 'pnl-neg';
+      const crown = (sig.vipScore === 5 || sig.isCrownVip) ? '👑 الماس ۵/۵' : '⭐ نقره‌ای ۴/۵';
+      const btcInfo = sig.btcAtSignal
+        ? `🪙 BTC هنگام سیگنال: ${sig.btcAtSignal.trend} (${sig.btcAtSignal.change6h > 0 ? '+' : ''}${sig.btcAtSignal.change6h}%)`
+        : '';
+
+      return `
+        <div class="signal-card ${sig.direction} new-engine">
+          <div class="card-top">
+            <div>
+              <div class="symbol">${sig.symbol}</div>
+              <span class="badge-engine">🛡️ موتور جدید (ضد دستکاری)</span>
+              <span class="phase-pill">${sig.phaseLabel}</span>
+            </div>
+            <div class="direction-pill ${sig.direction}">${isLong ? '🟢 لانگ (کف)' : '🔴 شورت (سقف)'}</div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="pnl-big ${pnlClass}">${sig.pnlPercent >= 0 ? '+' : ''}${sig.pnlPercent}%</span>
+            <span style="font-size:0.8rem;color:var(--text-muted);">${crown}</span>
+          </div>
+
+          <div class="targets-row">
+            <div class="target-chip ${sig.tp1Hit ? 'hit' : ''}">TP1 ${sig.tp1Hit ? '✅' : '⬜'}</div>
+            <div class="target-chip ${sig.tp2Hit ? 'hit' : ''}">TP2 ${sig.tp2Hit ? '✅' : '⬜'}</div>
+            <div class="target-chip ${sig.tp3Hit ? 'hit' : ''}">TP3 ${sig.tp3Hit ? '✅' : '⬜'}</div>
+          </div>
+
+          <div class="price-table">
+            <div class="price-row"><span>قیمت لحظه‌ای:</span><span class="val">${formatNum(sig.lastPrice)}</span></div>
+            <div class="price-row"><span>ورود:</span><span class="val">${formatNum(sig.entryPrice)}</span></div>
+            <div class="price-row" style="color:var(--accent-red);"><span>استاپ فعلی:</span><span class="val">${formatNum(sig.currentStopLoss)} (${sig.slPercent || '-'}%)</span></div>
+            <div class="price-row" style="color:var(--accent-cyan);"><span>تارگت بعدی:</span><span class="val">${formatNum(sig.nextTarget)} (فاصله ${sig.distancePercent}%)</span></div>
+            <div class="price-row" style="color:var(--accent-gold);"><span>بیشینه سود مسیر:</span><span class="val">${sig.maxProfitR}R</span></div>
+          </div>
+
+          ${sig.missedEntry ? '<div class="features-list"><span>🕊️ پرواز:</span> ورود لمس نشد اما حرکت در جهت سیگنال است — برای سنجش کیفیت منطق رصد می‌شود.</div>' : ''}
+
+          <div class="recommendation-box">👥 <b>توصیه:</b> ${sig.recommendation}</div>
+
+          <div class="features-list">
+            <div>▫️ شتاب حجم: <span>${sig.volumeMultiplier || '1.7'}x میانگین</span></div>
+            <div>▫️ برتری بر BTC: <span>${sig.relativeBtc !== undefined && sig.relativeBtc !== null ? (sig.relativeBtc > 0 ? '+' : '') + sig.relativeBtc + '%' : '-'}</span></div>
+            ${btcInfo ? `<div>${btcInfo}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderClosedCard(s) {
+      const isLong = s.direction === 'LONG';
+      const r = s.realizedR || 0;
+      const result = r > 0 ? 'WIN' : (r < 0 ? 'LOSS' : 'NEUTRAL');
+      const resultFa = r > 0 ? '✅ موفق' : (r < 0 ? '❌ ناموفق' : '⚪ خنثی');
+      const reasonFa = EXIT_REASON_FA[s.exitReason] || s.exitReason;
+      const btcInfo = s.btcAtSignal ? `🪙 BTC هنگام سیگنال: ${s.btcAtSignal.trend}` : '';
+
+      return `
+        <div class="signal-card ${result}">
+          <div class="card-top">
+            <div>
+              <div class="symbol">${s.symbol}</div>
+              <span class="phase-pill">${reasonFa}</span>
+            </div>
+            <div class="result-pill ${result}">${resultFa}</div>
+          </div>
+          <div class="price-table">
+            <div class="price-row"><span>جهت:</span><span class="val">${isLong ? '🟢 لانگ' : '🔴 شورت'}</span></div>
+            <div class="price-row"><span>ورود:</span><span class="val">${formatNum(s.entryPrice)}</span></div>
+            <div class="price-row"><span>خروج:</span><span class="val">${formatNum(s.exitPrice)}</span></div>
+            <div class="price-row" style="color:${r >= 0 ? 'var(--accent-green)' : 'var(--accent-red)'};">
+              <span>بازدهی نهایی:</span><span class="val">${r > 0 ? '+' : ''}${r}R</span>
+            </div>
+            <div class="price-row" style="color:var(--accent-gold);"><span>بیشینه سود مسیر:</span><span class="val">${s.maxProfitR || 0}R</span></div>
+            <div class="price-row"><span>تارگت‌های زده‌شده:</span><span class="val">${[s.tp1Hit ? '۱✅' : '۱⬜', s.tp2Hit ? '۲✅' : '۲⬜', s.tp3Hit ? '۳✅' : '۳⬜'].join(' ')}</span></div>
+          </div>
+          ${btcInfo ? `<div class="features-list"><div>${btcInfo}</div></div>` : ''}
+        </div>
+      `;
+    }
+
+    function render() {
+      const btc = globalData.btcRegime || {};
+      document.getElementById('btc-regime').textContent = btc.trend || 'RANGE';
+      document.getElementById('btc-regime').style.color = btc.trend === 'BULLISH' ? 'var(--accent-green)' : (btc.trend === 'BEARISH' ? 'var(--accent-red)' : 'var(--accent-cyan)');
+      document.getElementById('btc-change').textContent = (btc.change6h !== undefined ? (btc.change6h > 0 ? '+' : '') + btc.change6h + '%' : '0%');
+      document.getElementById('btc-change').style.color = (btc.change6h >= 0) ? 'var(--accent-green)' : 'var(--accent-red)';
+
+      const totals = globalData.totals || { winRate: 0, totalR: 0, wins: 0, losses: 0 };
+      document.getElementById('total-winrate').textContent = `${totals.winRate}% (✅${totals.wins} ❌${totals.losses})`;
+      const totalR = totals.totalR || 0;
+      const totalREl = document.getElementById('total-r');
+      totalREl.textContent = `${totalR > 0 ? '+' : ''}${totalR}R`;
+      totalREl.style.color = totalR >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+
+      renderDailyChart(globalData.dailyPerformance || []);
+
+      const activeList = (globalData.activeSignals || []).map(normalizeActive);
+      const closedList = globalData.closedSignals || [];
+      document.getElementById('active-count').textContent = activeList.length;
+
+      const container = document.getElementById('signals-container');
+      const titleEl = document.getElementById('list-title');
+
+      let list = [];
+      if (currentTab === 'ACTIVE') {
+        titleEl.textContent = '⚡ سیگنال‌های فعال (تا اتمام تارگت‌ها یا حد ضرر در لیست می‌مانند)';
+        list = activeList.map(renderActiveCard);
+      } else if (currentTab === 'CLOSED') {
+        titleEl.textContent = '🏁 سیگنال‌های بسته‌شده (نتایج و دلایل خروج)';
+        list = closedList.map(renderClosedCard);
+      } else {
+        titleEl.textContent = '📋 همه سیگنال‌ها (فعال + بسته‌شده)';
+        list = [...activeList.map(renderActiveCard), ...closedList.map(renderClosedCard)];
+      }
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="empty-msg">
+            <h3>هیچ سیگنالی در این بخش نیست</h3>
+            <p style="margin-top: 8px;">موتور آرامش تا پاکسازی کامل کلک‌ها و تایید شتاب صبر می‌کند. سیگنال‌های فعال تا پایان مسیر (تارگت‌ها یا حد ضرر) در لیست می‌مانند.</p>
+          </div>
+        `;
+        return;
+      }
+      container.innerHTML = list.join('');
+    }
+
     async function fetchFreshData() {
       const timestamp = Date.now();
       const urls = [
-        // ۱. منبع مستقیم خام گیت‌هاب (به محض پوش شدن آپدیت است)
         `https://raw.githubusercontent.com/alirostami2010/multi-exchange-volume-scanner/main/data/latest-scan.json?v=${timestamp}`,
-        // ۲. منبع محلی
         `data/latest-scan.json?v=${timestamp}`
       ];
 
@@ -264,102 +496,15 @@
         try {
           const res = await fetch(url, { cache: 'no-store' });
           if (res.ok) {
-            const data = await res.json();
-            globalData = data;
+            globalData = await res.json();
             document.getElementById('sync-status').textContent = 'همگام‌سازی لحظه‌ای: ' + new Date().toLocaleTimeString('fa-IR');
             render();
             return;
           }
-        } catch (e) {}
+        } catch (e) { /* منبع بعدی */ }
       }
     }
 
-    function render() {
-      const btc = globalData.btcRegime || {};
-      document.getElementById('btc-regime').textContent = btc.trend || 'RANGE';
-      document.getElementById('btc-regime').style.color = btc.trend === 'BULLISH' ? 'var(--accent-green)' : (btc.trend === 'BEARISH' ? 'var(--accent-red)' : 'var(--accent-cyan)');
-      document.getElementById('btc-change').textContent = (btc.change6h ? (btc.change6h > 0 ? `+${btc.change6h}%` : `${btc.change6h}%`) : '0%');
-
-      // ترکیب سیگنال‌های فعال و اسکن‌شده بدون تکرار
-      const activeList = globalData.activeSignals || [];
-      const scanList = globalData.signals || [];
-      const combined = [...activeList];
-
-      for (const s of scanList) {
-        if (!combined.some(item => item.symbol === s.symbol)) {
-          combined.push(s);
-        }
-      }
-
-      document.getElementById('active-count').textContent = combined.length;
-
-      let filtered = combined;
-      if (currentFilter === 'NEW_ENGINE') {
-        filtered = combined.filter(s => s.pattern === 'MANIPULATION_CLEARED_REVERSAL' || s.vipScore >= 4 || s.relativeBtc !== undefined);
-      }
-
-      const container = document.getElementById('signals-container');
-      if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="empty-msg">
-            <h3>هیچ سیگنالی در این فیلتر وجود ندارد</h3>
-            <p style="margin-top: 8px;">موتور آرامش تا پاکسازی کامل کلک‌های بازار و تایید شتاب صبر می‌کند.</p>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = filtered.map(sig => {
-        const isLong = sig.direction === 'LONG';
-        const isNewEngine = sig.pattern === 'MANIPULATION_CLEARED_REVERSAL' || sig.relativeBtc !== undefined;
-        const sl = sig.currentStopLoss || sig.stopLoss;
-
-        return `
-          <div class="signal-card ${isNewEngine ? 'new-engine' : ''}">
-            <div class="card-top">
-              <div>
-                <div class="symbol">${sig.symbol}</div>
-                ${isNewEngine ? '<span class="badge-engine">🛡️ موتور جدید (ضد دستکاری)</span>' : '<span style="font-size:0.75rem; color:var(--text-muted)">موتور کلاسیک</span>'}
-              </div>
-              <div class="direction-pill ${sig.direction}">${isLong ? '🟢 لانگ (کف)' : '🔴 شورت (سقف)'}</div>
-            </div>
-
-            <div class="price-table">
-              <div class="price-row">
-                <span>قیمت ورود:</span>
-                <span class="val">${formatNum(sig.entryPrice)}</span>
-              </div>
-              <div class="price-row" style="color: var(--accent-red);">
-                <span>حد ضرر (${sig.slPercent || '-'}%):</span>
-                <span class="val">${formatNum(sl)}</span>
-              </div>
-              <div class="price-row" style="color: var(--accent-green);">
-                <span>تارگت ۱ (ریسک‌صفر):</span>
-                <span class="val">${formatNum(sig.tp1)}</span>
-              </div>
-              <div class="price-row" style="color: var(--accent-cyan);">
-                <span>تارگت ۲ (ذخیره سود):</span>
-                <span class="val">${formatNum(sig.tp2)}</span>
-              </div>
-              <div class="price-row" style="color: #c77dff;">
-                <span>تارگت ۳ (رانر روند):</span>
-                <span class="val">${formatNum(sig.tp3)}</span>
-              </div>
-            </div>
-
-            ${isNewEngine ? `
-              <div class="features-list">
-                <div>▫️ تله دستکاری: <span>پاکسازی شد (استاپ خرد زده شد)</span></div>
-                <div>▫️ شتاب حجم: <span>${sig.volumeMultiplier || '1.7'}x میانگین</span></div>
-                <div>▫️ قدرت در برابر BTC: <span>${sig.relativeBtc ? (sig.relativeBtc > 0 ? `+${sig.relativeBtc}%` : `${sig.relativeBtc}%`) : '+0%'}</span></div>
-              </div>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
-    }
-
-    // تایمر معکوس ۱۰ ثانیه‌ای
     setInterval(() => {
       countdownVal--;
       if (countdownVal <= 0) {
