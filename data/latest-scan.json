@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-03T12:19:32.057Z",
+  "updatedAt": "2026-12-03T12:23:09.348Z",
   "success": true,
   "strategyVersion": "gate-structural-reversal-v2",
   "marketRegime": "BEARISH",
@@ -15,17 +15,17 @@
     "scanned": 147,
     "success": 146,
     "failed": 1,
-    "candidates": 1,
-    "longCandidates": 1,
+    "candidates": 4,
+    "longCandidates": 4,
     "shortCandidates": 0,
-    "strongVsBtc": 1,
-    "durationMs": 54357,
-    "newSignalsSent": 1,
+    "strongVsBtc": 4,
+    "durationMs": 54163,
+    "newSignalsSent": 3,
     "liveRadarUpdatesSent": 0,
-    "trackedRecords": 994,
+    "trackedRecords": 997,
     "candidateSkips": {
       "staleOrExpired": 0,
-      "registerDenied": 0,
+      "registerDenied": 1,
       "telegramNotConfigured": 0,
       "deliveryUnknown": 0,
       "notSent": 0
@@ -33,8 +33,8 @@
   },
   "rankedCandidates": [
     {
-      "symbol": "NEAR_USDT",
-      "contract": "NEAR_USDT",
+      "symbol": "USELESS_USDT",
+      "contract": "USELESS_USDT",
       "side": "LONG",
       "setup": "STRUCTURAL_BOUNCE",
       "stage": "STRUCTURAL_ENTRY",
@@ -42,73 +42,313 @@
       "strategyVersion": "gate-structural-reversal-v2",
       "status": "LONG_ENTRY",
       "statusLabel": "🟣 ساختاری | LONG | جهش از کف حمایتی",
-      "price": 3.1095,
-      "lastCheckedPrice": 3.1095,
-      "priceCheckedAt": "2026-12-03T12:19:31.460Z",
-      "entryLow": 3.10794525,
-      "entryHigh": 3.11105475,
-      "referenceEntry": 3.11105475,
+      "price": 0.09147,
+      "lastCheckedPrice": 0.09147,
+      "priceCheckedAt": "2026-12-03T12:23:08.215Z",
+      "entryLow": 0.09142426499999999,
+      "entryHigh": 0.091515735,
+      "referenceEntry": 0.091515735,
       "entry": {
-        "low": 3.10794525,
-        "high": 3.11105475,
-        "price": 3.1095
+        "low": 0.09142426499999999,
+        "high": 0.091515735,
+        "price": 0.09147
       },
-      "stopLoss": 3.059175430741496,
-      "stopLossPct": -1.67,
-      "tp1": 3.147,
-      "tp2": 3.1677517277034015,
-      "tp3": 3.3092,
+      "stopLoss": 0.08876773136102364,
+      "stopLossPct": -3,
+      "tp1": 0.09426,
+      "tp2": 0.09766,
+      "tp3": 0.09875920145559054,
       "takeProfits": [
         {
           "level": 1,
-          "price": 3.147,
-          "zoneLow": 3.147,
-          "zoneHigh": 3.147,
+          "price": 0.09426,
+          "zoneLow": 0.09426,
+          "zoneHigh": 0.09426,
           "source": "STRUCTURAL_PIVOT",
-          "pct": 1.16,
-          "rrNet": 0.53
-        },
-        {
-          "level": 2,
-          "price": 3.1677517277034015,
-          "zoneLow": 3.1677517277034015,
-          "zoneHigh": 3.1677517277034015,
-          "source": "STRUCTURAL_PIVOT",
-          "pct": 1.82,
+          "pct": 3,
           "rrNet": 0.89
         },
         {
-          "level": 3,
-          "price": 3.3092,
-          "zoneLow": 3.3092,
-          "zoneHigh": 3.3092,
+          "level": 2,
+          "price": 0.09766,
+          "zoneLow": 0.09766,
+          "zoneHigh": 0.09766,
           "source": "STRUCTURAL_PIVOT",
-          "pct": 6.37,
-          "rrNet": 3.35
+          "pct": 6.71,
+          "rrNet": 2.05
+        },
+        {
+          "level": 3,
+          "price": 0.09875920145559054,
+          "zoneLow": 0.09875920145559054,
+          "zoneHigh": 0.09875920145559054,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 7.91,
+          "rrNet": 2.43
         }
       ],
-      "riskRewardToTp1": 0.53,
-      "riskRewardToTp2": 0.89,
-      "rr": 0.89,
-      "pivotPrice": 3.0765,
-      "pivotScore": 75,
-      "pivotTime": "2026-12-02T03:00:00.000Z",
-      "atr1h": 0.08662284629251817,
-      "volumeRatio5m": 4.11,
-      "coinChange6hPct": 1.2,
-      "relativeToBtc6hPct": 8.76,
+      "riskRewardToTp1": 0.89,
+      "riskRewardToTp2": 2.05,
+      "rr": 2.05,
+      "pivotPrice": 0.08954,
+      "pivotScore": 85,
+      "pivotTime": "2026-12-02T11:00:00.000Z",
+      "atr1h": 0.0038613431948817216,
+      "volumeRatio5m": 3.66,
+      "coinChange6hPct": -5.81,
+      "relativeToBtc6hPct": 1.75,
       "strengthVsBtc": "💪 بسیار قوی‌تر از BTC",
-      "quoteVolume24h": 18369670,
-      "change24h": -0.9,
-      "triggerCandleTime": "2026-12-03T12:10:00.000Z",
-      "analyzedAt": "2026-12-03T12:19:31.460Z",
-      "validUntil": "2026-12-03T12:31:31.460Z",
+      "quoteVolume24h": 3387746,
+      "change24h": -0.23,
+      "triggerCandleTime": "2026-12-03T12:15:00.000Z",
+      "analyzedAt": "2026-12-03T12:23:08.215Z",
+      "validUntil": "2026-12-03T12:35:08.215Z",
       "reasons": [
         "🟣 ساختار: جهش از کف حمایتی",
-        "سطح کلیدی: 3.0765 (امتیاز 75)",
-        "حد ضرر ساختاری: 3.059175 (1.67%)",
-        "قدرت vs BTC: 💪 بسیار قوی‌تر از BTC (8.76%)",
-        "حجم ۵دقیقه: 4.11x"
+        "سطح کلیدی: 0.08954 (امتیاز 85)",
+        "حد ضرر ساختاری: 0.088768 (3%)",
+        "قدرت vs BTC: 💪 بسیار قوی‌تر از BTC (1.75%)",
+        "حجم ۵دقیقه: 3.66x"
+      ],
+      "riskNote": "شکار سقف/کف ساختاری با حد ضرر محافظتی.",
+      "score": 85,
+      "rankScore": 95,
+      "grade": "A+",
+      "entryChecklist": {
+        "passedCount": 4,
+        "totalCount": 5,
+        "matchPct": 80,
+        "badgeLabel": "⭐ ۴/۵",
+        "items": [
+          {
+            "passed": false,
+            "label": "هم‌سویی با روند BTC"
+          },
+          {
+            "passed": true,
+            "label": "تأیید ستاپ ساختاری"
+          },
+          {
+            "passed": true,
+            "label": "امتیاز اعتبار بالای ۶۵"
+          },
+          {
+            "passed": true,
+            "label": "حد ضرر بهینه (۰.۸ تا ۵٪)"
+          },
+          {
+            "passed": true,
+            "label": "قدرت نسبی در برابر BTC"
+          }
+        ]
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "نزولی",
+        "change1hPct": -0.76,
+        "change6hPct": -7.56,
+        "lastClosedHourEndUtc": "2026-12-03T12:00:00.000Z",
+        "nextMoveForecast": "رصد جریان نقدینگی و ساختار BTC."
+      },
+      "rank": 1
+    },
+    {
+      "symbol": "SOXL_USDT",
+      "contract": "SOXL_USDT",
+      "side": "LONG",
+      "setup": "STRUCTURAL_BOUNCE",
+      "stage": "STRUCTURAL_ENTRY",
+      "signalType": "STRUCTURAL",
+      "strategyVersion": "gate-structural-reversal-v2",
+      "status": "LONG_ENTRY",
+      "statusLabel": "🟣 ساختاری | LONG | جهش از کف حمایتی",
+      "price": 40.62,
+      "lastCheckedPrice": 40.62,
+      "priceCheckedAt": "2026-12-03T12:23:08.215Z",
+      "entryLow": 40.599689999999995,
+      "entryHigh": 40.64031,
+      "referenceEntry": 40.64031,
+      "entry": {
+        "low": 40.599689999999995,
+        "high": 40.64031,
+        "price": 40.62
+      },
+      "stopLoss": 40.05647853181749,
+      "stopLossPct": -1.44,
+      "tp1": 43.030940499227334,
+      "tp2": 44.62,
+      "tp3": 46.48,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 43.030940499227334,
+          "zoneLow": 43.030940499227334,
+          "zoneHigh": 43.030940499227334,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 5.88,
+          "rrNet": 3.53
+        },
+        {
+          "level": 2,
+          "price": 44.62,
+          "zoneLow": 44.62,
+          "zoneHigh": 44.62,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 9.79,
+          "rrNet": 5.95
+        },
+        {
+          "level": 3,
+          "price": 46.48,
+          "zoneLow": 46.48,
+          "zoneHigh": 46.48,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 14.37,
+          "rrNet": 8.78
+        }
+      ],
+      "riskRewardToTp1": 3.53,
+      "riskRewardToTp2": 5.95,
+      "rr": 5.95,
+      "pivotPrice": 40.35,
+      "pivotScore": 80,
+      "pivotTime": "2026-12-02T15:00:00.000Z",
+      "atr1h": 1.4676073409125554,
+      "volumeRatio5m": 1.32,
+      "coinChange6hPct": -7.26,
+      "relativeToBtc6hPct": 0.3,
+      "strengthVsBtc": "📈 قوی‌تر از BTC",
+      "quoteVolume24h": 595048147,
+      "change24h": -3.97,
+      "triggerCandleTime": "2026-12-03T12:15:00.000Z",
+      "analyzedAt": "2026-12-03T12:23:08.215Z",
+      "validUntil": "2026-12-03T12:35:08.215Z",
+      "reasons": [
+        "🟣 ساختار: جهش از کف حمایتی",
+        "سطح کلیدی: 40.35 (امتیاز 80)",
+        "حد ضرر ساختاری: 40.056479 (1.44%)",
+        "قدرت vs BTC: 📈 قوی‌تر از BTC (0.3%)",
+        "حجم ۵دقیقه: 1.32x"
+      ],
+      "riskNote": "شکار سقف/کف ساختاری با حد ضرر محافظتی.",
+      "score": 80,
+      "rankScore": 90,
+      "grade": "A+",
+      "entryChecklist": {
+        "passedCount": 3,
+        "totalCount": 5,
+        "matchPct": 60,
+        "badgeLabel": "✅ 3/۵",
+        "items": [
+          {
+            "passed": false,
+            "label": "هم‌سویی با روند BTC"
+          },
+          {
+            "passed": true,
+            "label": "تأیید ستاپ ساختاری"
+          },
+          {
+            "passed": true,
+            "label": "امتیاز اعتبار بالای ۶۵"
+          },
+          {
+            "passed": true,
+            "label": "حد ضرر بهینه (۰.۸ تا ۵٪)"
+          },
+          {
+            "passed": false,
+            "label": "قدرت نسبی در برابر BTC"
+          }
+        ]
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "نزولی",
+        "change1hPct": -0.76,
+        "change6hPct": -7.56,
+        "lastClosedHourEndUtc": "2026-12-03T12:00:00.000Z",
+        "nextMoveForecast": "رصد جریان نقدینگی و ساختار BTC."
+      },
+      "rank": 2
+    },
+    {
+      "symbol": "H_USDT",
+      "contract": "H_USDT",
+      "side": "LONG",
+      "setup": "STRUCTURAL_BOUNCE",
+      "stage": "STRUCTURAL_ENTRY",
+      "signalType": "STRUCTURAL",
+      "strategyVersion": "gate-structural-reversal-v2",
+      "status": "LONG_ENTRY",
+      "statusLabel": "🟣 ساختاری | LONG | جهش از کف حمایتی",
+      "price": 0.0066,
+      "lastCheckedPrice": 0.0066,
+      "priceCheckedAt": "2026-12-03T12:23:08.215Z",
+      "entryLow": 0.0065967,
+      "entryHigh": 0.0066033,
+      "referenceEntry": 0.0066033,
+      "entry": {
+        "low": 0.0065967,
+        "high": 0.0066033,
+        "price": 0.0066
+      },
+      "stopLoss": 0.006306160249662178,
+      "stopLossPct": -4.5,
+      "tp1": 0.00758,
+      "tp2": 0.00783,
+      "tp3": 0.008267282601891805,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 0.00758,
+          "zoneLow": 0.00758,
+          "zoneHigh": 0.00758,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 14.79,
+          "rrNet": 3.12
+        },
+        {
+          "level": 2,
+          "price": 0.00783,
+          "zoneLow": 0.00783,
+          "zoneHigh": 0.00783,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 18.58,
+          "rrNet": 3.93
+        },
+        {
+          "level": 3,
+          "price": 0.008267282601891805,
+          "zoneLow": 0.008267282601891805,
+          "zoneHigh": 0.008267282601891805,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 25.2,
+          "rrNet": 5.35
+        }
+      ],
+      "riskRewardToTp1": 3.12,
+      "riskRewardToTp2": 3.93,
+      "rr": 3.93,
+      "pivotPrice": 0.00638,
+      "pivotScore": 75,
+      "pivotTime": "2026-12-02T11:00:00.000Z",
+      "atr1h": 0.00036919875168911026,
+      "volumeRatio5m": 2.21,
+      "coinChange6hPct": -1.81,
+      "relativeToBtc6hPct": 5.75,
+      "strengthVsBtc": "💪 بسیار قوی‌تر از BTC",
+      "quoteVolume24h": 8286232,
+      "change24h": -2.37,
+      "triggerCandleTime": "2026-12-03T12:15:00.000Z",
+      "analyzedAt": "2026-12-03T12:23:08.215Z",
+      "validUntil": "2026-12-03T12:35:08.215Z",
+      "reasons": [
+        "🟣 ساختار: جهش از کف حمایتی",
+        "سطح کلیدی: 0.00638 (امتیاز 75)",
+        "حد ضرر ساختاری: 0.006306 (4.5%)",
+        "قدرت vs BTC: 💪 بسیار قوی‌تر از BTC (5.75%)",
+        "حجم ۵دقیقه: 2.21x"
       ],
       "riskNote": "شکار سقف/کف ساختاری با حد ضرر محافظتی.",
       "score": 75,
@@ -150,7 +390,127 @@
         "lastClosedHourEndUtc": "2026-12-03T12:00:00.000Z",
         "nextMoveForecast": "رصد جریان نقدینگی و ساختار BTC."
       },
-      "rank": 1
+      "rank": 3
+    },
+    {
+      "symbol": "SAHARA_USDT",
+      "contract": "SAHARA_USDT",
+      "side": "LONG",
+      "setup": "STRUCTURAL_BOUNCE",
+      "stage": "STRUCTURAL_ENTRY",
+      "signalType": "STRUCTURAL",
+      "strategyVersion": "gate-structural-reversal-v2",
+      "status": "LONG_ENTRY",
+      "statusLabel": "🟣 ساختاری | LONG | جهش از کف حمایتی",
+      "price": 0.00442,
+      "lastCheckedPrice": 0.00442,
+      "priceCheckedAt": "2026-12-03T12:23:08.215Z",
+      "entryLow": 0.00441779,
+      "entryHigh": 0.00442221,
+      "referenceEntry": 0.00442221,
+      "entry": {
+        "low": 0.00441779,
+        "high": 0.00442221,
+        "price": 0.00442
+      },
+      "stopLoss": 0.004349596207966178,
+      "stopLossPct": -1.64,
+      "tp1": 0.0046,
+      "tp2": 0.004629045516813529,
+      "tp3": 0.00549,
+      "takeProfits": [
+        {
+          "level": 1,
+          "price": 0.0046,
+          "zoneLow": 0.0046,
+          "zoneHigh": 0.0046,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 4.02,
+          "rrNet": 2.11
+        },
+        {
+          "level": 2,
+          "price": 0.004629045516813529,
+          "zoneLow": 0.004629045516813529,
+          "zoneHigh": 0.004629045516813529,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 4.68,
+          "rrNet": 2.47
+        },
+        {
+          "level": 3,
+          "price": 0.00549,
+          "zoneLow": 0.00549,
+          "zoneHigh": 0.00549,
+          "source": "STRUCTURAL_PIVOT",
+          "pct": 24.15,
+          "rrNet": 13.15
+        }
+      ],
+      "riskRewardToTp1": 2.11,
+      "riskRewardToTp2": 2.47,
+      "rr": 2.47,
+      "pivotPrice": 0.00439,
+      "pivotScore": 75,
+      "pivotTime": "2026-12-02T11:00:00.000Z",
+      "atr1h": 0.0002020189601691109,
+      "volumeRatio5m": 2.51,
+      "coinChange6hPct": -7.02,
+      "relativeToBtc6hPct": 0.54,
+      "strengthVsBtc": "📈 قوی‌تر از BTC",
+      "quoteVolume24h": 3941555,
+      "change24h": -0.45,
+      "triggerCandleTime": "2026-12-03T12:15:00.000Z",
+      "analyzedAt": "2026-12-03T12:23:08.215Z",
+      "validUntil": "2026-12-03T12:35:08.215Z",
+      "reasons": [
+        "🟣 ساختار: جهش از کف حمایتی",
+        "سطح کلیدی: 0.00439 (امتیاز 75)",
+        "حد ضرر ساختاری: 0.00435 (1.64%)",
+        "قدرت vs BTC: 📈 قوی‌تر از BTC (0.54%)",
+        "حجم ۵دقیقه: 2.51x"
+      ],
+      "riskNote": "شکار سقف/کف ساختاری با حد ضرر محافظتی.",
+      "score": 75,
+      "rankScore": 85,
+      "grade": "A",
+      "entryChecklist": {
+        "passedCount": 4,
+        "totalCount": 5,
+        "matchPct": 80,
+        "badgeLabel": "⭐ ۴/۵",
+        "items": [
+          {
+            "passed": false,
+            "label": "هم‌سویی با روند BTC"
+          },
+          {
+            "passed": true,
+            "label": "تأیید ستاپ ساختاری"
+          },
+          {
+            "passed": true,
+            "label": "امتیاز اعتبار بالای ۶۵"
+          },
+          {
+            "passed": true,
+            "label": "حد ضرر بهینه (۰.۸ تا ۵٪)"
+          },
+          {
+            "passed": true,
+            "label": "قدرت نسبی در برابر BTC"
+          }
+        ]
+      },
+      "btcIntel": {
+        "regime": "BEARISH",
+        "regimeFa": "نزولی",
+        "change1hPct": -0.76,
+        "change6hPct": -7.56,
+        "lastClosedHourEndUtc": "2026-12-03T12:00:00.000Z",
+        "nextMoveForecast": "رصد جریان نقدینگی و ساختار BTC."
+      },
+      "rank": 4
     }
   ],
   "filterStats": {}
