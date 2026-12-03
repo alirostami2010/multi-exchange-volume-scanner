@@ -39,29 +39,21 @@ export class SignalTracker {
         'utf8'
       );
     } catch (e) {
-      // خطا در ذخیره فایل
+      // نادیده گرفتن خطا
     }
   }
 
   registerSignals(newSignals) {
     const added = [];
     for (const sig of newSignals) {
-      // جلوگیری از ثبت تکراری ارزی که هم‌اکنون پوزیشن باز دارد
+      // جلوگیری از ثبت تکراری ارزی که پوزیشن باز دارد
       const exists = this.activeSignals.some(s => s.symbol === sig.symbol && s.status === 'OPEN');
       if (!exists && sig.vipScore >= 4) {
         const tracked = {
+          ...sig,
           id: `${sig.symbol}_${Date.now()}`,
-          symbol: sig.symbol,
-          direction: sig.direction,
-          entryPrice: sig.entryPrice,
           originalStopLoss: sig.stopLoss,
           currentStopLoss: sig.stopLoss,
-          tp1: sig.tp1,
-          tp2: sig.tp2,
-          tp3: sig.tp3,
-          slPercent: sig.slPercent,
-          vipScore: sig.vipScore,
-          relativeBtc: sig.relativeBtc,
           status: 'OPEN',
           tp1Hit: false,
           tp2Hit: false,
@@ -69,8 +61,7 @@ export class SignalTracker {
           highestPrice: sig.entryPrice,
           lowestPrice: sig.entryPrice,
           openedAt: Date.now(),
-          lastUpdated: Date.now(),
-          explanation: sig.explanation
+          lastUpdated: Date.now()
         };
         this.activeSignals.push(tracked);
         added.push(tracked);
@@ -80,7 +71,6 @@ export class SignalTracker {
     return added;
   }
 
-  // بررسی کندل‌های لایو برای اعمال قوانین ریسک صفر و دنبال‌کننده روند (Runner)
   async updateLiveSignals() {
     const updates = [];
 
@@ -94,7 +84,6 @@ export class SignalTracker {
         const currentCandle = candles[candles.length - 1];
         const high = Math.max(...candles.map(c => c.high));
         const low = Math.min(...candles.map(c => c.low));
-        const currentClose = currentCandle.close;
 
         signal.highestPrice = Math.max(signal.highestPrice, high);
         signal.lowestPrice = Math.min(signal.lowestPrice, low);
@@ -104,7 +93,7 @@ export class SignalTracker {
         // پایش پوزیشن لانگ (LONG)
         // -------------------------------------------------------------
         if (signal.direction === 'LONG') {
-          // ۱. لمس استاپ لاس
+          // لمس استاپ لاس
           if (low <= signal.currentStopLoss) {
             signal.status = 'CLOSED';
             signal.exitPrice = signal.currentStopLoss;
@@ -115,24 +104,22 @@ export class SignalTracker {
             continue;
           }
 
-          // ۲. رسیدن به تارگت ۱ -> بلافاصله ریسک صفر (Breakeven)
+          // رسیدن به تارگت ۱ -> ریسک صفر (Breakeven)
           if (!signal.tp1Hit && high >= signal.tp1) {
             signal.tp1Hit = true;
-            // استاپ دقیقاً روی نقطه ورود + کارمزد بسیار اندک
             signal.currentStopLoss = Number((signal.entryPrice * 1.001).toFixed(6));
             updates.push({ signal, event: 'TP1_HIT_RISK_FREE' });
           }
 
-          // ۳. رسیدن به تارگت ۲ -> فعال‌سازی حالت رانر و قفل سود روی تارگت ۱
+          // رسیدن به تارگت ۲ -> فعال‌سازی رانر و قفل سود روی تارگت ۱
           if (signal.tp1Hit && !signal.tp2Hit && high >= signal.tp2) {
             signal.tp2Hit = true;
             signal.runnerMode = true;
-            // قفل سود قطعی روی TP1
             signal.currentStopLoss = signal.tp1;
             updates.push({ signal, event: 'TP2_HIT_RUNNER_ACTIVATED' });
           }
 
-          // ۴. منطق رانر: تا وقتی کف‌های بالاتر حفظ شود، استاپ متحرک بالا می‌آید
+          // دنبال‌کننده روند (Runner Trailing)
           if (signal.runnerMode) {
             const recentSwingLow = Math.min(...candles.slice(-4, -1).map(c => c.low));
             if (recentSwingLow > signal.currentStopLoss) {
@@ -146,7 +133,7 @@ export class SignalTracker {
         // پایش پوزیشن شورت (SHORT)
         // -------------------------------------------------------------
         if (signal.direction === 'SHORT') {
-          // ۱. لمس استاپ لاس
+          // لمس استاپ لاس
           if (high >= signal.currentStopLoss) {
             signal.status = 'CLOSED';
             signal.exitPrice = signal.currentStopLoss;
@@ -157,14 +144,14 @@ export class SignalTracker {
             continue;
           }
 
-          // ۲. رسیدن به تارگت ۱ -> بلافاصله ریسک صفر (Breakeven)
+          // رسیدن به تارگت ۱ -> ریسک صفر
           if (!signal.tp1Hit && low <= signal.tp1) {
             signal.tp1Hit = true;
             signal.currentStopLoss = Number((signal.entryPrice * 0.999).toFixed(6));
             updates.push({ signal, event: 'TP1_HIT_RISK_FREE' });
           }
 
-          // ۳. رسیدن به تارگت ۲ -> فعال‌سازی حالت رانر و قفل سود روی تارگت ۱
+          // رسیدن به تارگت ۲ -> فعال‌سازی رانر
           if (signal.tp1Hit && !signal.tp2Hit && low <= signal.tp2) {
             signal.tp2Hit = true;
             signal.runnerMode = true;
@@ -172,7 +159,7 @@ export class SignalTracker {
             updates.push({ signal, event: 'TP2_HIT_RUNNER_ACTIVATED' });
           }
 
-          // ۴. منطق رانر شورت: استاپ متحرک پشت سقف‌های پایین‌تر جدید
+          // دنبال‌کننده روند شورت
           if (signal.runnerMode) {
             const recentSwingHigh = Math.max(...candles.slice(-4, -1).map(c => c.high));
             if (recentSwingHigh < signal.currentStopLoss) {
@@ -182,18 +169,17 @@ export class SignalTracker {
           }
         }
 
-        // منقضی کردن پوزیشن‌هایی که بیش از ۱۶ ساعت بدون رسیدن به TP1 درجا زده‌اند
+        // منقضی شدن معامله‌های راکد بعد از ۱۶ ساعت
         if (!signal.tp1Hit && Date.now() - signal.openedAt > 16 * 3600 * 1000) {
           signal.status = 'EXPIRED_STAGNANT';
           signal.closedAt = Date.now();
           updates.push({ signal, event: 'EXPIRED_STAGNANT' });
         }
       } catch (err) {
-        // خطا در پردازش یک نماد
+        // خطا در پایش یک نماد
       }
     }
 
-    // آرشیو کردن سیگنال‌های بسته شده
     const closed = this.activeSignals.filter(s => s.status !== 'OPEN');
     if (closed.length) {
       this.history.push(...closed);
@@ -231,7 +217,7 @@ export class SignalTracker {
       ensureDir(PERFORMANCE_FILE);
       fs.writeFileSync(PERFORMANCE_FILE, JSON.stringify(summary, null, 2), 'utf8');
     } catch (e) {
-      // نادیده گرفتن خطای آمار
+      // نادیده گرفتن خطا
     }
   }
 
