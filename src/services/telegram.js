@@ -1,5 +1,14 @@
 const TELEGRAM_API_URL = 'https://api.telegram.org';
 
+function formatCleanPrice(val) {
+  if (val === undefined || val === null || isNaN(val)) return '0';
+  const num = Number(val);
+  if (num >= 100) return num.toFixed(2);
+  if (num >= 1) return num.toFixed(3);
+  if (num >= 0.01) return num.toFixed(5);
+  return num.toFixed(7);
+}
+
 async function fetchWithRetry(url, options = {}, retries = 3, backoff = 2000) {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
@@ -47,26 +56,28 @@ export class TelegramService {
     }
   }
 
-  // ارسال سیگنال جدید با توضیحات کامل ایمنی و روانی
   async sendNewSignalAlert(sig, btcRegime) {
     const isLong = sig.direction === 'LONG';
     const icon = isLong ? '🟢 <b>سیگنال ورود لانگ (کف ساختاری)</b>' : '🔴 <b>سیگنال ورود شورت (سقف ساختاری)</b>';
     const crownBadge = sig.isCrownVip ? '👑 <b>VIP الماس (امتیاز ۵/۵)</b>' : '⭐ <b>VIP نقره‌ای (امتیاز ۴/۵)</b>';
 
+    const stopLossVal = sig.stopLoss || sig.currentStopLoss;
+    const volMul = sig.volumeMultiplier || '2.0';
+
     const msg = [
       `${crownBadge}`,
       `${icon}`,
       `📌 <b>ارز:</b> <code>${sig.symbol}</code>`,
-      `💵 <b>قیمت ورود:</b> <code>${sig.entryPrice}</code>`,
-      `🛡️ <b>حد ضرر مطمئن:</b> <code>${sig.stopLoss}</code> (فاصله: ${sig.slPercent}%)`,
+      `💵 <b>قیمت ورود:</b> <code>${formatCleanPrice(sig.entryPrice)}</code>`,
+      `🛡️ <b>حد ضرر مطمئن:</b> <code>${formatCleanPrice(stopLossVal)}</code> (فاصله: ${sig.slPercent}%)`,
       ``,
-      `🎯 <b>تارگت اول (ریسک صفر فوری):</b> <code>${sig.tp1}</code>`,
-      `🎯 <b>تارگت دوم (ذخیره سود عالی):</b> <code>${sig.tp2}</code>`,
-      `🚀 <b>تارگت سوم (فاز رانر روند):</b> <code>${sig.tp3}</code>`,
+      `🎯 <b>تارگت اول (ریسک صفر فوری):</b> <code>${formatCleanPrice(sig.tp1)}</code>`,
+      `🎯 <b>تارگت دوم (ذخیره سود عالی):</b> <code>${formatCleanPrice(sig.tp2)}</code>`,
+      `🚀 <b>تارگت سوم (فاز رانر روند):</b> <code>${formatCleanPrice(sig.tp3)}</code>`,
       ``,
       `<b>چرا این موقعیت کم‌ریسک و مطمئن است؟</b>`,
       `▫️ <b>پاکسازی کلک‌ها:</b> استاپ‌های خرد جمع‌آوری شد و تله تایید گردید.`,
-      `▫️ <b>شتاب خروج:</b> حجم ۵ دقیقه ${sig.volumeMultiplier}x برابر میانگین منفجر شد.`,
+      `▫️ <b>شتاب خروج:</b> حجم ۵ دقیقه ${volMul}x برابر میانگین منفجر شد.`,
       `▫️ <b>سپر بیت‌کوین:</b> قدرت نسبی نسبت به BTC معادل ${sig.relativeBtc}% است.`,
       `▫️ <b>وضعیت BTC:</b> روند ${btcRegime.trend} (RSI: ${btcRegime.btc15mRsi})`,
       ``,
@@ -76,7 +87,6 @@ export class TelegramService {
     await this.sendRaw(msg, false);
   }
 
-  // ارسال رادار زنده (ریسک صفر شدن یا صید سود رانر)
   async sendTrackerUpdateAlert(update) {
     const { signal, event } = update;
     let title = '';
@@ -87,7 +97,7 @@ export class TelegramService {
       body = [
         `📌 <b>ارز:</b> <code>${signal.symbol}</code> (${signal.direction})`,
         `💵 <b>سود مرحله اول کسب شد و ۴۰٪ پوزیشن سیو گردید.</b>`,
-        `🔒 <b>حد ضرر جدید:</b> به نقطه ورود منتقل شد (<code>${signal.currentStopLoss}</code>).`,
+        `🔒 <b>حد ضرر جدید:</b> به نقطه ورود منتقل شد (<code>${formatCleanPrice(signal.currentStopLoss)}</code>).`,
         `🧘 <i>اکنون با خیال کاملاً آسوده نظاره‌گر ادامه حرکت باشید!</i>`
       ].join('\n');
     } else if (event === 'TP2_HIT_RUNNER_ACTIVATED') {
@@ -101,7 +111,7 @@ export class TelegramService {
       title = '📈 <b>تریلینگ استاپ صعودی (قفل سود بیشتر)</b>';
       body = [
         `📌 <b>ارز:</b> <code>${signal.symbol}</code>`,
-        `🔒 <b>حد ضرر دنبال‌کننده به <code>${signal.currentStopLoss}</code> آپدیت شد.</b>`
+        `🔒 <b>حد ضرر دنبال‌کننده به <code>${formatCleanPrice(signal.currentStopLoss)}</code> آپدیت شد.</b>`
       ].join('\n');
     } else if (event === 'RISK_FREE_BE_EXIT') {
       title = '👌 <b>خروج در نقطه سربه‌سر (بدون ضرر)</b>';
@@ -122,9 +132,7 @@ export class TelegramService {
     }
   }
 
-  // گزارش کلی هر دور اسکن
   async sendScanSummary(report) {
-    const isQuiet = report.signalsCount === 0;
     const msg = [
       `📡 <b>گزارش اسکن پیوسته بازار فیوچرز</b>`,
       `⏱️ مدت زمان: ${(report.durationMs / 1000).toFixed(1)} ثانیه`,
@@ -133,7 +141,6 @@ export class TelegramService {
       `✨ سیگنال‌های واجد شرایط آرامش: <b>${report.signalsCount}</b>`
     ].join('\n');
 
-    // اگر سیگنالی نبود پیام بی‌صدا ارسال می‌شود تا اسپم نشود
-    await this.sendRaw(msg, isQuiet);
+    await this.sendRaw(msg, false);
   }
 }
