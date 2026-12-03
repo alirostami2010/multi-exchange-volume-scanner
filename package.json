@@ -1,19 +1,19 @@
 {
-  "name": "multi-exchange-volume-scanner",
-  "version": "2.0.0",
-  "description": "Gate futures scanner with prospective paper signal evaluation",
+  "name": "gate-structural-scanner",
+  "version": "2.1.0",
+  "description": "Gate futures structural reversal scanner and VIP signals",
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/scanner/marketScanner.js && node --check src/storage/marketStorage.js && node --check src/services/gate.js && node --check src/services/telegram.js && node --check src/tracking/signalTracker.js && node --check src/tracking/symbolStats.js && node --check src/wave/waveAnalysis.js && node --check src/wave/waveRider.js && node --check src/wave/waveWatch.js && node --check src/wave/waveTracker.js && node --check src/wave/waveEntries.js"
+    "check": "node --check src/index.js && node --check src/scanner/marketScanner.js && node --check src/storage/marketStorage.js && node --check src/services/gate.js && node --check src/services/telegram.js && node --check src/tracking/signalTracker.js && node --check src/tracking/symbolStats.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "ws": "^8.18.0",
     "dotenv": "^16.4.7",
-    "node-telegram-bot-api": "^0.66.0"
+    "node-telegram-bot-api": "^0.66.0",
+    "ws": "^8.18.0"
   }
 }
