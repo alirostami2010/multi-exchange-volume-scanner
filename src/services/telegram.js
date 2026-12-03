@@ -1,7 +1,7 @@
 import { sleep } from './gate.js';
 
 const MAX_LENGTH = 3800;
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS = 35000; // افزایش به ۳۵ ثانیه برای سرورهای خارج
 
 function getCreds() {
   let token = process.env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_TOKEN;
@@ -48,7 +48,6 @@ export async function sendTelegram(text, replyToMessageId = null) {
   const chunks = splitMsg(text);
   if (!chunks.length) return { sent: false, reason: 'EMPTY_MESSAGE' };
 
-  // ارسال با صدا برای سیگنال‌های درجه یک و خروج اضطراری
   const isLoud =
     String(text).includes('👑') ||
     String(text).includes('⭐ ۴/۵') ||
@@ -71,30 +70,41 @@ export async function sendTelegram(text, replyToMessageId = null) {
       payload.allow_sending_without_reply = true;
     }
 
-    let res;
-    try {
-      res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch {
-      throw new Error(`Telegram timeout part ${i + 1}`);
+    let success = false;
+    let lastError = null;
+
+    // سیستم تلاش مجدد تا ۳ مرتبه در صورت کندی شبکه
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+
+        const data = await res.json().catch(() => null);
+
+        if (res.ok && data?.ok) {
+          ids.push(Number.isFinite(data.result?.message_id) ? data.result.message_id : null);
+          confAt = new Date().toISOString();
+          success = true;
+          break;
+        } else {
+          lastError = new Error(data?.description || `HTTP ${res.status}`);
+        }
+      } catch (err) {
+        lastError = err;
+      }
+
+      if (attempt < 3) await sleep(1500 * attempt);
     }
 
-    let data = null;
-    try {
-      data = await res.json();
-    } catch {}
-
-    if (!(res.ok && data?.ok)) {
-      throw new Error(data?.description || `HTTP ${res.status}`);
+    if (!success) {
+      throw new Error(`Telegram error part ${i + 1}: ${lastError?.message || 'Network Timeout'}`);
     }
 
-    ids.push(Number.isFinite(data.result?.message_id) ? data.result.message_id : null);
-    confAt = new Date().toISOString();
-    if (i < chunks.length - 1) await sleep(250);
+    if (i < chunks.length - 1) await sleep(300);
   }
 
   return { sent: true, parts: chunks.length, messageIds: ids, confirmedAt: confAt };
@@ -114,9 +124,6 @@ const fdp = (s, e, x) => {
   return (d >= 0 ? '+' : '') + d.toFixed(2) + '%';
 };
 
-/**
- * فرمت اختصاصی سیگنال شکار سقف و کف ساختاری
- */
 export function signalMessage(item, id, regime) {
   const isL = item.side === 'LONG';
   const ref = isL ? item.entryHigh : item.entryLow;
