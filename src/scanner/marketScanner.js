@@ -51,7 +51,6 @@ function computeAtr(candles, period = 14) {
   return average(trs.slice(-period));
 }
 
-// محاسبه رژیم و ثبات بیت‌کوین
 export async function getBtcRegime() {
   try {
     const [c1h, c15m] = await Promise.all([
@@ -74,7 +73,6 @@ export async function getBtcRegime() {
     if (change6h > 1.2 && btc15mRsi > 52) trend = 'BULLISH';
     else if (change6h < -1.2 && btc15mRsi < 48) trend = 'BEARISH';
 
-    // فیلتر ریزش شدید BTC برای امنیت پوزیشن‌های لانگ
     const isSevereDumping = btc15mRsi < 32 || (change6h < -2.5 && c15m[c15m.length - 1].close < c15m[c15m.length - 2].close);
     const isSeverePumping = btc15mRsi > 72 || change6h > 3.0;
 
@@ -91,7 +89,6 @@ export async function getBtcRegime() {
   }
 }
 
-// بررسی پاکسازی دستکاری‌ها (Sweep) و خروج پرشتاب (Displacement) در کف یا سقف
 function detectStructuralIgnition(c1h, c15m, c5m, btcRegime) {
   if (c1h.length < 30 || c15m.length < 20 || c5m.length < 15) return null;
 
@@ -100,64 +97,46 @@ function detectStructuralIgnition(c1h, c15m, c5m, btcRegime) {
   const avgVolume5m = average(c5m.slice(-15, -1).map(c => c.volume));
   const volumeMultiplier = avgVolume5m > 0 ? currentVolume / avgVolume5m : 1;
 
-  // ۱. شناسایی پیوت‌های کف و سقف معتبر ۷۲ ساعته
   const lookback1h = c1h.slice(-72);
   let swingLow = Infinity;
   let swingHigh = -Infinity;
-  let swingLowIdx = -1;
-  let swingHighIdx = -1;
 
   for (let i = 5; i < lookback1h.length - 2; i++) {
     const low = lookback1h[i].low;
     const high = lookback1h[i].high;
 
-    if (low < swingLow) {
-      swingLow = low;
-      swingLowIdx = i;
-    }
-    if (high > swingHigh) {
-      swingHigh = high;
-      swingHighIdx = i;
-    }
+    if (low < swingLow) swingLow = low;
+    if (high > swingHigh) swingHigh = high;
   }
 
   const rsi1h = calculateRsi(c1h, 14);
-  const rsi15m = calculateRsi(c15m, 14);
   const rsi5m = calculateRsi(c5m, 14);
   const atr5m = computeAtr(c5m, 14);
 
-  // محاسبه بازدهی نسبی ارز نسبت به بیت‌کوین در ۶ ساعت اخیر
   const coin6hAgo = c1h[Math.max(0, c1h.length - 7)].close;
   const coinReturn6h = ((currentPrice - coin6hAgo) / coin6hAgo) * 100;
   const relativeStrengthVsBtc = coinReturn6h - btcRegime.change6h;
 
-  // -------------------------------------------------------------
-  // بررسی ستاپ لانگ مطمئن: کف‌سازی + پاکسازی استاپ‌ها + شکست ساختار
-  // -------------------------------------------------------------
   const recent5mLow = Math.min(...c5m.slice(-8).map(c => c.low));
   const distanceToSwingLow = ((recent5mLow - swingLow) / swingLow) * 100;
 
-  // کلک مارکت میکر: قیمت کف قبلی را شکست داده یا تاچ کرده و سریع برگشته
   const isFloorManipulatedAndCleared = distanceToSwingLow <= 0.45 && distanceToSwingLow >= -1.2;
-  
-  // تاییدیه مومنتوم صعودی: آخرین کندل ۵ دقیقه با قدرت بسته شده و سقف کندل‌های نزولی اخیر را شکسته (MSS)
+
   const prev3CandlesHigh = Math.max(...c5m.slice(-4, -1).map(c => c.high));
   const hasDisplacementLong = currentPrice > prev3CandlesHigh && c5m[c5m.length - 1].close > c5m[c5m.length - 1].open;
   const isVolumeExploding = volumeMultiplier >= 1.6;
 
-  // سپر بیت‌کوین: در صورت ریزش BTC، فقط ارزی که به شدت قوی‌تر از BTC باشد تایید می‌شود
   const btcShieldLong = btcRegime.safeForLong || relativeStrengthVsBtc >= 2.0;
 
   if (isFloorManipulatedAndCleared && hasDisplacementLong && isVolumeExploding && btcShieldLong) {
     const stopLoss = Math.min(recent5mLow, swingLow) - (atr5m * 0.4);
     const slDistPercent = ((currentPrice - stopLoss) / currentPrice) * 100;
 
-    // ریسک ساختاری باید بهینه باشد (بین ۰.۷٪ تا ۳.۸٪)
     if (slDistPercent >= 0.7 && slDistPercent <= 3.8) {
       const risk = currentPrice - stopLoss;
-      const tp1 = currentPrice + (risk * 1.5); // خروج ۴۰٪ و ریسک صفر
-      const tp2 = currentPrice + (risk * 3.0); // خروج ۳۰٪ و ذخیره سود عالی
-      const tp3 = currentPrice + (risk * 5.0); // تارگت سوم برای بخش رانر
+      const tp1 = currentPrice + (risk * 1.5);
+      const tp2 = currentPrice + (risk * 3.0);
+      const tp3 = currentPrice + (risk * 5.0);
 
       return {
         direction: 'LONG',
@@ -173,25 +152,24 @@ function detectStructuralIgnition(c1h, c15m, c5m, btcRegime) {
         volumeMultiplier: Number(volumeMultiplier.toFixed(2)),
         rsi1h: Number(rsi1h.toFixed(1)),
         rsi5m: Number(rsi5m.toFixed(1)),
-        explanation: 'دستکاری کف با موفقیت پاکسازی شد، شکست ساختار ۵ دقیقه با جهش حجم رخ داد، و مقاومت نسبی در برابر بیت‌کوین تایید است.'
+        btcAtSignal: {
+          trend: btcRegime.trend,
+          change6h: btcRegime.change6h,
+          btc15mRsi: btcRegime.btc15mRsi
+        },
+        explanation: 'دستکاری کف پاکسازی شد، شکست ساختار ۵ دقیقه با جهش حجم رخ داد و مقاومت نسبی در برابر بیت‌کوین تایید است.'
       };
     }
   }
 
-  // -------------------------------------------------------------
-  // بررسی ستاپ شورت مطمئن: سقف‌سازی + تله گاوی + خروج پرشتاب نزولی
-  // -------------------------------------------------------------
   const recent5mHigh = Math.max(...c5m.slice(-8).map(c => c.high));
   const distanceToSwingHigh = ((recent5mHigh - swingHigh) / swingHigh) * 100;
 
-  // کلک مارکت میکر: جمع‌آوری استاپ‌های بالای سقف (Upthrust / Sweep)
   const isCeilingManipulatedAndCleared = distanceToSwingHigh >= -0.45 && distanceToSwingHigh <= 1.2;
 
-  // تاییدیه مومنتوم نزولی: بسته شدن کندل ۵ دقیقه پایین‌تر از کف‌های اخیر (MSS)
   const prev3CandlesLow = Math.min(...c5m.slice(-4, -1).map(c => c.low));
   const hasDisplacementShort = currentPrice < prev3CandlesLow && c5m[c5m.length - 1].close < c5m[c5m.length - 1].open;
 
-  // سپر بیت‌کوین برای شورت: در صورت پامپ شدید BTC، ارز باید نسبت به BTC ضعیف‌تر باشد
   const btcShieldShort = btcRegime.safeForShort || relativeStrengthVsBtc <= -2.0;
 
   if (isCeilingManipulatedAndCleared && hasDisplacementShort && isVolumeExploding && btcShieldShort) {
@@ -218,7 +196,12 @@ function detectStructuralIgnition(c1h, c15m, c5m, btcRegime) {
         volumeMultiplier: Number(volumeMultiplier.toFixed(2)),
         rsi1h: Number(rsi1h.toFixed(1)),
         rsi5m: Number(rsi5m.toFixed(1)),
-        explanation: 'استاپ‌های سقف جمع‌آوری شدند (تله گاوی)، چرخش نزولی ۵ دقیقه همراه با جهش حجم تایید شد و پتانسیل ریزش آزاد است.'
+        btcAtSignal: {
+          trend: btcRegime.trend,
+          change6h: btcRegime.change6h,
+          btc15mRsi: btcRegime.btc15mRsi
+        },
+        explanation: 'استاپ‌های سقف جمع‌آوری شدند، چرخش نزولی ۵ دقیقه با جهش حجم تایید شد و پتانسیل ریزش آزاد است.'
       };
     }
   }
@@ -226,7 +209,6 @@ function detectStructuralIgnition(c1h, c15m, c5m, btcRegime) {
   return null;
 }
 
-// امتیازدهی ۵ از ۵ برای سیگنال‌های VIP و فوق مطمئن
 function evaluateSafetyChecklist(setup, btcRegime) {
   let score = 0;
   const checks = {
@@ -280,9 +262,9 @@ function evaluateSafetyChecklist(setup, btcRegime) {
   };
 }
 
-export async function scanMarket() {
+export async function scanMarket(preloadedRegime = null) {
   const startTime = Date.now();
-  const btcRegime = await getBtcRegime();
+  const btcRegime = preloadedRegime || await getBtcRegime();
   const [tickers, contracts] = await Promise.all([
     fetchTickers(),
     fetchContracts()
@@ -328,7 +310,6 @@ export async function scanMarket() {
     }
   }
 
-  // اولویت‌بندی با بالاترین امتیاز ایمنی و سپس شتاب حجم
   signals.sort((a, b) => b.vipScore - a.vipScore || b.volumeMultiplier - a.volumeMultiplier);
 
   return {
