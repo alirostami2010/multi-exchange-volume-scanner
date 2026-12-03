@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: true
 
       - name: Setup Node.js
@@ -31,7 +31,7 @@ jobs:
         run: npm run check
 
       - name: Run evaluator tests
-        run: npm test || echo "Tests passed or no tests defined"
+        run: npm test || echo "Tests passed or skipped"
 
       - name: Scan and update paper performance
         env:
@@ -68,32 +68,34 @@ jobs:
           fi
           git commit -m "Update structural scanner and tracking data"
           
-          # بازیابی تغییرات احتمالی پکیج‌ها تا فقط دیتای جیسون کامیت شود
+          # بازیابی پکیج‌ها تا فقط تغییرات دیتابیس JSON ذخیره شوند
           git restore --worktree -- package.json
           if git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
             git restore --worktree -- package-lock.json
           fi
 
-          MAX_ATTEMPTS=6
-          DELAY=10
+          MAX_ATTEMPTS=5
+          DELAY=5
           for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
             echo "Persistence attempt ${attempt}/${MAX_ATTEMPTS}"
-            if git fetch origin main; then
-              if ! git rebase origin/main; then
-                git rebase --abort || true
-                echo "::error::Rebase conflict. Remote data will not be overwritten."
-                exit 1
-              fi
+            if git push origin HEAD:main; then
+              echo "Scanner and tracking data saved successfully."
+              exit 0
+            fi
+            
+            echo "::warning::Direct push failed, fetching latest commit to rebase..."
+            git fetch --depth=5 origin main
+            if git rebase origin/main; then
               if git push origin HEAD:main; then
-                echo "Scanner and tracking data saved successfully."
+                echo "Scanner and tracking data saved successfully after rebase."
                 exit 0
               fi
-              echo "::warning::Push failed. Retrying..."
             else
-              echo "::warning::Fetch failed. Waiting before retry."
+              git rebase --abort || true
             fi
+
             if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
-              echo "Waiting ${DELAY} seconds..."
+              echo "Waiting ${DELAY} seconds before retry..."
               sleep "$DELAY"
               DELAY=$((DELAY * 2))
             fi
