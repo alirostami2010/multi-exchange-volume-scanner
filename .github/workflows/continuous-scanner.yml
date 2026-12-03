@@ -1,32 +1,25 @@
 name: Continuous Gate Scanner
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: write
   actions: write
-
 concurrency:
   group: continuous-gate-scanner-chain
   cancel-in-progress: false
-
 jobs:
   scan:
     uses: ./.github/workflows/scanner.yml
     secrets: inherit
-
   restart:
     name: Wait and request next scan
     needs: scan
     if: ${{ needs.scan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
     steps:
-      - name: Wait 1 seconds
-        run: sleep 1
-
+      - name: Wait 35 seconds
+        run: sleep 35
       - name: Start next execution
         uses: actions/github-script@v7
         with:
@@ -38,5 +31,4 @@ jobs:
               workflow_id: "continuous-scanner.yml",
               ref: "main"
             });
-
             console.log("Next scanner execution requested on main.");
