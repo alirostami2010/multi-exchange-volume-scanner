@@ -6,7 +6,6 @@ import {
   CONFIG,
   STRATEGY_VERSION,
 } from './scanner/marketScanner.js';
-import { saveMarketSnapshot } from './storage/marketStorage.js';
 import {
   sendTelegram,
   telegramConfigured,
@@ -208,16 +207,6 @@ async function main() {
   const output = await scanGateMarkets();
   const candidates = Array.isArray(output.rankedCandidates) ? output.rankedCandidates : [];
 
-  if (output.success && output.stats?.scanned > 0) {
-    try {
-      const stored = await saveMarketSnapshot(candidates);
-      console.log('[STORAGE]', { historyCount: stored.historyCount, summaryCount: stored.summaryCount });
-    } catch (error) {
-      console.error('[STORAGE ERROR]', error.message);
-      process.exitCode = 1;
-    }
-  }
-
   const strategy = strategyKey(STRATEGY_VERSION, CONFIG);
   let sentCount = 0;
   const skipStats = {
@@ -246,7 +235,7 @@ async function main() {
       const capsule = buildCompactCapsule(candidate);
       const signal = createSignal(candidate, strategy, CONFIG);
 
-      // ثبت مشخصات اختصاصی ساختار
+      // مشخصات اختصاصی ساختار سقف و کف
       signal.signalType = 'STRUCTURAL';
       signal.btcIntel = candidate.btcIntel ?? null;
       signal.reasons = candidate.reasons ?? [];
