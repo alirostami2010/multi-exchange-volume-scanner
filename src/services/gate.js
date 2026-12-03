@@ -1,178 +1,133 @@
- 
-const BASE = 'https://api.gateio.ws/api/v4';
-const TIMEOUT = 15000;
-const SPACING = 120;
-const RETRIES = 3;
+const GATE_BASE_URL = 'https://api.gateio.ws/api/v4';
 
-let queue = Promise.resolve();
-let lastRequestAt = 0;
-
-export const sleep = ms =>
-  new Promise(resolve => setTimeout(resolve, ms));
-
-export function number(value) {
-  if (value == null || value === '') return null;
-  const result = Number(value);
-  return Number.isFinite(result) ? result : null;
-}
-
-export function positive(value) {
-  return Number.isFinite(value) && value > 0;
-}
-
-export function round(value, digits = 2) {
-  return Number.isFinite(value)
-    ? Number(value.toFixed(digits))
-    : null;
-}
-
-export function requireArray(value, label) {
-  if (!Array.isArray(value)) {
-    throw new Error(label + ': expected array');
-  }
-  return value;
-}
-
-async function reserveSlot() {
-  const slot = queue.then(async () => {
-    const wait = SPACING - (Date.now() - lastRequestAt);
-    if (wait > 0) await sleep(wait);
-    lastRequestAt = Date.now();
+/**
+ * ارسال درخواست HTTP به Gate.io با سیستم تلاش مجدد خودکار (Retry) و مدیریت خطا
+ */
+async function gateFetch(endpoint, params = {}, retries = 3, delayMs = 1500) {
+  const url = new URL(`${GATE_BASE_URL}${endpoint}`);
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      url.searchParams.append(key, String(value));
+    }
   });
-  queue = slot.catch(() => {});
-  await slot;
-}
 
-export async function requestGate(endpoint, params = {}) {
-  const url = new URL(BASE + '/futures/usdt/' + endpoint);
-
-  for (const [key, value] of Object.entries(params)) {
-    if (value != null) url.searchParams.set(key, String(value));
-  }
-
-  let lastError;
-
-  for (let attempt = 0; attempt <= RETRIES; attempt++) {
-    await reserveSlot();
-
+  for (let attempt = 1; attempt <= retries; attempt++) {
     try {
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(TIMEOUT),
+      const response = await fetch(url.toString(), {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'GateFuturesScanner/2.1'
+        },
+        signal: AbortSignal.timeout(20000)
       });
 
-if (response.ok) return await response.json();
-
-      const body = await response.text().catch(() => '');
-      const error = new Error(
-        'Gate HTTP ' + response.status + ' ' + endpoint +
-        ': ' + body.slice(0, 160)
-      );
-
-      error.status = response.status;
-
-      const header = response.headers.get('retry-after');
-      const seconds = Number(header);
-
-      error.delay = header && Number.isFinite(seconds)
-        ? seconds * 1000
-        : header
-          ? Math.max(0, Date.parse(header) - Date.now()) || 0
-          : 0;
-
-      throw error;
-    } catch (error) {
-      lastError = error;
-
-      const retryable = [
-        408, 425, 429, 500, 502, 503, 504,
-      ].includes(error.status);
-
-      if (
-        attempt === RETRIES ||
-        (error.status != null && !retryable)
-      ) break;
-
-      await sleep(
-        error.delay > 0
-          ? Math.min(error.delay, 30000)
-          : Math.min(500 * (2 ** attempt), 8000)
-      );
-    }
-  }
-
-  throw lastError;
-}
-
-export function normalizeCandle(raw) {
-  const time = number(raw?.t);
-  const open = number(raw?.o);
-  const high = number(raw?.h);
-  const low = number(raw?.l);
-  const close = number(raw?.c);
-
-  if (
-    !positive(time) ||
-    ![open, high, low, close].every(positive) ||
-    high < Math.max(open, close) ||
-    low > Math.min(open, close) ||
-    high < low
-  ) return null;
-
-  return {
-    time,
-    open,
-    high,
-    low,
-    close,
-    volumeContracts: number(raw.v),
-    quoteTurnover: number(raw.sum),
-  };
-}
-
-export function closedCandles(raw, seconds, asOf) {
-  const unique = new Map();
-
-  for (const row of requireArray(raw, 'candles')) {
-    const candle = normalizeCandle(row);
-    if (candle && candle.time + seconds <= asOf) {
-      unique.set(candle.time, candle);
-    }
-  }
-
-  return [...unique.values()].sort((a, b) => a.time - b.time);
-}
-
-export async function mapPool(items, concurrency, worker) {
-  const output = new Array(items.length);
-  let cursor = 0;
-
-  await Promise.all(
-    Array.from(
-      { length: Math.min(concurrency, items.length) },
-      async () => {
-        while (true) {
-          const index = cursor++;
-          if (index >= items.length) return;
-
-          try {
-            output[index] = await worker(items[index], index);
-          } catch (error) {
-            console.error(
-              '[ITEM ERROR]',
-              items[index]?.symbol || '',
-              error.message
-            );
-
-            output[index] = {
-              __error: error.message,
-              symbol: items[index]?.symbol,
-            };
-          }
-        }
+      if (!response.ok) {
+        throw new Error(`Gate API Error ${response.status}: ${response.statusText}`);
       }
-    )
-  );
 
-  return output;
+      return await response.json();
+    } catch (error) {
+      if (attempt === retries) {
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, delayMs * attempt));
+    }
+  }
 }
+
+/**
+ * دریافت لیست قراردادهای فعال بخش فیوچرز USDT
+ */
+export async function fetchContracts() {
+  try {
+    const contracts = await gateFetch('/futures/usdt/contracts');
+    if (!Array.isArray(contracts)) return [];
+    return contracts.map(c => ({
+      name: c.name,
+      type: c.type,
+      markPrice: parseFloat(c.mark_price || '0'),
+      in_delisting: Boolean(c.in_delisting),
+      orderSizeMin: parseFloat(c.order_size_min || '1'),
+      multiplier: parseFloat(c.multiplier || '1')
+    }));
+  } catch (err) {
+    console.error('Error fetching Gate contracts:', err.message);
+    return [];
+  }
+}
+
+/**
+ * دریافت آمار لحظه‌ای تیکرها و حجم ۲۴ ساعته
+ */
+export async function fetchTickers() {
+  try {
+    const tickers = await gateFetch('/futures/usdt/tickers');
+    if (!Array.isArray(tickers)) return [];
+    return tickers.map(t => ({
+      contract: t.contract,
+      last: parseFloat(t.last || '0'),
+      low_24h: parseFloat(t.low_24h || '0'),
+      high_24h: parseFloat(t.high_24h || '0'),
+      volume_24h: parseFloat(t.volume_24h || '0'),
+      volume_24h_quote: parseFloat(t.volume_24h_quote || t.volume_24h_settle || '0'),
+      change_percentage: parseFloat(t.change_percentage || '0')
+    }));
+  } catch (err) {
+    console.error('Error fetching Gate tickers:', err.message);
+    return [];
+  }
+}
+
+/**
+ * دریافت کندل‌استیک‌های فیوچرز با مرتب‌سازی صعودی زمانی
+ * @param {string} contract - نام جفت‌ارز (مثال: 'BTC_USDT')
+ * @param {string} interval - تایم‌فریم ('1m', '5m', '15m', '1h')
+ * @param {number} limit - تعداد کندل (حداکثر ۱۰۰۰)
+ */
+export async function fetchCandles(contract, interval = '5m', limit = 100) {
+  try {
+    const rawCandles = await gateFetch('/futures/usdt/candlesticks', {
+      contract,
+      interval,
+      limit
+    });
+
+    if (!Array.isArray(rawCandles)) return [];
+
+    // تبدیل ساختار بازگشتی Gate.io به مدل محاسباتی استاندارد
+    const normalized = rawCandles.map(c => {
+      // Gate ممکن است آبجکت { t, o, c, h, l, v, sum } بازگرداند
+      const time = Number(c.t) * 1000;
+      const open = parseFloat(c.o);
+      const high = parseFloat(c.h);
+      const low = parseFloat(c.l !== undefined ? c.l : c.low);
+      const close = parseFloat(c.c);
+      const volume = parseFloat(c.sum || c.v || 0);
+
+      return {
+        time,
+        open,
+        high,
+        low,
+        close,
+        volume
+      };
+    });
+
+    // مرتب‌سازی صعودی زمانی (قدیمی‌ترین به جدیدترین)
+    normalized.sort((a, b) => a.time - b.time);
+
+    return normalized;
+  } catch (err) {
+    console.error(`Error fetching candles for ${contract} (${interval}):`, err.message);
+    return [];
+  }
+}
+
+// صادرات نام‌های مستعار (Alias) برای سازگاری با فایل‌های قدیمی پروژه
+export const getCandles = fetchCandles;
+export const getTickers = fetchTickers;
+export const getContracts = fetchContracts;
+export const fetchGateCandles = fetchCandles;
