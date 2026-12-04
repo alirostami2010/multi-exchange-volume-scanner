@@ -1,31 +1,59 @@
-{
-  "days": {
-    "2026-12-04": {
-      "date": "2026-12-04",
-      "total": 8,
-      "wins": 1,
-      "losses": 7,
-      "neutral": 0,
-      "totalR": -6.4,
-      "reasons": {
-        "STOP_LOSS": 7,
-        "RISK_FREE_BE_EXIT": 1
-      },
-      "btc": {
-        "BULLISH": {
-          "wins": 0,
-          "losses": 3,
-          "neutral": 0
+[
+  {
+    "date": "2026-12-04",
+    "wins": 1,
+    "losses": 0,
+    "neutral": 0,
+    "missedRuns": 0,
+    "totalR": 0.5,
+    "winRate": 100,
+    "trades": [
+      {
+        "symbol": "XAG_USDT",
+        "timestamp": 1796315634666,
+        "direction": "SHORT",
+        "pattern": "MANIPULATION_CLEARED_REVERSAL",
+        "structuralZone": "CEILING_DISTRIBUTION",
+        "entryPrice": 46.4,
+        "stopLoss": 46.994286,
+        "tp1": 45.508571,
+        "tp2": 44.617143,
+        "tp3": 43.428571,
+        "slPercent": 1.28,
+        "relativeBtc": -2.71,
+        "volumeMultiplier": 1.66,
+        "rsi1h": 62.1,
+        "rsi5m": 51.9,
+        "explanation": "استاپ‌های سقف جمع‌آوری شدند (تله گاوی)، چرخش نزولی ۵ دقیقه همراه با جهش حجم تایید شد و پتانسیل ریزش آزاد است.",
+        "vipScore": 4,
+        "isVip": true,
+        "isCrownVip": false,
+        "checklist": {
+          "trapCleared": true,
+          "volumeIgnition": false,
+          "tightStructuralSl": true,
+          "btcShieldConfirmed": true,
+          "rsiMomentumClean": true
         },
-        "RANGE": {
-          "wins": 1,
-          "losses": 4,
-          "neutral": 0
-        }
+        "id": "XAG_USDT_1796315640616",
+        "originalStopLoss": 46.994286,
+        "currentStopLoss": 46.4,
+        "status": "CLOSED",
+        "tp1Hit": true,
+        "tp2Hit": false,
+        "runnerMode": false,
+        "highestPrice": 46.92,
+        "lowestPrice": 46.33,
+        "openedAt": 1796315640616,
+        "lastUpdated": 1796404262013,
+        "lastPrice": 46.27,
+        "pnlPercent": 0.28,
+        "maxProfitR": 1.46,
+        "exitReason": "RISK_FREE_BE_EXIT",
+        "exitPrice": 46.4,
+        "realizedR": 0.5,
+        "closedAt": 1796404573123
       }
-    }
-  },
-  "meta": {
-    "lastReportDate": "2026-12-04"
+    ]
   }
-}
+]
