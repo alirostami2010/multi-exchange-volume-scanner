@@ -2,7 +2,7 @@
  * src/tracking/signalTracker.js
  * 
  * هسته مدیریت و رهگیری هوشمند پوزیشن‌ها با هوش نقدینگی نهنگ
- * مجهز به سیستم خودترمیمی داده‌ها، ریسک‌فری خودکار، تریلینگ رانر،
+ * مجهز به سیستم ضد اسپم گزارش روزانه، ریسک‌فری خودکار، تریلینگ رانر،
  * پرواز بدون ورود (Missed Run)، گزارش‌های ۱۵ دقیقه‌ای و کارنامه روزانه
  */
 
@@ -12,6 +12,7 @@ import { fetchCandles } from '../services/gate.js';
 
 const ACTIVE_SIGNALS_FILE = path.resolve('data/active-signals.json');
 const DAILY_PERF_FILE = path.resolve('data/daily-performance.json');
+const LAST_REPORT_FILE = path.resolve('data/last-daily-report.json');
 
 function ensureDir(filePath) {
   const dir = path.dirname(filePath);
@@ -21,27 +22,40 @@ function ensureDir(filePath) {
 }
 
 /**
- * خواندن ایمن فایل‌های JSON با پشتیبانی از فرمت‌های مختلف
+ * خواندن عمومی و ایمن هر فایل JSON (آبجکت یا آرایه)
  */
-function loadJsonSafely(filePath, fallback = []) {
+function loadJson(filePath, fallback = {}) {
   try {
     if (fs.existsSync(filePath)) {
       const data = fs.readFileSync(filePath, 'utf8');
       const parsed = JSON.parse(data);
-      
-      // اگر مستقیماً آرایه باشد
-      if (Array.isArray(parsed)) return parsed;
-
-      // اگر داخل آبجکت با کلیدهای مختلف پیچیده شده باشد
-      if (parsed && typeof parsed === 'object') {
-        if (Array.isArray(parsed.activeSignals)) return parsed.activeSignals;
-        if (Array.isArray(parsed.signals)) return parsed.signals;
-        if (Array.isArray(parsed.dailyPerformance)) return parsed.dailyPerformance;
-        if (Array.isArray(parsed.days)) return parsed.days;
+      if (parsed !== null && parsed !== undefined) {
+        return parsed;
       }
     }
   } catch (err) {
-    console.warn(`Safe-read notice for ${filePath}: ${err.message}. Initializing fresh state.`);
+    console.warn(`Safe-read notice for ${filePath}: ${err.message}`);
+  }
+  return fallback;
+}
+
+/**
+ * خواندن تضمینی آرایه‌ها با استخراج خودکار از ساختارهای تو در تو
+ */
+function loadArraySafely(filePath, fallback = []) {
+  try {
+    const parsed = loadJson(filePath, null);
+    if (Array.isArray(parsed)) return parsed;
+
+    if (parsed && typeof parsed === 'object') {
+      if (Array.isArray(parsed.activeSignals)) return parsed.activeSignals;
+      if (Array.isArray(parsed.signals)) return parsed.signals;
+      if (Array.isArray(parsed.dailyPerformance)) return parsed.dailyPerformance;
+      if (Array.isArray(parsed.days)) return parsed.days;
+      if (Array.isArray(parsed.trades)) return parsed.trades;
+    }
+  } catch (err) {
+    console.warn(`Array-read notice for ${filePath}: ${err.message}`);
   }
   return fallback;
 }
@@ -65,13 +79,8 @@ function getTehranDateString(timestamp = Date.now()) {
 
 export class SignalTracker {
   constructor() {
-    // تضمین ۱۰۰٪ آرایه بودن جهت جلوگیری از ارور is not iterable
-    const loadedActive = loadJsonSafely(ACTIVE_SIGNALS_FILE, []);
-    this.activeSignals = Array.isArray(loadedActive) ? loadedActive : [];
-
-    const loadedPerf = loadJsonSafely(DAILY_PERF_FILE, []);
-    this.dailyPerformance = Array.isArray(loadedPerf) ? loadedPerf : [];
-
+    this.activeSignals = loadArraySafely(ACTIVE_SIGNALS_FILE, []);
+    this.dailyPerformance = loadArraySafely(DAILY_PERF_FILE, []);
     this.statusQueue = [];
   }
 
@@ -200,7 +209,6 @@ export class SignalTracker {
           } else if (entryTriggered) {
             sig.status = 'OPEN';
           } else {
-            // انقضا بعد از ۲۴ ساعت در صورت عدم فعال‌سازی
             if (Date.now() - sig.createdAt > 24 * 60 * 60 * 1000) {
               closedThisRun.push({ ...sig, exitReason: 'EXPIRED_NO_ENTRY', exitPrice: currentPrice, realizedR: 0 });
               continue;
@@ -354,6 +362,7 @@ export class SignalTracker {
         missedRuns: 0,
         totalR: 0,
         winRate: 0,
+        reportedToTelegram: false,
         trades: []
       };
       this.dailyPerformance.unshift(dayEntry);
@@ -384,18 +393,36 @@ export class SignalTracker {
     return messages;
   }
 
+  /**
+   * صدور گزارش شبانه‌روزی با قفل سختگیرانه ضد اسپم (دقیقاً یک‌بار در شبانه‌روز)
+   */
   maybeGenerateDailyReport() {
     if (!Array.isArray(this.dailyPerformance)) return null;
 
-    const today = getTehranDateString();
+    const now = Date.now();
+    const today = getTehranDateString(now);
     const dayData = this.dailyPerformance.find(d => d.date === today);
 
     if (!dayData || !Array.isArray(dayData.trades) || dayData.trades.length === 0) return null;
 
-    const lastReportDate = loadJsonSafely(path.resolve('data/last-daily-report.json'), {}).date;
-    if (lastReportDate === today) return null;
+    // ۱. بررسی قفل داخل حافظه روزانه
+    if (dayData.reportedToTelegram) {
+      return null;
+    }
 
-    const report = {
+    // ۲. بررسی قفل فایل مجزا
+    const lastReportInfo = loadJson(LAST_REPORT_FILE, {});
+    if (lastReportInfo && lastReportInfo.date === today) {
+      dayData.reportedToTelegram = true;
+      return null;
+    }
+
+    // ۳. فعال‌سازی قفل‌ها برای جلوگیری قطعی از تکرار
+    dayData.reportedToTelegram = true;
+    saveJson(DAILY_PERF_FILE, this.dailyPerformance);
+    saveJson(LAST_REPORT_FILE, { date: today, sentAt: now });
+
+    return {
       date: today,
       dateFa: new Date().toLocaleDateString('fa-IR'),
       totals: {
@@ -408,9 +435,6 @@ export class SignalTracker {
       missedRuns: dayData.missedRuns || 0,
       tradesCount: dayData.trades.length
     };
-
-    saveJson(path.resolve('data/last-daily-report.json'), { date: today, generatedAt: Date.now() });
-    return report;
   }
 
   getWebExport() {
@@ -448,4 +472,4 @@ export class SignalTracker {
       }
     };
   }
-}
+      }
