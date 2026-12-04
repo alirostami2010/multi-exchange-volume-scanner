@@ -356,4 +356,4 @@ export async function scanMarket(btcRegime) {
     signals,
     topOpportunities: signals.slice(0, 5)
   };
-                }
+}
