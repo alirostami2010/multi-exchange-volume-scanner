@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>رادار زنده معاملاتی - موتور آرامش و ضد دستکاری</title>
+  <title>رادار زنده معاملاتی - اتاق فرمان نهنگ و نقدینگی</title>
   <style>
     :root {
       --bg: #0a0d14;
@@ -17,11 +17,12 @@
       --accent-cyan: #00d2ff;
       --engine-purple: #9d4edd;
       --card-highlight: #1a2230;
+      --whale-glow: rgba(157, 78, 221, 0.25);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background-color: var(--bg); color: var(--text); padding: 16px; line-height: 1.5; }
-    .container { max-width: 1200px; margin: 0 auto; }
+    .container { max-width: 1240px; margin: 0 auto; }
 
     header {
       display: flex;
@@ -47,6 +48,58 @@
       0% { transform: scale(0.9); opacity: 0.7; }
       50% { transform: scale(1.3); opacity: 1; }
       100% { transform: scale(0.9); opacity: 0.7; }
+    }
+
+    /* اتاق فرمانده بیت‌کوین */
+    .commander-panel {
+      background: linear-gradient(145deg, #131822, #1b122c);
+      border: 1.5px solid var(--engine-purple);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 20px var(--whale-glow);
+    }
+    .commander-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .commander-title {
+      font-size: 1.05rem;
+      font-weight: bold;
+      color: #e0aaff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .commander-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .commander-metric {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .commander-metric .lbl { font-size: 0.75rem; color: var(--text-muted); }
+    .commander-metric .val { font-size: 0.95rem; font-weight: bold; color: var(--text); }
+    .commander-summary {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: rgba(157, 78, 221, 0.1);
+      border-right: 3px solid var(--engine-purple);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: #e6edf3;
+      line-height: 1.6;
     }
 
     .controls-bar {
@@ -117,7 +170,7 @@
 
     .signals-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
       gap: 18px;
     }
 
@@ -130,8 +183,9 @@
       flex-direction: column;
       gap: 12px;
       box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      position: relative;
     }
-    .signal-card.new-engine { border: 1.5px solid var(--engine-purple); box-shadow: 0 0 15px rgba(157, 78, 221, 0.2); }
+    .signal-card.new-engine { border: 1.5px solid var(--engine-purple); box-shadow: 0 0 18px rgba(157, 78, 221, 0.2); }
     .signal-card.LONG { border-top: 4px solid var(--accent-green); }
     .signal-card.SHORT { border-top: 4px solid var(--accent-red); }
     .signal-card.WIN { border: 1.5px solid var(--accent-green); }
@@ -139,9 +193,9 @@
     .signal-card.NEUTRAL { opacity: 0.85; }
 
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
-    .symbol { font-size: 1.2rem; font-weight: bold; color: #fff; }
+    .symbol { font-size: 1.25rem; font-weight: bold; color: #fff; }
     .badge-engine {
-      background: linear-gradient(135deg, rgba(121, 40, 202, 0.2), rgba(255, 0, 122, 0.2));
+      background: linear-gradient(135deg, rgba(121, 40, 202, 0.25), rgba(255, 0, 122, 0.25));
       border: 1px solid var(--engine-purple);
       color: #e0aaff;
       font-size: 0.7rem;
@@ -187,6 +241,28 @@
     .target-chip { flex: 1; text-align: center; padding: 5px 4px; border-radius: 6px; background: rgba(0,0,0,0.25); color: var(--text-muted); }
     .target-chip.hit { background: rgba(0, 242, 161, 0.12); color: var(--accent-green); border: 1px solid var(--accent-green); }
 
+    /* ویژگی‌های همگامی و نهنگ */
+    .whale-trap-box {
+      background: rgba(157, 78, 221, 0.12);
+      border: 1px solid rgba(157, 78, 221, 0.4);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      color: #e0aaff;
+    }
+    .sync-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(0,0,0,0.3);
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+    }
+    .sync-metric-item { display: flex; flex-direction: column; gap: 2px; }
+    .sync-metric-item .s-label { font-size: 0.68rem; color: var(--text-muted); }
+    .sync-metric-item .s-val { font-size: 0.82rem; font-weight: bold; color: var(--accent-cyan); }
+
     .features-list {
       background: rgba(0,0,0,0.25);
       border-radius: 6px;
@@ -208,7 +284,7 @@
       color: var(--text);
     }
 
-    .pnl-big { font-size: 1.05rem; font-weight: bold; }
+    .pnl-big { font-size: 1.15rem; font-weight: bold; }
     .pnl-pos { color: var(--accent-green); }
     .pnl-neg { color: var(--accent-red); }
 
@@ -227,10 +303,39 @@
     <header>
       <div class="title-box">
         <h1>رادار معاملات فیوچرز <span class="pulse-dot"></span></h1>
-        <span style="font-size:0.8rem;color:var(--text-muted);">🛡️ موتور آرامش — رصد مادام‌العمر تا اتمام تارگت‌ها یا حد ضرر</span>
+        <span style="font-size:0.8rem;color:var(--text-muted);">🐋 هوش نهنگ و مکانیک نقدینگی — ورود چراغ‌خاموش در کف ناامیدی</span>
       </div>
       <div style="font-size: 0.85rem; color: var(--text-muted);" id="sync-status">در حال همگام‌سازی...</div>
     </header>
+
+    <!-- اتاق فرمان نهنگ و نقدینگی بیت‌کوین -->
+    <div class="commander-panel" id="commander-box">
+      <div class="commander-header">
+        <div class="commander-title">🎖️ اتاق فرمان بیت‌کوین (BTC Command Center)</div>
+        <div style="font-size: 0.75rem; color: #c77dff;" id="commander-updated">وضعیت جاری بازارگردان</div>
+      </div>
+      <div class="commander-grid">
+        <div class="commander-metric">
+          <span class="lbl">فاز ساختاری بیت‌کوین</span>
+          <span class="val" id="cmd-phase" style="color: var(--accent-cyan);">در حال تحلیل...</span>
+        </div>
+        <div class="commander-metric">
+          <span class="lbl">جهت جذب سوخت نقدینگی</span>
+          <span class="val" id="cmd-fuel" style="color: var(--accent-gold);">در حال ارزیابی...</span>
+        </div>
+        <div class="commander-metric">
+          <span class="lbl">کلک / تله فعال نهنگ</span>
+          <span class="val" id="cmd-trap" style="color: #ff70a6;">هیچ تله فعالی نیست</span>
+        </div>
+        <div class="commander-metric">
+          <span class="lbl">نقدینگی بالا / پایین (Pools)</span>
+          <span class="val" id="cmd-pools">در حال محاسبه...</span>
+        </div>
+      </div>
+      <div class="commander-summary" id="cmd-summary">
+        سیستم در حال ارزیابی رفتار بازارگردان و استخرهای نقدینگی لمس‌نشده است...
+      </div>
+    </div>
 
     <div class="controls-bar">
       <div>
@@ -245,8 +350,8 @@
 
     <div class="stats-bar">
       <div class="stat-card">
-        <span class="label">رژیم کلی BTC</span>
-        <span class="value" id="btc-regime">...</span>
+        <span class="label">قیمت جاری BTC</span>
+        <span class="value" id="btc-price">...</span>
       </div>
       <div class="stat-card">
         <span class="label">تغییر ۶ ساعته BTC</span>
@@ -282,6 +387,16 @@
     let countdownVal = 10;
     let globalData = {};
 
+    const PHASE_MAP = {
+      LAUNCH: '🚀 پرتاب سوخت (Displacement)',
+      ACCUMULATION: '📥 انباشت مخفی در کف (Accumulation)',
+      EXPANSION_UP: '📈 توسعه روند صعودی',
+      DISTRIBUTION: '📤 توزیع در سقف (تله گاوی)',
+      MARKDOWN: '📉 ریزش سازمان‌یافته',
+      RANGE_UNCLEAR: '⚖️ رِنج خنثی',
+      RANGE: '⚖️ رِنج خنثی'
+    };
+
     function setTab(tab) {
       currentTab = tab;
       document.getElementById('btn-active').classList.toggle('active', tab === 'ACTIVE');
@@ -297,13 +412,13 @@
     }
 
     const EXIT_REASON_FA = {
-      STOP_LOSS: '❌ حد ضرر',
-      RISK_FREE_BE_EXIT: '🛡️ سربه‌سر بعد تارگت ۱',
+      STOP_LOSS: '❌ حد ضرر ساختاری',
+      RISK_FREE_BE_EXIT: '🛡️ خروج سربه‌سر بعد تارگت ۱',
       RUNNER_TRAIL_EXIT: '🏃 خروج تریلینگ رانر',
       RUNNER_EXITED_AFTER_ALL_TARGETS: '🏆 اتمام همه تارگت‌ها + رانر',
       EXPIRED_STAGNANT: '⏳ راکد/منقضی',
       EXPIRED_NO_ENTRY: '⌛ بدون ورود (خنثی)',
-      MISSED_ENTRY_FULL_TARGET: '🕊️ پرواز کامل بدون ورود (موفق)',
+      MISSED_ENTRY_FULL_TARGET: '🕊️ پرواز کامل بدون لمس ورود (موفق)',
       MISSED_ENTRY_REVERSED: '🕊️↩️ پرواز سپس برگشت',
       MISSED_ENTRY_LOSS: '❌ پرواز ناموفق (جهت اشتباه)'
     };
@@ -329,7 +444,10 @@
         maxProfitR: s.maxProfitR || 0,
         missedEntry: !!s.missedEntry,
         btcAtSignal: s.btcAtSignal || null,
-        currentStopLoss: s.currentStopLoss || s.stopLoss
+        currentStopLoss: s.currentStopLoss || s.stopLoss,
+        whaleTrap: s.whaleTrap || 'ستاپ واکنش به نقدینگی',
+        setupType: s.setupType || 'STRUCTURAL_REVERSAL',
+        synchrony: s.synchrony || {}
       };
     }
 
@@ -358,25 +476,49 @@
       const sig = normalizeActive(s);
       const isLong = sig.direction === 'LONG';
       const pnlClass = sig.pnlPercent >= 0 ? 'pnl-pos' : 'pnl-neg';
-      const crown = (sig.vipScore === 5 || sig.isCrownVip) ? '👑 الماس ۵/۵' : '⭐ نقره‌ای ۴/۵';
+      
       const btcInfo = sig.btcAtSignal
-        ? `🪙 BTC هنگام سیگنال: ${sig.btcAtSignal.trend} (${sig.btcAtSignal.change6h > 0 ? '+' : ''}${sig.btcAtSignal.change6h}%)`
+        ? `🪙 BTC در ورود: ${sig.btcAtSignal.trend} (${sig.btcAtSignal.change6h > 0 ? '+' : ''}${sig.btcAtSignal.change6h}%)`
         : '';
+
+      const sync = sig.synchrony || {};
+      const accel = sync.relativeAcceleration !== undefined ? sync.relativeAcceleration : 0;
+      const beta = sync.beta !== undefined ? sync.beta : 1.0;
+      const syncScore = sync.syncScore !== undefined ? sync.syncScore : (sig.confidence || 85);
 
       return `
         <div class="signal-card ${sig.direction} new-engine">
           <div class="card-top">
             <div>
               <div class="symbol">${sig.symbol}</div>
-              <span class="badge-engine">🛡️ موتور جدید (ضد دستکاری)</span>
+              <span class="badge-engine">🐋 شکارچی نقدینگی نهنگ</span>
               <span class="phase-pill">${sig.phaseLabel}</span>
             </div>
-            <div class="direction-pill ${sig.direction}">${isLong ? '🟢 لانگ (کف)' : '🔴 شورت (سقف)'}</div>
+            <div class="direction-pill ${sig.direction}">${isLong ? '🟢 لانگ (کف ناامیدی)' : '🔴 شورت (سقف طمع)'}</div>
+          </div>
+
+          <div class="whale-trap-box">
+            🎯 <b>ردپای نهنگ:</b> ${sig.whaleTrap}
           </div>
 
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span class="pnl-big ${pnlClass}">${sig.pnlPercent >= 0 ? '+' : ''}${sig.pnlPercent}%</span>
-            <span style="font-size:0.8rem;color:var(--text-muted);">${crown}</span>
+            <span style="font-size:0.8rem;color:var(--accent-gold);">R:R ${sig.riskRewardRatio || '2.2'}</span>
+          </div>
+
+          <div class="sync-metrics-grid">
+            <div class="sync-metric-item">
+              <span class="s-label">شتاب نسبت به BTC</span>
+              <span class="s-val" style="color:${accel >= 0 ? 'var(--accent-green)' : 'var(--accent-red)'};">${accel > 0 ? '+' : ''}${accel}%</span>
+            </div>
+            <div class="sync-metric-item">
+              <span class="s-label">ضریب بتا (حساسیت)</span>
+              <span class="s-val">${beta}x</span>
+            </div>
+            <div class="sync-metric-item">
+              <span class="s-label">امتیاز همگامی نهنگ</span>
+              <span class="s-val">${syncScore}/100</span>
+            </div>
           </div>
 
           <div class="targets-row">
@@ -387,21 +529,17 @@
 
           <div class="price-table">
             <div class="price-row"><span>قیمت لحظه‌ای:</span><span class="val">${formatNum(sig.lastPrice)}</span></div>
-            <div class="price-row"><span>ورود:</span><span class="val">${formatNum(sig.entryPrice)}</span></div>
-            <div class="price-row" style="color:var(--accent-red);"><span>استاپ فعلی:</span><span class="val">${formatNum(sig.currentStopLoss)} (${sig.slPercent || '-'}%)</span></div>
-            <div class="price-row" style="color:var(--accent-cyan);"><span>تارگت بعدی:</span><span class="val">${formatNum(sig.nextTarget)} (فاصله ${sig.distancePercent}%)</span></div>
+            <div class="price-row"><span>ورود چراغ‌خاموش:</span><span class="val">${formatNum(sig.entryPrice)}</span></div>
+            <div class="price-row" style="color:var(--accent-red);"><span>ابطال ساختار نهنگ (استاپ):</span><span class="val">${formatNum(sig.currentStopLoss)}</span></div>
+            <div class="price-row" style="color:var(--accent-cyan);"><span>تارگت بعدی (نقدینگی):</span><span class="val">${formatNum(sig.nextTarget)} (${sig.distancePercent}%)</span></div>
             <div class="price-row" style="color:var(--accent-gold);"><span>بیشینه سود مسیر:</span><span class="val">${sig.maxProfitR}R</span></div>
           </div>
 
-          ${sig.missedEntry ? '<div class="features-list"><span>🕊️ پرواز:</span> ورود لمس نشد اما حرکت در جهت سیگنال است — برای سنجش کیفیت منطق رصد می‌شود.</div>' : ''}
+          ${sig.missedEntry ? '<div class="features-list"><span>🕊️ پرواز:</span> قیمت بدون ورود به تارگت رسید — جهت‌یابی نهنگ با موفقیت تایید شد.</div>' : ''}
 
           <div class="recommendation-box">👥 <b>توصیه:</b> ${sig.recommendation}</div>
 
-          <div class="features-list">
-            <div>▫️ شتاب حجم: <span>${sig.volumeMultiplier || '1.7'}x میانگین</span></div>
-            <div>▫️ برتری بر BTC: <span>${sig.relativeBtc !== undefined && sig.relativeBtc !== null ? (sig.relativeBtc > 0 ? '+' : '') + sig.relativeBtc + '%' : '-'}</span></div>
-            ${btcInfo ? `<div>${btcInfo}</div>` : ''}
-          </div>
+          ${btcInfo ? `<div class="features-list"><div>${btcInfo}</div></div>` : ''}
         </div>
       `;
     }
@@ -412,7 +550,7 @@
       const result = r > 0 ? 'WIN' : (r < 0 ? 'LOSS' : 'NEUTRAL');
       const resultFa = r > 0 ? '✅ موفق' : (r < 0 ? '❌ ناموفق' : '⚪ خنثی');
       const reasonFa = EXIT_REASON_FA[s.exitReason] || s.exitReason;
-      const btcInfo = s.btcAtSignal ? `🪙 BTC هنگام سیگنال: ${s.btcAtSignal.trend}` : '';
+      const btcInfo = s.btcAtSignal ? `🪙 BTC در ورود: ${s.btcAtSignal.trend}` : '';
 
       return `
         <div class="signal-card ${result}">
@@ -428,20 +566,55 @@
             <div class="price-row"><span>ورود:</span><span class="val">${formatNum(s.entryPrice)}</span></div>
             <div class="price-row"><span>خروج:</span><span class="val">${formatNum(s.exitPrice)}</span></div>
             <div class="price-row" style="color:${r >= 0 ? 'var(--accent-green)' : 'var(--accent-red)'};">
-              <span>بازدهی نهایی:</span><span class="val">${r > 0 ? '+' : ''}${r}R</span>
+              <span>بازدهی معامله:</span><span class="val">${r > 0 ? '+' : ''}${r}R</span>
             </div>
             <div class="price-row" style="color:var(--accent-gold);"><span>بیشینه سود مسیر:</span><span class="val">${s.maxProfitR || 0}R</span></div>
-            <div class="price-row"><span>تارگت‌های زده‌شده:</span><span class="val">${[s.tp1Hit ? '۱✅' : '۱⬜', s.tp2Hit ? '۲✅' : '۲⬜', s.tp3Hit ? '۳✅' : '۳⬜'].join(' ')}</span></div>
+            <div class="price-row"><span>تارگت‌ها:</span><span class="val">${[s.tp1Hit ? '۱✅' : '۱⬜', s.tp2Hit ? '۲✅' : '۲⬜', s.tp3Hit ? '۳✅' : '۳⬜'].join(' ')}</span></div>
           </div>
           ${btcInfo ? `<div class="features-list"><div>${btcInfo}</div></div>` : ''}
         </div>
       `;
     }
 
+    function renderCommander(cmd, btc) {
+      if (!cmd && !btc) return;
+      const phase = (cmd && cmd.phase) || (btc && btc.phase) || (btc && btc.trend) || 'RANGE';
+      const phaseFa = (cmd && cmd.phaseFa) || PHASE_MAP[phase] || phase;
+      const fuel = (cmd && cmd.fuelDirection) || (btc && btc.fuelDirection) || 'NEUTRAL';
+      const fuelFa = fuel === 'SEEK_UP_LIQUIDITY' ? '🚀 به سمت نقدینگی بالا (صعودی)' : (fuel === 'SEEK_DOWN_LIQUIDITY' ? '🩸 به سمت نقدینگی پایین (نزولی)' : '⚖️ خنثی / بدون جهت مشخص');
+
+      document.getElementById('cmd-phase').textContent = phaseFa;
+      document.getElementById('cmd-fuel').textContent = fuelFa;
+
+      const trap = cmd && cmd.activeTrap;
+      if (trap && trap.detected) {
+        document.getElementById('cmd-trap').textContent = `🚨 ${trap.trapName} در سطح $${trap.level || '-'}`;
+        document.getElementById('cmd-trap').style.color = '#00f2a1';
+      } else {
+        document.getElementById('cmd-trap').textContent = 'فعلاً تله فعال جدیدی نیست';
+        document.getElementById('cmd-trap').style.color = 'var(--text-muted)';
+      }
+
+      const liq = cmd && (cmd.restingLiquidity || cmd.liquidity);
+      if (liq) {
+        const upTxt = liq.up ? `$${liq.up.price} (+${liq.up.distancePercent}%)` : '-';
+        const downTxt = liq.down ? `$${liq.down.price} (-${liq.down.distancePercent}%)` : '-';
+        document.getElementById('cmd-pools').innerHTML = `<span style="color:var(--accent-green);font-size:0.8rem;">بالا: ${upTxt}</span> | <span style="color:var(--accent-red);font-size:0.8rem;">پایین: ${downTxt}</span>`;
+      } else {
+        document.getElementById('cmd-pools').textContent = 'در حال محاسبه استخرها...';
+      }
+
+      const summary = (cmd && cmd.summaryFa) || (cmd && cmd.orderFa) || 'فرمانده بیت‌کوین در حال رصد تله‌های نقدینگی است؛ ورودها با تایید شتاب و واگرایی صادر می‌شوند.';
+      document.getElementById('cmd-summary').textContent = `🛡️ دستور اتاق فرمان: ${summary}`;
+    }
+
     function render() {
       const btc = globalData.btcRegime || {};
-      document.getElementById('btc-regime').textContent = btc.trend || 'RANGE';
-      document.getElementById('btc-regime').style.color = btc.trend === 'BULLISH' ? 'var(--accent-green)' : (btc.trend === 'BEARISH' ? 'var(--accent-red)' : 'var(--accent-cyan)');
+      const cmd = globalData.btcCommander || null;
+
+      renderCommander(cmd, btc);
+
+      document.getElementById('btc-price').textContent = btc.price ? `$${Number(btc.price).toLocaleString()}` : '-';
       document.getElementById('btc-change').textContent = (btc.change6h !== undefined ? (btc.change6h > 0 ? '+' : '') + btc.change6h + '%' : '0%');
       document.getElementById('btc-change').style.color = (btc.change6h >= 0) ? 'var(--accent-green)' : 'var(--accent-red)';
 
@@ -477,7 +650,7 @@
         container.innerHTML = `
           <div class="empty-msg">
             <h3>هیچ سیگنالی در این بخش نیست</h3>
-            <p style="margin-top: 8px;">موتور آرامش تا پاکسازی کامل کلک‌ها و تایید شتاب صبر می‌کند. سیگنال‌های فعال تا پایان مسیر (تارگت‌ها یا حد ضرر) در لیست می‌مانند.</p>
+            <p style="margin-top: 8px;">سیستم با منطق نهنگ فقط در نقاط هانت استاپ و واگرایی مثبت شتاب وارد می‌شود. سیگنال‌های فعال تا لمس تارگت یا ابطال کامل در لیست باقی می‌مانند.</p>
           </div>
         `;
         return;
@@ -501,7 +674,7 @@
             render();
             return;
           }
-        } catch (e) { /* منبع بعدی */ }
+        } catch (e) { /* تلاش از منبع بعدی */ }
       }
     }
 
