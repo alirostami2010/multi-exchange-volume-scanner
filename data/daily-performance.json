@@ -2,10 +2,10 @@
   {
     "date": "2026-12-04",
     "wins": 1,
-    "losses": 20,
+    "losses": 21,
     "neutral": 0,
     "missedRuns": 0,
-    "totalR": -19.5,
+    "totalR": -20.5,
     "winRate": 5,
     "trades": [
       {
@@ -1186,6 +1186,63 @@
         "exitPrice": 0.598064,
         "realizedR": -1,
         "closedAt": 1796415894950
+      },
+      {
+        "id": "AAVE_USDT_1796409044115",
+        "symbol": "AAVE_USDT",
+        "direction": "LONG",
+        "status": "CLOSED",
+        "entryPrice": 86.67,
+        "currentStopLoss": 84.640929,
+        "initialStopLoss": 84.640929,
+        "tp1": 97.62,
+        "tp2": 98.53,
+        "tp3": 96.815355,
+        "riskRewardRatio": 5.4,
+        "confidence": 87,
+        "setupType": "DESPAIR_PURGE_ACCUMULATION",
+        "whaleTrap": "شکار فروشندگان در کف 86.54؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
+        "evidence": [
+          "استاپ‌های خرد زیر کف 86.54 در شدوی $84.9 بلعیده شد",
+          "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.0596%)",
+          "همگام با مومنتوم خنثی"
+        ],
+        "synchrony": {
+          "correlation": 0.873,
+          "beta": 0.694,
+          "relativeStrength": 0.76,
+          "relativeVelocity": 0.2951,
+          "relativeAcceleration": 0.0596,
+          "whaleDivergence": {
+            "detected": false,
+            "type": null,
+            "strength": 0,
+            "description": "همگام با مومنتوم خنثی",
+            "evidence": []
+          },
+          "holdingFloorWhileBtcDumps": true,
+          "readyForPump": true,
+          "syncScore": 90
+        },
+        "lastPrice": 84.68,
+        "pnlPercent": -2.3,
+        "maxProfitR": 0.75,
+        "tp1Hit": false,
+        "tp2Hit": false,
+        "tp3Hit": false,
+        "missedEntry": false,
+        "createdAt": 1796409044115,
+        "lastStatusSentAt": 1796415692107,
+        "btcAtSignal": {
+          "price": 49903.9,
+          "trend": "ACCUMULATION",
+          "change6h": -4,
+          "fuelDirection": "SEEK_UP_LIQUIDITY"
+        },
+        "exitReason": "STOP_LOSS",
+        "exitPrice": 84.640929,
+        "realizedR": -1,
+        "closedAt": 1796416102503
       }
     ]
   }
