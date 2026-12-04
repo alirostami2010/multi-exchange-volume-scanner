@@ -2,8 +2,8 @@
  * src/tracking/signalTracker.js
  * 
  * هسته مدیریت و رهگیری هوشمند پوزیشن‌ها با هوش نقدینگی نهنگ
- * پشتیبانی از ریسک‌فری خودکار، تریلینگ رانر، پرواز بدون ورود (Missed Run)،
- * گزارش‌های دوره‌ای ۱۵ دقیقه‌ای و آرشیو پایدار کارنامه روزانه
+ * مجهز به سیستم خودترمیمی داده‌ها، ریسک‌فری خودکار، تریلینگ رانر،
+ * پرواز بدون ورود (Missed Run)، گزارش‌های ۱۵ دقیقه‌ای و کارنامه روزانه
  */
 
 import fs from 'node:fs';
@@ -20,16 +20,30 @@ function ensureDir(filePath) {
   }
 }
 
-function loadJson(filePath, defaultValue) {
+/**
+ * خواندن ایمن فایل‌های JSON با پشتیبانی از فرمت‌های مختلف
+ */
+function loadJsonSafely(filePath, fallback = []) {
   try {
     if (fs.existsSync(filePath)) {
       const data = fs.readFileSync(filePath, 'utf8');
-      return JSON.parse(data);
+      const parsed = JSON.parse(data);
+      
+      // اگر مستقیماً آرایه باشد
+      if (Array.isArray(parsed)) return parsed;
+
+      // اگر داخل آبجکت با کلیدهای مختلف پیچیده شده باشد
+      if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.activeSignals)) return parsed.activeSignals;
+        if (Array.isArray(parsed.signals)) return parsed.signals;
+        if (Array.isArray(parsed.dailyPerformance)) return parsed.dailyPerformance;
+        if (Array.isArray(parsed.days)) return parsed.days;
+      }
     }
   } catch (err) {
-    console.warn(`Failed to read ${filePath}, using default:`, err.message);
+    console.warn(`Safe-read notice for ${filePath}: ${err.message}. Initializing fresh state.`);
   }
-  return defaultValue;
+  return fallback;
 }
 
 function saveJson(filePath, data) {
@@ -51,16 +65,22 @@ function getTehranDateString(timestamp = Date.now()) {
 
 export class SignalTracker {
   constructor() {
-    this.activeSignals = loadJson(ACTIVE_SIGNALS_FILE, []);
-    this.dailyPerformance = loadJson(DAILY_PERF_FILE, []);
+    // تضمین ۱۰۰٪ آرایه بودن جهت جلوگیری از ارور is not iterable
+    const loadedActive = loadJsonSafely(ACTIVE_SIGNALS_FILE, []);
+    this.activeSignals = Array.isArray(loadedActive) ? loadedActive : [];
+
+    const loadedPerf = loadJsonSafely(DAILY_PERF_FILE, []);
+    this.dailyPerformance = Array.isArray(loadedPerf) ? loadedPerf : [];
+
     this.statusQueue = [];
   }
 
   /**
-   * ثبت سیگنال‌های جدید بدون از دست دادن اطلاعات ارزشمند نهنگ
+   * ثبت سیگنال‌های جدید همگام با نهنگ
    */
   registerSignals(newSignals, btcRegime) {
     if (!Array.isArray(newSignals) || newSignals.length === 0) return [];
+    if (!Array.isArray(this.activeSignals)) this.activeSignals = [];
 
     const registered = [];
     const existingSymbols = new Set(this.activeSignals.map(s => s.symbol));
@@ -75,7 +95,7 @@ export class SignalTracker {
         id: `${raw.symbol}_${Date.now()}`,
         symbol: raw.symbol,
         direction: raw.direction,
-        status: 'PENDING_ENTRY', // ابتدا در انتظار تایید ورود
+        status: 'PENDING_ENTRY',
         entryPrice: Number(raw.entryPrice),
         currentStopLoss: Number(raw.stopLoss),
         initialStopLoss: Number(raw.stopLoss),
@@ -118,14 +138,20 @@ export class SignalTracker {
   }
 
   /**
-   * آپدیت زنده پوزیشن‌ها، اعمال سربه‌سر، فعال‌سازی رانر، بررسی پرواز و خروج‌ها
+   * آپدیت زنده پوزیشن‌ها (سربه‌سر، تریلینگ، پرواز، خروج)
    */
   async updateLiveSignals(btcRegime) {
+    if (!Array.isArray(this.activeSignals)) {
+      this.activeSignals = [];
+    }
+
     const liveUpdates = [];
     const remainingActive = [];
     const closedThisRun = [];
 
     for (const sig of this.activeSignals) {
+      if (!sig || !sig.symbol) continue;
+
       try {
         const candles = await fetchCandles(sig.symbol, '15m', 15);
         if (!candles || candles.length === 0) {
@@ -143,25 +169,22 @@ export class SignalTracker {
         const isLong = sig.direction === 'LONG';
         const initialRisk = Math.abs(sig.entryPrice - sig.initialStopLoss);
 
-        // محاسبه سود/زیان لحظه‌ای بر مبنای نقطه ورود
+        // محاسبه سود لحظه‌ای
         sig.pnlPercent = Number((((isLong ? currentPrice - sig.entryPrice : sig.entryPrice - currentPrice) / sig.entryPrice) * 100).toFixed(2));
 
-        // محاسبه بیشینه سود مسیر بر حسب R
+        // بیشینه سود مسیر (R)
         const peakPrice = isLong ? highestSince : lowestSince;
         const maxR = Number((Math.abs(peakPrice - sig.entryPrice) / (initialRisk || 1)).toFixed(2));
-        if (maxR > sig.maxProfitR) {
+        if (maxR > (sig.maxProfitR || 0)) {
           sig.maxProfitR = maxR;
         }
 
-        // =====================================================================
-        // فاز ۱: پوزیشن در انتظار ورود (PENDING_ENTRY)
-        // =====================================================================
+        // بررسی پرواز بدون لمس ورود (Missed Run)
         if (sig.status === 'PENDING_ENTRY') {
           const entryTriggered = isLong ? lowestSince <= sig.entryPrice : highestSince >= sig.entryPrice;
           const targetHitFirst = isLong ? highestSince >= sig.tp1 : lowestSince <= sig.tp1;
 
           if (targetHitFirst && !entryTriggered) {
-            // پرواز بدون ورود (Missed Run): تایید جهت‌یابی موفق
             sig.status = 'MISSED_RUN';
             sig.missedEntry = true;
             sig.tp1Hit = true;
@@ -170,14 +193,14 @@ export class SignalTracker {
               symbol: sig.symbol,
               direction: sig.direction,
               price: sig.tp1,
-              message: 'قیمت بدون لمس ورود به تارگت اول رسید (پرواز تایید شد)'
+              message: 'پرواز موفق به سمت تارگت اول بدون فعال‌سازی اردر ورود'
             });
             remainingActive.push(sig);
             continue;
           } else if (entryTriggered) {
             sig.status = 'OPEN';
           } else {
-            // انقضا در صورت عدم فعال‌سازی اردر بیش از ۲۴ ساعت
+            // انقضا بعد از ۲۴ ساعت در صورت عدم فعال‌سازی
             if (Date.now() - sig.createdAt > 24 * 60 * 60 * 1000) {
               closedThisRun.push({ ...sig, exitReason: 'EXPIRED_NO_ENTRY', exitPrice: currentPrice, realizedR: 0 });
               continue;
@@ -187,16 +210,12 @@ export class SignalTracker {
           }
         }
 
-        // =====================================================================
-        // فاز ۲: پوزیشن فعال (OPEN یا MISSED_RUN در حال تعقیب تارگت‌های بالاتر)
-        // =====================================================================
-
-        // ۱. بررسی تارگت اول و ریسک‌صفر (Breakeven)
+        // لمس تارگت ۱ و ریسک‌فری شدن
         if (!sig.tp1Hit) {
           const hitTp1 = isLong ? highestSince >= sig.tp1 : lowestSince <= sig.tp1;
           if (hitTp1) {
             sig.tp1Hit = true;
-            sig.currentStopLoss = sig.entryPrice; // ریسک‌صفر مطلق
+            sig.currentStopLoss = sig.entryPrice;
             liveUpdates.push({
               type: 'TP1_HIT',
               symbol: sig.symbol,
@@ -207,12 +226,11 @@ export class SignalTracker {
           }
         }
 
-        // ۲. بررسی تارگت دوم و فعال‌سازی تریلینگ رانر
+        // لمس تارگت ۲ و قفل سود تریلینگ رانر
         if (sig.tp1Hit && !sig.tp2Hit) {
           const hitTp2 = isLong ? highestSince >= sig.tp2 : lowestSince <= sig.tp2;
           if (hitTp2) {
             sig.tp2Hit = true;
-            // انتقال استاپ به بالای تارگت ۱ جهت قفل سود مطمئن
             sig.currentStopLoss = Number((isLong ? sig.tp1 * 1.002 : sig.tp1 * 0.998).toFixed(6));
             liveUpdates.push({
               type: 'TP2_HIT',
@@ -224,7 +242,7 @@ export class SignalTracker {
           }
         }
 
-        // ۳. بررسی تارگت سوم
+        // لمس تارگت ۳
         if (sig.tp2Hit && !sig.tp3Hit) {
           const hitTp3 = isLong ? highestSince >= sig.tp3 : lowestSince <= sig.tp3;
           if (hitTp3) {
@@ -240,7 +258,7 @@ export class SignalTracker {
           }
         }
 
-        // ۴. بررسی خروج با حد ضرر یا استاپ سود تریلینگ
+        // خروج در استاپ لاس یا استاپ سود
         const stopTriggered = isLong ? lowestSince <= sig.currentStopLoss : highestSince >= sig.currentStopLoss;
 
         if (stopTriggered) {
@@ -255,7 +273,7 @@ export class SignalTracker {
             realizedR = 2.0;
           } else if (sig.tp1Hit) {
             exitReason = 'RISK_FREE_BE_EXIT';
-            realizedR = 0.5; // سود بخش اول نقدشده
+            realizedR = 0.5;
           } else if (sig.missedEntry) {
             exitReason = 'MISSED_ENTRY_FULL_TARGET';
             realizedR = sig.maxProfitR;
@@ -276,13 +294,13 @@ export class SignalTracker {
             direction: sig.direction,
             price: sig.currentStopLoss,
             realizedR,
-            message: `معامله با دلیل ${exitReason} بسته شد.`
+            message: `معامله با خروج ${exitReason} خاتمه یافت.`
           });
 
-          continue; // خارج شد، به لیست فعال برنمی‌گردد
+          continue;
         }
 
-        // بررسی پیام وضعیت ۱۵ دقیقه‌ای
+        // آماده‌سازی صف پیام وضعیت ۱۵ دقیقه‌ای
         const now = Date.now();
         if (now - (sig.lastStatusSentAt || 0) >= 15 * 60 * 1000) {
           sig.lastStatusSentAt = now;
@@ -310,7 +328,6 @@ export class SignalTracker {
 
     this.activeSignals = remainingActive;
 
-    // آرشیو معاملات بسته‌شده
     if (closedThisRun.length > 0) {
       this.recordClosedTrades(closedThisRun);
     }
@@ -320,9 +337,11 @@ export class SignalTracker {
   }
 
   /**
-   * ثبت معاملات خاتمه‌یافته در کارنامه روزانه
+   * ثبت در کارنامه روزانه
    */
   recordClosedTrades(closedTrades) {
+    if (!Array.isArray(this.dailyPerformance)) this.dailyPerformance = [];
+
     const today = getTehranDateString();
     let dayEntry = this.dailyPerformance.find(d => d.date === today);
 
@@ -340,6 +359,8 @@ export class SignalTracker {
       this.dailyPerformance.unshift(dayEntry);
     }
 
+    if (!Array.isArray(dayEntry.trades)) dayEntry.trades = [];
+
     for (const t of closedTrades) {
       dayEntry.trades.push(t);
       if (t.realizedR > 0) dayEntry.wins++;
@@ -353,30 +374,25 @@ export class SignalTracker {
     const totalDecisive = dayEntry.wins + dayEntry.losses;
     dayEntry.winRate = totalDecisive > 0 ? Math.round((dayEntry.wins / totalDecisive) * 100) : 0;
 
-    // حداکثر نگهداری ۲۰ روز اخیر
     this.dailyPerformance = this.dailyPerformance.slice(0, 20);
     saveJson(DAILY_PERF_FILE, this.dailyPerformance);
   }
 
-  /**
-   * تخلیه صف پیام‌های دوره‌ای تلگرام
-   */
   consumeStatusMessages() {
     const messages = [...this.statusQueue];
     this.statusQueue = [];
     return messages;
   }
 
-  /**
-   * بررسی و صدور گزارش شبانه‌روزی در صورت سررسید ۲۴ ساعته
-   */
   maybeGenerateDailyReport() {
+    if (!Array.isArray(this.dailyPerformance)) return null;
+
     const today = getTehranDateString();
     const dayData = this.dailyPerformance.find(d => d.date === today);
 
-    if (!dayData || dayData.trades.length === 0) return null;
+    if (!dayData || !Array.isArray(dayData.trades) || dayData.trades.length === 0) return null;
 
-    const lastReportDate = loadJson(path.resolve('data/last-daily-report.json'), {}).date;
+    const lastReportDate = loadJsonSafely(path.resolve('data/last-daily-report.json'), {}).date;
     if (lastReportDate === today) return null;
 
     const report = {
@@ -397,9 +413,6 @@ export class SignalTracker {
     return report;
   }
 
-  /**
-   * خروجی جامع و پایدار برای وب‌سایت و داشبورد
-   */
   getWebExport() {
     let allWins = 0;
     let allLosses = 0;
@@ -407,7 +420,9 @@ export class SignalTracker {
     let totalR = 0;
 
     const closedHistory = [];
-    for (const d of this.dailyPerformance) {
+    const perfList = Array.isArray(this.dailyPerformance) ? this.dailyPerformance : [];
+
+    for (const d of perfList) {
       allWins += d.wins || 0;
       allLosses += d.losses || 0;
       allNeutral += d.neutral || 0;
@@ -421,9 +436,9 @@ export class SignalTracker {
     const overallWinRate = totalDecisive > 0 ? Math.round((allWins / totalDecisive) * 100) : 0;
 
     return {
-      activeSignals: this.activeSignals,
+      activeSignals: Array.isArray(this.activeSignals) ? this.activeSignals : [],
       closedSignals: closedHistory.slice(0, 40),
-      dailyPerformance: this.dailyPerformance,
+      dailyPerformance: perfList,
       totals: {
         winRate: overallWinRate,
         totalR: Number(totalR.toFixed(2)),
@@ -433,4 +448,4 @@ export class SignalTracker {
       }
     };
   }
-      }
+}
