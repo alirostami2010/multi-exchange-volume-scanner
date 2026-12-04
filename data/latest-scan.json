@@ -1,39 +1,75 @@
 {
-  "timestamp": "2026-12-04T16:16:11.890Z",
-  "executionDurationMs": 2609,
+  "timestamp": "2026-12-04T16:17:26.622Z",
+  "executionDurationMs": 2903,
   "btcRegime": {
-    "price": 51320,
+    "price": 51409.5,
     "phase": "ACCUMULATION",
-    "change6h": 0.15,
+    "change6h": 0.33,
     "fuelDirection": "SEEK_UP_LIQUIDITY"
   },
   "universeCount": 1038,
   "scannedCount": 50,
-  "signalsCount": 5,
+  "signalsCount": 7,
   "signals": [
+    {
+      "symbol": "UNI_USDT",
+      "direction": "LONG",
+      "entryPrice": 4.172,
+      "stopLoss": 4.108407,
+      "tp1": 4.853,
+      "tp2": 4.905,
+      "tp3": 4.489965,
+      "riskRewardRatio": 10.71,
+      "confidence": 87,
+      "setupType": "DESPAIR_PURGE_ACCUMULATION",
+      "whaleTrap": "شکار فروشندگان در کف 4.162؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
+      "evidence": [
+        "استاپ‌های خرد زیر کف 4.162 در شدوی $4.123 بلعیده شد",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3067%)",
+        "همگام با مومنتوم خنثی"
+      ],
+      "synchrony": {
+        "correlation": 0.899,
+        "beta": 0.789,
+        "relativeStrength": -3.98,
+        "relativeVelocity": -0.146,
+        "relativeAcceleration": 0.3067,
+        "whaleDivergence": {
+          "detected": false,
+          "type": null,
+          "strength": 0,
+          "description": "همگام با مومنتوم خنثی",
+          "evidence": []
+        },
+        "holdingFloorWhileBtcDumps": false,
+        "readyForPump": false,
+        "syncScore": 60
+      },
+      "timestamp": 1796401045849
+    },
     {
       "symbol": "XLM_USDT",
       "direction": "LONG",
-      "entryPrice": 0.11156,
-      "stopLoss": 0.110509,
+      "entryPrice": 0.11177,
+      "stopLoss": 0.110508,
       "tp1": 0.12416,
       "tp2": 0.12448,
-      "tp3": 0.116815,
-      "riskRewardRatio": 11.99,
+      "tp3": 0.11808,
+      "riskRewardRatio": 9.82,
       "confidence": 87,
       "setupType": "DESPAIR_PURGE_ACCUMULATION",
       "whaleTrap": "شکار فروشندگان در کف 0.11131؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
       "evidence": [
         "استاپ‌های خرد زیر کف 0.11131 در شدوی $0.11078 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.336%)",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3428%)",
         "همگام با مومنتوم خنثی"
       ],
       "synchrony": {
         "correlation": 0.931,
         "beta": 0.592,
-        "relativeStrength": -1.69,
-        "relativeVelocity": -0.0934,
-        "relativeAcceleration": 0.336,
+        "relativeStrength": -1.67,
+        "relativeVelocity": -0.09,
+        "relativeAcceleration": 0.3428,
         "whaleDivergence": {
           "detected": false,
           "type": null,
@@ -45,31 +81,31 @@
         "readyForPump": false,
         "syncScore": 60
       },
-      "timestamp": 1796400971628
+      "timestamp": 1796401046310
     },
     {
       "symbol": "DOGE_USDT",
       "direction": "LONG",
-      "entryPrice": 0.05489,
-      "stopLoss": 0.054449,
+      "entryPrice": 0.05502,
+      "stopLoss": 0.054448,
       "tp1": 0.05965,
       "tp2": 0.06033,
-      "tp3": 0.057095,
-      "riskRewardRatio": 10.79,
+      "tp3": 0.05788,
+      "riskRewardRatio": 8.09,
       "confidence": 87,
       "setupType": "DESPAIR_PURGE_ACCUMULATION",
       "whaleTrap": "شکار فروشندگان در کف 0.05463؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
       "evidence": [
         "استاپ‌های خرد زیر کف 0.05463 در شدوی $0.0546 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3155%)",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3472%)",
         "همگام با مومنتوم خنثی"
       ],
       "synchrony": {
-        "correlation": 0.907,
+        "correlation": 0.906,
         "beta": 0.629,
-        "relativeStrength": 1.53,
-        "relativeVelocity": -0.1784,
-        "relativeAcceleration": 0.3155,
+        "relativeStrength": 1.59,
+        "relativeVelocity": -0.1626,
+        "relativeAcceleration": 0.3472,
         "whaleDivergence": {
           "detected": false,
           "type": null,
@@ -81,67 +117,31 @@
         "readyForPump": false,
         "syncScore": 60
       },
-      "timestamp": 1796400970594
-    },
-    {
-      "symbol": "PUMP_USDT",
-      "direction": "LONG",
-      "entryPrice": 0.002568,
-      "stopLoss": 0.002522,
-      "tp1": 0.002944,
-      "tp2": 0.002958,
-      "tp3": 0.002798,
-      "riskRewardRatio": 8.17,
-      "confidence": 87,
-      "setupType": "DESPAIR_PURGE_ACCUMULATION",
-      "whaleTrap": "شکار فروشندگان در کف 0.002533؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
-      "evidence": [
-        "استاپ‌های خرد زیر کف 0.002533 در شدوی $0.002531 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.2838%)",
-        "همگام با مومنتوم خنثی"
-      ],
-      "synchrony": {
-        "correlation": 0.845,
-        "beta": 0.765,
-        "relativeStrength": 1.97,
-        "relativeVelocity": 0.019,
-        "relativeAcceleration": 0.2838,
-        "whaleDivergence": {
-          "detected": false,
-          "type": null,
-          "strength": 0,
-          "description": "همگام با مومنتوم خنثی",
-          "evidence": []
-        },
-        "holdingFloorWhileBtcDumps": false,
-        "readyForPump": false,
-        "syncScore": 60
-      },
-      "timestamp": 1796400971885
+      "timestamp": 1796401045376
     },
     {
       "symbol": "ADA_USDT",
       "direction": "LONG",
-      "entryPrice": 0.1372,
-      "stopLoss": 0.135749,
+      "entryPrice": 0.1374,
+      "stopLoss": 0.135744,
       "tp1": 0.149,
       "tp2": 0.1508,
-      "tp3": 0.144455,
-      "riskRewardRatio": 8.13,
+      "tp3": 0.14568,
+      "riskRewardRatio": 7,
       "confidence": 87,
       "setupType": "DESPAIR_PURGE_ACCUMULATION",
       "whaleTrap": "شکار فروشندگان در کف 0.1365؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
       "evidence": [
         "استاپ‌های خرد زیر کف 0.1365 در شدوی $0.1361 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.2322%)",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.2176%)",
         "همگام با مومنتوم خنثی"
       ],
       "synchrony": {
         "correlation": 0.894,
         "beta": 0.62,
-        "relativeStrength": 1.98,
-        "relativeVelocity": -0.0901,
-        "relativeAcceleration": 0.2322,
+        "relativeStrength": 1.95,
+        "relativeVelocity": -0.0974,
+        "relativeAcceleration": 0.2176,
         "whaleDivergence": {
           "detected": false,
           "type": null,
@@ -153,31 +153,103 @@
         "readyForPump": false,
         "syncScore": 60
       },
-      "timestamp": 1796400971754
+      "timestamp": 1796401046464
+    },
+    {
+      "symbol": "PUMP_USDT",
+      "direction": "LONG",
+      "entryPrice": 0.002575,
+      "stopLoss": 0.002521,
+      "tp1": 0.002944,
+      "tp2": 0.002958,
+      "tp3": 0.002845,
+      "riskRewardRatio": 6.83,
+      "confidence": 87,
+      "setupType": "DESPAIR_PURGE_ACCUMULATION",
+      "whaleTrap": "شکار فروشندگان در کف 0.002533؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
+      "evidence": [
+        "استاپ‌های خرد زیر کف 0.002533 در شدوی $0.002531 بلعیده شد",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3337%)",
+        "همگام با مومنتوم خنثی"
+      ],
+      "synchrony": {
+        "correlation": 0.845,
+        "beta": 0.765,
+        "relativeStrength": 2.07,
+        "relativeVelocity": 0.044,
+        "relativeAcceleration": 0.3337,
+        "whaleDivergence": {
+          "detected": false,
+          "type": null,
+          "strength": 0,
+          "description": "همگام با مومنتوم خنثی",
+          "evidence": []
+        },
+        "holdingFloorWhileBtcDumps": false,
+        "readyForPump": false,
+        "syncScore": 60
+      },
+      "timestamp": 1796401046618
+    },
+    {
+      "symbol": "AVAX_USDT",
+      "direction": "LONG",
+      "entryPrice": 6.018,
+      "stopLoss": 5.942014,
+      "tp1": 6.516,
+      "tp2": 6.557,
+      "tp3": 6.39793,
+      "riskRewardRatio": 6.55,
+      "confidence": 87,
+      "setupType": "DESPAIR_PURGE_ACCUMULATION",
+      "whaleTrap": "شکار فروشندگان در کف 6.018؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
+      "evidence": [
+        "استاپ‌های خرد زیر کف 6.018 در شدوی $5.958 بلعیده شد",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.2736%)",
+        "همگام با مومنتوم خنثی"
+      ],
+      "synchrony": {
+        "correlation": 0.913,
+        "beta": 0.639,
+        "relativeStrength": -0.46,
+        "relativeVelocity": -0.101,
+        "relativeAcceleration": 0.2736,
+        "whaleDivergence": {
+          "detected": false,
+          "type": null,
+          "strength": 0,
+          "description": "همگام با مومنتوم خنثی",
+          "evidence": []
+        },
+        "holdingFloorWhileBtcDumps": false,
+        "readyForPump": false,
+        "syncScore": 60
+      },
+      "timestamp": 1796401046001
     },
     {
       "symbol": "NEAR_USDT",
       "direction": "LONG",
-      "entryPrice": 3.2443,
+      "entryPrice": 3.2505,
       "stopLoss": 3.197399,
       "tp1": 3.4308,
       "tp2": 3.3092,
-      "tp3": 3.478805,
-      "riskRewardRatio": 3.98,
+      "tp3": 3.516005,
+      "riskRewardRatio": 3.4,
       "confidence": 87,
       "setupType": "DESPAIR_PURGE_ACCUMULATION",
       "whaleTrap": "شکار فروشندگان در کف 3.2205؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
       "evidence": [
         "استاپ‌های خرد زیر کف 3.2205 در شدوی $3.2105 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.4418%)",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.45%)",
         "همگام با مومنتوم خنثی"
       ],
       "synchrony": {
         "correlation": 0.772,
         "beta": 0.807,
-        "relativeStrength": -1.53,
-        "relativeVelocity": -0.092,
-        "relativeAcceleration": 0.4418,
+        "relativeStrength": -1.51,
+        "relativeVelocity": -0.0879,
+        "relativeAcceleration": 0.45,
         "whaleDivergence": {
           "detected": false,
           "type": null,
@@ -189,33 +261,69 @@
         "readyForPump": false,
         "syncScore": 60
       },
-      "timestamp": 1796400971114
+      "timestamp": 1796401045688
     }
   ],
   "topOpportunities": [
     {
+      "symbol": "UNI_USDT",
+      "direction": "LONG",
+      "entryPrice": 4.172,
+      "stopLoss": 4.108407,
+      "tp1": 4.853,
+      "tp2": 4.905,
+      "tp3": 4.489965,
+      "riskRewardRatio": 10.71,
+      "confidence": 87,
+      "setupType": "DESPAIR_PURGE_ACCUMULATION",
+      "whaleTrap": "شکار فروشندگان در کف 4.162؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
+      "evidence": [
+        "استاپ‌های خرد زیر کف 4.162 در شدوی $4.123 بلعیده شد",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3067%)",
+        "همگام با مومنتوم خنثی"
+      ],
+      "synchrony": {
+        "correlation": 0.899,
+        "beta": 0.789,
+        "relativeStrength": -3.98,
+        "relativeVelocity": -0.146,
+        "relativeAcceleration": 0.3067,
+        "whaleDivergence": {
+          "detected": false,
+          "type": null,
+          "strength": 0,
+          "description": "همگام با مومنتوم خنثی",
+          "evidence": []
+        },
+        "holdingFloorWhileBtcDumps": false,
+        "readyForPump": false,
+        "syncScore": 60
+      },
+      "timestamp": 1796401045849
+    },
+    {
       "symbol": "XLM_USDT",
       "direction": "LONG",
-      "entryPrice": 0.11156,
-      "stopLoss": 0.110509,
+      "entryPrice": 0.11177,
+      "stopLoss": 0.110508,
       "tp1": 0.12416,
       "tp2": 0.12448,
-      "tp3": 0.116815,
-      "riskRewardRatio": 11.99,
+      "tp3": 0.11808,
+      "riskRewardRatio": 9.82,
       "confidence": 87,
       "setupType": "DESPAIR_PURGE_ACCUMULATION",
       "whaleTrap": "شکار فروشندگان در کف 0.11131؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
       "evidence": [
         "استاپ‌های خرد زیر کف 0.11131 در شدوی $0.11078 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.336%)",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3428%)",
         "همگام با مومنتوم خنثی"
       ],
       "synchrony": {
         "correlation": 0.931,
         "beta": 0.592,
-        "relativeStrength": -1.69,
-        "relativeVelocity": -0.0934,
-        "relativeAcceleration": 0.336,
+        "relativeStrength": -1.67,
+        "relativeVelocity": -0.09,
+        "relativeAcceleration": 0.3428,
         "whaleDivergence": {
           "detected": false,
           "type": null,
@@ -227,31 +335,31 @@
         "readyForPump": false,
         "syncScore": 60
       },
-      "timestamp": 1796400971628
+      "timestamp": 1796401046310
     },
     {
       "symbol": "DOGE_USDT",
       "direction": "LONG",
-      "entryPrice": 0.05489,
-      "stopLoss": 0.054449,
+      "entryPrice": 0.05502,
+      "stopLoss": 0.054448,
       "tp1": 0.05965,
       "tp2": 0.06033,
-      "tp3": 0.057095,
-      "riskRewardRatio": 10.79,
+      "tp3": 0.05788,
+      "riskRewardRatio": 8.09,
       "confidence": 87,
       "setupType": "DESPAIR_PURGE_ACCUMULATION",
       "whaleTrap": "شکار فروشندگان در کف 0.05463؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
       "evidence": [
         "استاپ‌های خرد زیر کف 0.05463 در شدوی $0.0546 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3155%)",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3472%)",
         "همگام با مومنتوم خنثی"
       ],
       "synchrony": {
-        "correlation": 0.907,
+        "correlation": 0.906,
         "beta": 0.629,
-        "relativeStrength": 1.53,
-        "relativeVelocity": -0.1784,
-        "relativeAcceleration": 0.3155,
+        "relativeStrength": 1.59,
+        "relativeVelocity": -0.1626,
+        "relativeAcceleration": 0.3472,
         "whaleDivergence": {
           "detected": false,
           "type": null,
@@ -263,67 +371,31 @@
         "readyForPump": false,
         "syncScore": 60
       },
-      "timestamp": 1796400970594
-    },
-    {
-      "symbol": "PUMP_USDT",
-      "direction": "LONG",
-      "entryPrice": 0.002568,
-      "stopLoss": 0.002522,
-      "tp1": 0.002944,
-      "tp2": 0.002958,
-      "tp3": 0.002798,
-      "riskRewardRatio": 8.17,
-      "confidence": 87,
-      "setupType": "DESPAIR_PURGE_ACCUMULATION",
-      "whaleTrap": "شکار فروشندگان در کف 0.002533؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
-      "evidence": [
-        "استاپ‌های خرد زیر کف 0.002533 در شدوی $0.002531 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.2838%)",
-        "همگام با مومنتوم خنثی"
-      ],
-      "synchrony": {
-        "correlation": 0.845,
-        "beta": 0.765,
-        "relativeStrength": 1.97,
-        "relativeVelocity": 0.019,
-        "relativeAcceleration": 0.2838,
-        "whaleDivergence": {
-          "detected": false,
-          "type": null,
-          "strength": 0,
-          "description": "همگام با مومنتوم خنثی",
-          "evidence": []
-        },
-        "holdingFloorWhileBtcDumps": false,
-        "readyForPump": false,
-        "syncScore": 60
-      },
-      "timestamp": 1796400971885
+      "timestamp": 1796401045376
     },
     {
       "symbol": "ADA_USDT",
       "direction": "LONG",
-      "entryPrice": 0.1372,
-      "stopLoss": 0.135749,
+      "entryPrice": 0.1374,
+      "stopLoss": 0.135744,
       "tp1": 0.149,
       "tp2": 0.1508,
-      "tp3": 0.144455,
-      "riskRewardRatio": 8.13,
+      "tp3": 0.14568,
+      "riskRewardRatio": 7,
       "confidence": 87,
       "setupType": "DESPAIR_PURGE_ACCUMULATION",
       "whaleTrap": "شکار فروشندگان در کف 0.1365؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
       "evidence": [
         "استاپ‌های خرد زیر کف 0.1365 در شدوی $0.1361 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.2322%)",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.2176%)",
         "همگام با مومنتوم خنثی"
       ],
       "synchrony": {
         "correlation": 0.894,
         "beta": 0.62,
-        "relativeStrength": 1.98,
-        "relativeVelocity": -0.0901,
-        "relativeAcceleration": 0.2322,
+        "relativeStrength": 1.95,
+        "relativeVelocity": -0.0974,
+        "relativeAcceleration": 0.2176,
         "whaleDivergence": {
           "detected": false,
           "type": null,
@@ -335,31 +407,31 @@
         "readyForPump": false,
         "syncScore": 60
       },
-      "timestamp": 1796400971754
+      "timestamp": 1796401046464
     },
     {
-      "symbol": "NEAR_USDT",
+      "symbol": "PUMP_USDT",
       "direction": "LONG",
-      "entryPrice": 3.2443,
-      "stopLoss": 3.197399,
-      "tp1": 3.4308,
-      "tp2": 3.3092,
-      "tp3": 3.478805,
-      "riskRewardRatio": 3.98,
+      "entryPrice": 0.002575,
+      "stopLoss": 0.002521,
+      "tp1": 0.002944,
+      "tp2": 0.002958,
+      "tp3": 0.002845,
+      "riskRewardRatio": 6.83,
       "confidence": 87,
       "setupType": "DESPAIR_PURGE_ACCUMULATION",
-      "whaleTrap": "شکار فروشندگان در کف 3.2205؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
+      "whaleTrap": "شکار فروشندگان در کف 0.002533؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
       "evidence": [
-        "استاپ‌های خرد زیر کف 3.2205 در شدوی $3.2105 بلعیده شد",
-        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.4418%)",
+        "استاپ‌های خرد زیر کف 0.002533 در شدوی $0.002531 بلعیده شد",
+        "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.3337%)",
         "همگام با مومنتوم خنثی"
       ],
       "synchrony": {
-        "correlation": 0.772,
-        "beta": 0.807,
-        "relativeStrength": -1.53,
-        "relativeVelocity": -0.092,
-        "relativeAcceleration": 0.4418,
+        "correlation": 0.845,
+        "beta": 0.765,
+        "relativeStrength": 2.07,
+        "relativeVelocity": 0.044,
+        "relativeAcceleration": 0.3337,
         "whaleDivergence": {
           "detected": false,
           "type": null,
@@ -371,7 +443,7 @@
         "readyForPump": false,
         "syncScore": 60
       },
-      "timestamp": 1796400971114
+      "timestamp": 1796401046618
     }
   ],
   "activeSignals": [
@@ -391,13 +463,13 @@
       "relativeBtc": -2.71,
       "vipScore": 4,
       "isCrownVip": false,
-      "lastPrice": 45.99,
-      "pnlPercent": 0.88,
+      "lastPrice": 46,
+      "pnlPercent": 0.86,
       "phase": "WAITING_TP1",
       "phaseLabel": "در مسیر تارگت ۱",
       "recommendation": "نگه‌داری کامل؛ استاپ ثابت می‌ماند و تا لمس تارگت ۱ هیچ تغییری انجام ندهید.",
       "nextTarget": 45.508571,
-      "distancePercent": 1.05,
+      "distancePercent": 1.07,
       "tp1Hit": false,
       "tp2Hit": false,
       "openedAt": 1796315640616
@@ -418,13 +490,13 @@
       "relativeBtc": -2.48,
       "vipScore": 4,
       "isCrownVip": false,
-      "lastPrice": 3743.55,
-      "pnlPercent": -0.34,
+      "lastPrice": 3742.74,
+      "pnlPercent": -0.32,
       "phase": "WAITING_TP1",
       "phaseLabel": "در مسیر تارگت ۱",
       "recommendation": "نگه‌داری کامل؛ استاپ ثابت می‌ماند و تا لمس تارگت ۱ هیچ تغییری انجام ندهید.",
       "nextTarget": 3670.994,
-      "distancePercent": 1.94,
+      "distancePercent": 1.92,
       "tp1Hit": false,
       "tp2Hit": false,
       "openedAt": 1796315927460
@@ -450,13 +522,13 @@
         "change6h": -1.96,
         "btc15mRsi": 31.1
       },
-      "lastPrice": 112.35,
-      "pnlPercent": 7.17,
+      "lastPrice": 112.25,
+      "pnlPercent": 7.25,
       "phase": "WAITING_TP1",
       "phaseLabel": "در مسیر تارگت ۱",
       "recommendation": "نگه‌داری کامل؛ استاپ ثابت می‌ماند و تا لمس تارگت ۱ هیچ تغییری انجام ندهید.",
       "nextTarget": 118.689571,
-      "distancePercent": 5.64,
+      "distancePercent": 5.74,
       "tp1Hit": false,
       "tp2Hit": false,
       "openedAt": 1796326148479
@@ -482,13 +554,13 @@
         "change6h": -0.69,
         "btc15mRsi": 42.4
       },
-      "lastPrice": 656.99,
-      "pnlPercent": 1.8,
+      "lastPrice": 657.3,
+      "pnlPercent": 1.76,
       "phase": "RISK_FREE",
       "phaseLabel": "ریسک‌صفر (استاپ روی نقطه ورود)",
       "recommendation": "۴۰٪ سود در تارگت ۱ سیو شد؛ استاپ روی ورود است. باقی پوزیشن بدون ریسک نگه داشته شود.",
       "nextTarget": 647.531143,
-      "distancePercent": 1.44,
+      "distancePercent": 1.49,
       "tp1Hit": true,
       "tp2Hit": false,
       "tp3Hit": false,
@@ -813,17 +885,17 @@
     "restingLiquidity": {
       "up": {
         "price": 52705.2,
-        "distancePercent": 2.7,
+        "distancePercent": 2.52,
         "touches": 2,
         "side": "UP"
       },
       "down": {
         "price": 51132.7,
-        "distancePercent": 0.36,
+        "distancePercent": 0.54,
         "touches": 1,
         "side": "DOWN"
       }
     }
   },
-  "generatedAt": "2026-12-04T16:16:07.828Z"
+  "generatedAt": "2026-12-04T16:17:22.315Z"
 }
