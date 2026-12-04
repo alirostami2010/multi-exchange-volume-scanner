@@ -1,323 +1,323 @@
+/**
+ * marketScanner.js
+ * 
+ * موتور اسکنر بازار با منطق شکار ردپای نهنگ و تله‌های نقدینگی.
+ * ترکیب داده‌های BTC Commander و Synchrony Map برای ورود چراغ‌خاموش در کنار بازارگردان.
+ */
+
 import { fetchCandles, fetchTickers, fetchContracts } from '../services/gate.js';
+import { analyzeBtcCommander } from '../analysis/btcCommander.js';
+import { analyzeSynchrony } from '../analysis/synchronyMap.js';
 
-const MIN_24H_QUOTE_VOLUME = 2_000_000;
-const MAX_SYMBOLS = 45;
+const BTC_SYMBOL = 'BTC_USDT';
 
-function average(values) {
-  if (!values || values.length === 0) return 0;
-  return values.reduce((sum, val) => sum + val, 0) / values.length;
-}
+/**
+ * دریافت و محاسبه وضعیت ساختاری و رژیم حرکتی بیت‌کوین
+ */
+export async function getBtcRegime() {
+  try {
+    const [c1h, c15m, c5m] = await Promise.all([
+      fetchCandles(BTC_SYMBOL, '1h', 100),
+      fetchCandles(BTC_SYMBOL, '15m', 100),
+      fetchCandles(BTC_SYMBOL, '5m', 100)
+    ]);
 
-function calculateRsi(candles, period = 14) {
-  if (!candles || candles.length <= period) return 50;
-  let gains = 0;
-  let losses = 0;
+    const commander = analyzeBtcCommander(c1h, c15m, c5m);
 
-  for (let i = 1; i <= period; i++) {
-    const diff = candles[i].close - candles[i - 1].close;
-    if (diff >= 0) gains += diff;
-    else losses += Math.abs(diff);
-  }
-
-  let avgGain = gains / period;
-  let avgLoss = losses / period;
-
-  for (let i = period + 1; i < candles.length; i++) {
-    const diff = candles[i].close - candles[i - 1].close;
-    if (diff >= 0) {
-      avgGain = (avgGain * (period - 1) + diff) / period;
-      avgLoss = (avgLoss * (period - 1)) / period;
-    } else {
-      avgGain = (avgGain * (period - 1)) / period;
-      avgLoss = (avgLoss * (period - 1) + Math.abs(diff)) / period;
+    // محاسبه تغییرات قیمت ۶ ساعته جهت هماهنگی با لاگ‌های قبلی
+    let change6h = 0;
+    if (c1h && c1h.length >= 7) {
+      const pStart = c1h[c1h.length - 7].close;
+      const pEnd = c1h[c1h.length - 1].close;
+      if (pStart > 0) {
+        change6h = Number((((pEnd - pStart) / pStart) * 100).toFixed(2));
+      }
     }
-  }
 
-  if (avgLoss === 0) return 100;
-  const rs = avgGain / avgLoss;
-  return 100 - 100 / (1 + rs);
+    const currentPrice = c15m && c15m.length > 0 ? c15m[c15m.length - 1].close : 0;
+
+    // تشخیص ایمن بودن برای لانگ یا شورت بر اساس تله‌ها و فاز فرمانده
+    let safeForLong = true;
+    let safeForShort = true;
+
+    if (commander.fuelDirection === 'SEEK_DOWN_LIQUIDITY' || commander.phase === 'PURGE_DOWN' || commander.phase === 'DISTRIBUTION') {
+      safeForLong = false;
+    }
+    if (commander.fuelDirection === 'SEEK_UP_LIQUIDITY' || commander.phase === 'PURGE_UP' || commander.phase === 'ACCUMULATION') {
+      safeForShort = false;
+    }
+
+    return {
+      symbol: BTC_SYMBOL,
+      price: currentPrice,
+      trend: commander.phase,
+      change6h,
+      safeForLong,
+      safeForShort,
+      commander,
+      rawCandles: {
+        c1h,
+        c15m
+      }
+    };
+  } catch (err) {
+    console.error('Error computing BTC regime:', err.message);
+    return {
+      symbol: BTC_SYMBOL,
+      price: 0,
+      trend: 'NEUTRAL',
+      change6h: 0,
+      safeForLong: true,
+      safeForShort: true,
+      commander: null,
+      rawCandles: { c1h: [], c15m: [] }
+    };
+  }
 }
 
-function computeAtr(candles, period = 14) {
+/**
+ * یافتن سقف‌ها و کف‌های پیوت سووینگ (Swing Highs / Lows)
+ */
+function findPivots(candles, left = 3, right = 3) {
+  const highs = [];
+  const lows = [];
+
+  for (let i = left; i < candles.length - right; i++) {
+    const currentHigh = candles[i].high;
+    const currentLow = candles[i].low;
+
+    let isHigh = true;
+    let isLow = true;
+
+    for (let j = i - left; j <= i + right; j++) {
+      if (j === i) continue;
+      if (candles[j].high >= currentHigh) isHigh = false;
+      if (candles[j].low <= currentLow) isLow = false;
+    }
+
+    if (isHigh) highs.push({ index: i, price: currentHigh, candle: candles[i] });
+    if (isLow) lows.push({ index: i, price: currentLow, candle: candles[i] });
+  }
+
+  return { highs, lows };
+}
+
+/**
+ * محاسبه میانگین دامنه نوسان واقعی (ATR) برای اعتبارسنجی فرار از نویز
+ */
+function calculateAtr(candles, period = 14) {
   if (!candles || candles.length < period + 1) return 0;
   const trs = [];
   for (let i = 1; i < candles.length; i++) {
-    const high = candles[i].high;
-    const low = candles[i].low;
-    const prevClose = candles[i - 1].close;
-    const tr = Math.max(high - low, Math.abs(high - prevClose), Math.abs(low - prevClose));
+    const h = candles[i].high;
+    const l = candles[i].low;
+    const prevC = candles[i - 1].close;
+    const tr = Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC));
     trs.push(tr);
   }
-  return average(trs.slice(-period));
+  const slice = trs.slice(-period);
+  return slice.reduce((a, b) => a + b, 0) / period;
 }
 
-export async function getBtcRegime() {
+/**
+ * ارزیابی یک جفت‌ارز خاص بر اساس الگوهای نقدینگی و واگرایی شتاب با بیت‌کوین
+ */
+async function evaluateSymbol(symbol, btcRegime) {
   try {
-    const [c1h, c15m] = await Promise.all([
-      fetchCandles('BTC_USDT', '1h', 72),
-      fetchCandles('BTC_USDT', '15m', 48)
+    const [c15m, c1h] = await Promise.all([
+      fetchCandles(symbol, '15m', 80),
+      fetchCandles(symbol, '1h', 60)
     ]);
 
-    if (!c1h.length || !c15m.length) {
-      return { trend: 'NEUTRAL', safeForLong: true, safeForShort: true, btc1hRsi: 50, btc15mRsi: 50, change6h: 0 };
+    if (!c15m || c15m.length < 40 || !c1h || c1h.length < 20) {
+      return null;
     }
 
-    const currentPrice = c15m[c15m.length - 1].close;
-    const price6hAgo = c1h[Math.max(0, c1h.length - 7)].close;
-    const change6h = ((currentPrice - price6hAgo) / price6hAgo) * 100;
+    const currentCandle = c15m[c15m.length - 1];
+    const prevCandle = c15m[c15m.length - 2];
+    const currentPrice = currentCandle.close;
 
-    const btc1hRsi = calculateRsi(c1h, 14);
-    const btc15mRsi = calculateRsi(c15m, 14);
+    // ۱. ارزیابی همگامی و شتاب با بیت‌کوین
+    const btc15m = btcRegime.rawCandles.c15m || [];
+    const synchrony = analyzeSynchrony(c15m, btc15m, btcRegime.commander);
 
-    let trend = 'RANGE';
-    if (change6h > 1.2 && btc15mRsi > 52) trend = 'BULLISH';
-    else if (change6h < -1.2 && btc15mRsi < 48) trend = 'BEARISH';
+    const pivots = findPivots(c15m.slice(0, -1), 3, 3);
+    const atr = calculateAtr(c15m, 14);
 
-    const isSevereDumping = btc15mRsi < 32 || (change6h < -2.5 && c15m[c15m.length - 1].close < c15m[c15m.length - 2].close);
-    const isSeverePumping = btc15mRsi > 72 || change6h > 3.0;
+    let signal = null;
 
-    return {
-      trend,
-      btc1hRsi: Number(btc1hRsi.toFixed(1)),
-      btc15mRsi: Number(btc15mRsi.toFixed(1)),
-      change6h: Number(change6h.toFixed(2)),
-      safeForLong: !isSevereDumping,
-      safeForShort: !isSeverePumping
-    };
+    // ==========================================
+    // سناریو الف: شکار لانگ بر مبنای انباشت و تله خرسی
+    // ==========================================
+    if (pivots.lows.length >= 2) {
+      const recentLows = pivots.lows.slice(-3);
+      const lowestPivot = recentLows.reduce((min, p) => p.price < min.price ? p : min, recentLows[0]);
+
+      // شرط تله نقدینگی: قیمت به زیر کف پیوت نفوذ کرده (استاپ‌ها خورده) و کندل به بالای سطح بازگشته است
+      const didSweepLow = (prevCandle.low < lowestPivot.price || currentCandle.low < lowestPivot.price);
+      const reclaimed = currentCandle.close > lowestPivot.price && prevCandle.close >= lowestPivot.price * 0.998;
+
+      // بررسی شتاب مثبت یا مقاومت در برابر ریزش بیت‌کوین
+      const absorption = synchrony.whaleDivergence.type === 'BULLISH_ABSORPTION' || synchrony.readyForPump || synchrony.relativeAcceleration > 0.02;
+
+      if (didSweepLow && reclaimed && absorption && btcRegime.safeForLong) {
+        const sweepLowPrice = Math.min(prevCandle.low, currentCandle.low, lowestPivot.price);
+        const stopLoss = Number((sweepLowPrice - (atr * 0.35)).toFixed(6));
+        const risk = currentPrice - stopLoss;
+
+        if (risk > 0 && (risk / currentPrice) <= 0.055) { // ریسک ساختاری معقول
+          // اهداف بر اساس استخرهای نقدینگی پیوت‌های سقف
+          const recentHighs = pivots.highs.filter(h => h.price > currentPrice).map(h => h.price);
+          const tp1 = recentHighs.length > 0 ? recentHighs[0] : Number((currentPrice + (risk * 2.1)).toFixed(6));
+          const tp2 = recentHighs.length > 1 ? recentHighs[1] : Number((currentPrice + (risk * 3.5)).toFixed(6));
+          const tp3 = Number((currentPrice + (risk * 5.2)).toFixed(6));
+
+          const rr = (tp1 - currentPrice) / risk;
+
+          if (rr >= 1.6) {
+            signal = {
+              symbol,
+              direction: 'LONG',
+              entryPrice: currentPrice,
+              stopLoss,
+              tp1,
+              tp2,
+              tp3,
+              riskRewardRatio: Number(rr.toFixed(2)),
+              confidence: Math.min(95, Math.round(synchrony.syncScore + 15)),
+              setupType: 'SWEEP_AND_RECLAIM_ACCUMULATION',
+              whaleTrap: 'خرسی خرد به دام افتاد؛ جذب نقدینگی کف همزمان با شتاب مثبت',
+              evidence: [
+                `استاپ‌های خرد زیر سطح ${lowestPivot.price} جاروب شدند و قیمت سریعاً بازپس‌گرفته شد`,
+                `شتاب نسبی حرکت نسبت به بیت‌کوین: ${synchrony.relativeAcceleration}%`,
+                synchrony.whaleDivergence.description
+              ],
+              synchrony,
+              timestamp: Date.now()
+            };
+          }
+        }
+      }
+    }
+
+    // ==========================================
+    // سناریو ب: شکار شورت بر مبنای توزیع و تله گاوی
+    // ==========================================
+    if (!signal && pivots.highs.length >= 2) {
+      const recentHighs = pivots.highs.slice(-3);
+      const highestPivot = recentHighs.reduce((max, p) => p.price > max.price ? p : max, recentHighs[0]);
+
+      // سویپ سقف و رد شدن بازگشتی به داخل محدوده
+      const didSweepHigh = (prevCandle.high > highestPivot.price || currentCandle.high > highestPivot.price);
+      const rejected = currentCandle.close < highestPivot.price;
+
+      const distribution = synchrony.whaleDivergence.type === 'BEARISH_DISTRIBUTION' || synchrony.relativeAcceleration < -0.02;
+
+      if (didSweepHigh && rejected && distribution && btcRegime.safeForShort) {
+        const sweepHighPrice = Math.max(prevCandle.high, currentCandle.high, highestPivot.price);
+        const stopLoss = Number((sweepHighPrice + (atr * 0.35)).toFixed(6));
+        const risk = stopLoss - currentPrice;
+
+        if (risk > 0 && (risk / currentPrice) <= 0.055) {
+          const recentLows = pivots.lows.filter(l => l.price < currentPrice).map(l => l.price);
+          const tp1 = recentLows.length > 0 ? recentLows[0] : Number((currentPrice - (risk * 2.1)).toFixed(6));
+          const tp2 = recentLows.length > 1 ? recentLows[1] : Number((currentPrice - (risk * 3.5)).toFixed(6));
+          const tp3 = Number((currentPrice - (risk * 5.2)).toFixed(6));
+
+          const rr = (currentPrice - tp1) / risk;
+
+          if (rr >= 1.6) {
+            signal = {
+              symbol,
+              direction: 'SHORT',
+              entryPrice: currentPrice,
+              stopLoss,
+              tp1,
+              tp2,
+              tp3,
+              riskRewardRatio: Number(rr.toFixed(2)),
+              confidence: Math.min(95, Math.round(85 + (synchrony.beta > 1 ? 5 : 0))),
+              setupType: 'TURTLE_SOUP_DISTRIBUTION',
+              whaleTrap: 'خریداران حریص در سقف گیر افتادند؛ عدم پذیرش قیمت بالای مقاومت',
+              evidence: [
+                `نقدینگی بالای سطح ${highestPivot.price} برداشته شد و فروش سنگین صورت گرفت`,
+                `شتاب نسبی به سمت منفی سقوط کرد: ${synchrony.relativeAcceleration}%`,
+                synchrony.whaleDivergence.description
+              ],
+              synchrony,
+              timestamp: Date.now()
+            };
+          }
+        }
+      }
+    }
+
+    return signal;
   } catch (err) {
-    return { trend: 'NEUTRAL', safeForLong: true, safeForShort: true, btc1hRsi: 50, btc15mRsi: 50, change6h: 0 };
+    return null;
   }
 }
 
-function detectStructuralIgnition(c1h, c15m, c5m, btcRegime) {
-  if (c1h.length < 30 || c15m.length < 20 || c5m.length < 15) return null;
-
-  const currentPrice = c5m[c5m.length - 1].close;
-  const currentVolume = c5m[c5m.length - 1].volume;
-  const avgVolume5m = average(c5m.slice(-15, -1).map(c => c.volume));
-  const volumeMultiplier = avgVolume5m > 0 ? currentVolume / avgVolume5m : 1;
-
-  const lookback1h = c1h.slice(-72);
-  let swingLow = Infinity;
-  let swingHigh = -Infinity;
-
-  for (let i = 5; i < lookback1h.length - 2; i++) {
-    const low = lookback1h[i].low;
-    const high = lookback1h[i].high;
-
-    if (low < swingLow) swingLow = low;
-    if (high > swingHigh) swingHigh = high;
-  }
-
-  const rsi1h = calculateRsi(c1h, 14);
-  const rsi5m = calculateRsi(c5m, 14);
-  const atr5m = computeAtr(c5m, 14);
-
-  const coin6hAgo = c1h[Math.max(0, c1h.length - 7)].close;
-  const coinReturn6h = ((currentPrice - coin6hAgo) / coin6hAgo) * 100;
-  const relativeStrengthVsBtc = coinReturn6h - btcRegime.change6h;
-
-  const recent5mLow = Math.min(...c5m.slice(-8).map(c => c.low));
-  const distanceToSwingLow = ((recent5mLow - swingLow) / swingLow) * 100;
-
-  const isFloorManipulatedAndCleared = distanceToSwingLow <= 0.45 && distanceToSwingLow >= -1.2;
-
-  const prev3CandlesHigh = Math.max(...c5m.slice(-4, -1).map(c => c.high));
-  const hasDisplacementLong = currentPrice > prev3CandlesHigh && c5m[c5m.length - 1].close > c5m[c5m.length - 1].open;
-  const isVolumeExploding = volumeMultiplier >= 1.6;
-
-  const btcShieldLong = btcRegime.safeForLong || relativeStrengthVsBtc >= 2.0;
-
-  if (isFloorManipulatedAndCleared && hasDisplacementLong && isVolumeExploding && btcShieldLong) {
-    const stopLoss = Math.min(recent5mLow, swingLow) - (atr5m * 0.4);
-    const slDistPercent = ((currentPrice - stopLoss) / currentPrice) * 100;
-
-    if (slDistPercent >= 0.7 && slDistPercent <= 3.8) {
-      const risk = currentPrice - stopLoss;
-      const tp1 = currentPrice + (risk * 1.5);
-      const tp2 = currentPrice + (risk * 3.0);
-      const tp3 = currentPrice + (risk * 5.0);
-
-      return {
-        direction: 'LONG',
-        pattern: 'MANIPULATION_CLEARED_REVERSAL',
-        structuralZone: 'FLOOR_ACCUMULATION',
-        entryPrice: currentPrice,
-        stopLoss: Number(stopLoss.toFixed(6)),
-        tp1: Number(tp1.toFixed(6)),
-        tp2: Number(tp2.toFixed(6)),
-        tp3: Number(tp3.toFixed(6)),
-        slPercent: Number(slDistPercent.toFixed(2)),
-        relativeBtc: Number(relativeStrengthVsBtc.toFixed(2)),
-        volumeMultiplier: Number(volumeMultiplier.toFixed(2)),
-        rsi1h: Number(rsi1h.toFixed(1)),
-        rsi5m: Number(rsi5m.toFixed(1)),
-        btcAtSignal: {
-          trend: btcRegime.trend,
-          change6h: btcRegime.change6h,
-          btc15mRsi: btcRegime.btc15mRsi
-        },
-        explanation: 'دستکاری کف پاکسازی شد، شکست ساختار ۵ دقیقه با جهش حجم رخ داد و مقاومت نسبی در برابر بیت‌کوین تایید است.'
-      };
-    }
-  }
-
-  const recent5mHigh = Math.max(...c5m.slice(-8).map(c => c.high));
-  const distanceToSwingHigh = ((recent5mHigh - swingHigh) / swingHigh) * 100;
-
-  const isCeilingManipulatedAndCleared = distanceToSwingHigh >= -0.45 && distanceToSwingHigh <= 1.2;
-
-  const prev3CandlesLow = Math.min(...c5m.slice(-4, -1).map(c => c.low));
-  const hasDisplacementShort = currentPrice < prev3CandlesLow && c5m[c5m.length - 1].close < c5m[c5m.length - 1].open;
-
-  const btcShieldShort = btcRegime.safeForShort || relativeStrengthVsBtc <= -2.0;
-
-  if (isCeilingManipulatedAndCleared && hasDisplacementShort && isVolumeExploding && btcShieldShort) {
-    const stopLoss = Math.max(recent5mHigh, swingHigh) + (atr5m * 0.4);
-    const slDistPercent = ((stopLoss - currentPrice) / currentPrice) * 100;
-
-    if (slDistPercent >= 0.7 && slDistPercent <= 3.8) {
-      const risk = stopLoss - currentPrice;
-      const tp1 = currentPrice - (risk * 1.5);
-      const tp2 = currentPrice - (risk * 3.0);
-      const tp3 = currentPrice - (risk * 5.0);
-
-      return {
-        direction: 'SHORT',
-        pattern: 'MANIPULATION_CLEARED_REVERSAL',
-        structuralZone: 'CEILING_DISTRIBUTION',
-        entryPrice: currentPrice,
-        stopLoss: Number(stopLoss.toFixed(6)),
-        tp1: Number(tp1.toFixed(6)),
-        tp2: Number(tp2.toFixed(6)),
-        tp3: Number(tp3.toFixed(6)),
-        slPercent: Number(slDistPercent.toFixed(2)),
-        relativeBtc: Number(relativeStrengthVsBtc.toFixed(2)),
-        volumeMultiplier: Number(volumeMultiplier.toFixed(2)),
-        rsi1h: Number(rsi1h.toFixed(1)),
-        rsi5m: Number(rsi5m.toFixed(1)),
-        btcAtSignal: {
-          trend: btcRegime.trend,
-          change6h: btcRegime.change6h,
-          btc15mRsi: btcRegime.btc15mRsi
-        },
-        explanation: 'استاپ‌های سقف جمع‌آوری شدند، چرخش نزولی ۵ دقیقه با جهش حجم تایید شد و پتانسیل ریزش آزاد است.'
-      };
-    }
-  }
-
-  return null;
-}
-
-function evaluateSafetyChecklist(setup, btcRegime) {
-  let score = 0;
-  const checks = {
-    trapCleared: false,
-    volumeIgnition: false,
-    tightStructuralSl: false,
-    btcShieldConfirmed: false,
-    rsiMomentumClean: false
-  };
-
-  if (setup.pattern === 'MANIPULATION_CLEARED_REVERSAL') {
-    checks.trapCleared = true;
-    score++;
-  }
-
-  if (setup.volumeMultiplier >= 1.7) {
-    checks.volumeIgnition = true;
-    score++;
-  }
-
-  if (setup.slPercent >= 0.8 && setup.slPercent <= 3.2) {
-    checks.tightStructuralSl = true;
-    score++;
-  }
-
-  if (setup.direction === 'LONG') {
-    if (btcRegime.safeForLong && setup.relativeBtc >= 0.5) {
-      checks.btcShieldConfirmed = true;
-      score++;
-    }
-    if (setup.rsi5m >= 48 && setup.rsi5m <= 68) {
-      checks.rsiMomentumClean = true;
-      score++;
-    }
-  } else {
-    if (btcRegime.safeForShort && setup.relativeBtc <= -0.5) {
-      checks.btcShieldConfirmed = true;
-      score++;
-    }
-    if (setup.rsi5m <= 52 && setup.rsi5m >= 32) {
-      checks.rsiMomentumClean = true;
-      score++;
-    }
-  }
-
-  return {
-    score,
-    isVip: score >= 4,
-    isCrownVip: score === 5,
-    checks
-  };
-}
-
-export async function scanMarket(preloadedRegime = null) {
+/**
+ * اسکن کامل بازار با استفاده از فیلترهای ضد دستکاری
+ * 
+ * @param {Object} btcRegime تحلیل رژیم بیت‌کوین
+ * @returns {Object} گزارش نهایی اسکن برای ثبت و نمایش
+ */
+export async function scanMarket(btcRegime) {
   const startTime = Date.now();
-  const btcRegime = preloadedRegime || await getBtcRegime();
-  const [tickers, contracts] = await Promise.all([
-    fetchTickers(),
-    fetchContracts()
-  ]);
+  console.log('Fetching tickers and active contracts from Gate.io...');
 
-  const activeContractMap = new Set(
-    contracts.filter(c => !c.in_delisting).map(c => c.name)
-  );
+  let tickers = [];
+  try {
+    tickers = await fetchTickers();
+  } catch (e) {
+    console.error('Failed to fetch tickers:', e.message);
+    tickers = [];
+  }
 
-  const eligible = tickers
-    .filter(t => t.contract.endsWith('_USDT') && t.contract !== 'BTC_USDT')
-    .filter(t => activeContractMap.has(t.contract))
-    .filter(t => parseFloat(t.volume_24h_quote || '0') >= MIN_24H_QUOTE_VOLUME)
-    .sort((a, b) => parseFloat(b.volume_24h_quote) - parseFloat(a.volume_24h_quote))
-    .slice(0, MAX_SYMBOLS);
+  // انتخاب ارزهای USDT با نقدینگی کافی برای جلوگیری از اسلیپیج
+  const filteredTickers = tickers
+    .filter(t => t.name.endsWith('_USDT') && t.name !== BTC_SYMBOL)
+    .filter(t => (t.volume_24h_quote || t.volume24hUsd || 0) >= 1500000) // حداقل ۱.۵ میلیون دلار حجم ۲۴ ساعته
+    .sort((a, b) => (b.volume_24h_quote || 0) - (a.volume_24h_quote || 0))
+    .slice(0, 45); // تمرکز عمیق بر ۴۵ ارز برتر بازار
+
+  console.log(`Analyzing ${filteredTickers.length} liquid candidate pairs for institutional manipulation setups...`);
 
   const signals = [];
 
-  for (const item of eligible) {
-    try {
-      const symbol = item.contract;
-      const [c1h, c15m, c5m] = await Promise.all([
-        fetchCandles(symbol, '1h', 72),
-        fetchCandles(symbol, '15m', 48),
-        fetchCandles(symbol, '5m', 30)
-      ]);
+  // اسکن دسته‌ای با کنترل فشار روی شبکه
+  const batchSize = 5;
+  for (let i = 0; i < filteredTickers.length; i += batchSize) {
+    const batch = filteredTickers.slice(i, i + batchSize);
+    const results = await Promise.all(
+      batch.map(item => evaluateSymbol(item.name, btcRegime))
+    );
 
-      const setup = detectStructuralIgnition(c1h, c15m, c5m, btcRegime);
-      if (setup) {
-        const vipStatus = evaluateSafetyChecklist(setup, btcRegime);
-        signals.push({
-          symbol,
-          timestamp: Date.now(),
-          ...setup,
-          vipScore: vipStatus.score,
-          isVip: vipStatus.isVip,
-          isCrownVip: vipStatus.isCrownVip,
-          checklist: vipStatus.checks
-        });
+    for (const res of results) {
+      if (res) {
+        signals.push(res);
       }
-    } catch (e) {
-      // ادامه اسکن بدون توقف سیستم
     }
   }
 
-  signals.sort((a, b) => b.vipScore - a.vipScore || b.volumeMultiplier - a.volumeMultiplier);
+  // مرتب‌سازی سیگنال‌ها بر اساس نسبت R:R و میزان اطمینان
+  signals.sort((a, b) => (b.confidence * b.riskRewardRatio) - (a.confidence * a.riskRewardRatio));
 
   return {
-    scanTime: Date.now(),
-    durationMs: Date.now() - startTime,
-    scannedCount: eligible.length,
-    btcRegime,
+    timestamp: new Date().toISOString(),
+    executionDurationMs: Date.now() - startTime,
+    btcRegime: {
+      price: btcRegime.price,
+      phase: btcRegime.trend,
+      change6h: btcRegime.change6h,
+      fuelDirection: btcRegime.commander ? btcRegime.commander.fuelDirection : 'NEUTRAL'
+    },
+    universeCount: tickers.length,
+    scannedCount: filteredTickers.length,
     signalsCount: signals.length,
-    signals
+    signals,
+    topOpportunities: signals.slice(0, 5)
   };
 }
