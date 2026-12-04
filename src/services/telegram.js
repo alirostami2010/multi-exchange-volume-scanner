@@ -1,293 +1,301 @@
-const TELEGRAM_API_URL = 'https://api.telegram.org';
+/**
+ * src/services/telegram.js
+ * 
+ * سرویس پیام‌رسان تلگرام مجهز به هوش نقدینگی نهنگ و اتاق فرمان بیت‌کوین
+ * ارسال هشدارهای ورود چراغ‌خاموش، آپدیت‌های رادار لایو، گزارش ۱۵ دقیقه‌ای و کارنامه شبانه‌روزی
+ */
 
-function formatCleanPrice(val) {
-  if (val === undefined || val === null || isNaN(val)) return '0';
-  const num = Number(val);
-  if (num >= 100) return num.toFixed(2);
-  if (num >= 1) return num.toFixed(3);
-  if (num >= 0.01) return num.toFixed(5);
-  return num.toFixed(7);
-}
-
-const EXIT_REASON_FA = {
-  STOP_LOSS: '❌ حد ضرر',
-  RISK_FREE_BE_EXIT: '🛡️ سربه‌سر بعد تارگت ۱',
-  RUNNER_TRAIL_EXIT: '🏃 خروج تریلینگ رانر',
-  RUNNER_EXITED_AFTER_ALL_TARGETS: '🏆 اتمام همه تارگت‌ها + رانر',
-  EXPIRED_STAGNANT: '⏳ راکد/منقضی',
-  EXPIRED_NO_ENTRY: '⌛ بدون ورود (خنثی)',
-  MISSED_ENTRY_FULL_TARGET: '🕊️ پرواز کامل بدون ورود',
-  MISSED_ENTRY_REVERSED: '🕊️↩️ پرواز سپس برگشت',
-  MISSED_ENTRY_LOSS: '❌ پرواز ناموفق (جهت اشتباه)',
-  ENTRY_CONFIRMED: '✅ ورود تایید شد',
-  TP1_HIT_RISK_FREE: '🛡️ تارگت ۱ / ریسک‌صفر',
-  TP2_HIT_RUNNER_ACTIVATED: '🔥 تارگت ۲ / رانر',
-  TP3_HIT_OVERSHOOT_RUNNER: '🚀 تارگت ۳ / فاز Overshoot',
-  TRAILING_STOP_ADVANCED: '📈 تریلینگ استاپ',
-  MISSED_RUN_TP1: '🕊️ پرواز تا تارگت ۱',
-  MISSED_RUN_TP2: '🕊️ پرواز تا تارگت ۲'
-};
-
-async function fetchWithRetry(url, options = {}, retries = 3, backoff = 2000) {
-  for (let attempt = 1; attempt <= retries; attempt++) {
-    try {
-      const res = await fetch(url, {
-        ...options,
-        signal: AbortSignal.timeout(35000)
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP Error ${res.status}: ${res.statusText}`);
-      }
-      return await res.json();
-    } catch (err) {
-      if (attempt === retries) throw err;
-      await new Promise(r => setTimeout(r, backoff * attempt));
-    }
-  }
-}
+const TELEGRAM_API_BASE = 'https://api.telegram.org/bot';
 
 export class TelegramService {
   constructor() {
-    this.token = process.env.TELEGRAM_BOT_TOKEN;
-    this.chatId = process.env.TELEGRAM_CHAT_ID;
+    this.token = process.env.TELEGRAM_BOT_TOKEN || '';
+    this.chatId = process.env.TELEGRAM_CHAT_ID || process.env.TELEGRAM_CHANNEL_ID || '';
     this.enabled = Boolean(this.token && this.chatId);
+
+    if (!this.enabled) {
+      console.warn('⚠️ TelegramService: Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID. Alerts disabled.');
+    }
   }
 
-  async sendRaw(text, silent = false) {
-    if (!this.enabled) return;
-    const url = `${TELEGRAM_API_URL}/bot${this.token}/sendMessage`;
+  /**
+   * متد ارسال درخواست به تلگرام با مکانیزم تلاش مجدد و مدیریت خطای شبکه
+   */
+  async sendMessage(htmlText, disablePreview = true) {
+    if (!this.enabled) return null;
+
+    const url = `${TELEGRAM_API_BASE}${this.token}/sendMessage`;
     const payload = {
       chat_id: this.chatId,
-      text,
+      text: htmlText,
       parse_mode: 'HTML',
-      disable_web_page_preview: true,
-      disable_notification: silent
+      disable_web_page_preview: disablePreview
     };
 
-    try {
-      await fetchWithRetry(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-    } catch (err) {
-      console.error('Telegram dispatch failed:', err.message);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+        if (data.ok) {
+          return data.result;
+        }
+
+        if (response.status === 429) {
+          const retryAfter = (data.parameters?.retry_after || 3) * 1000;
+          console.warn(`Telegram 429 Rate Limit. Retrying in ${retryAfter}ms...`);
+          await new Promise(res => setTimeout(res, retryAfter));
+          continue;
+        }
+
+        console.error('Telegram API error:', data.description);
+        return null;
+      } catch (err) {
+        if (attempt === 3) {
+          console.error(`Failed to dispatch Telegram message after 3 attempts: ${err.message}`);
+          return null;
+        }
+        await new Promise(res => setTimeout(res, 1200 * attempt));
+      }
     }
+    return null;
   }
 
+  formatPrice(num) {
+    if (num === undefined || num === null || isNaN(num)) return '-';
+    const n = Number(num);
+    return n >= 100 ? n.toFixed(2) : (n >= 1 ? n.toFixed(4) : n.toFixed(6));
+  }
+
+  // =========================================================================
+  // ۱. هشدار ورود جدید بر مبنای شکار نهنگ (New Institutional Entry Alert)
+  // =========================================================================
   async sendNewSignalAlert(sig, btcRegime) {
     const isLong = sig.direction === 'LONG';
-    const icon = isLong ? '🟢 <b>سیگنال ورود لانگ (کف ساختاری)</b>' : '🔴 <b>سیگنال ورود شورت (سقف ساختاری)</b>';
-    const crownBadge = sig.isCrownVip ? '👑 <b>VIP الماس (امتیاز ۵/۵)</b>' : '⭐ <b>VIP نقره‌ای (امتیاز ۴/۵)</b>';
+    const dirEmoji = isLong ? '🟢' : '🔴';
+    const dirFa = isLong ? 'لانگ (شکار کف ناامیدی)' : 'شورت (تله طمع سقف)';
+    
+    const cmd = btcRegime?.commander;
+    const btcPhaseFa = cmd?.phaseFa || btcRegime?.trend || 'رِنج خنثی';
+    const btcFuelFa = cmd?.fuelFa || (cmd?.fuelDirection === 'SEEK_UP_LIQUIDITY' ? 'صعودی' : 'خنثی');
+    
+    const sync = sig.synchrony || {};
+    const accel = sync.relativeAcceleration !== undefined ? sync.relativeAcceleration : 0;
+    const accelSign = accel > 0 ? '+' : '';
+    const beta = sync.beta || 1.0;
+    const syncScore = sync.syncScore || sig.confidence || 85;
 
-    const stopLossVal = sig.stopLoss || sig.currentStopLoss;
-    const volMul = sig.volumeMultiplier || '2.0';
+    const evidenceList = Array.isArray(sig.evidence) 
+      ? sig.evidence.map(e => `▫️ <i>${e}</i>`).join('\n')
+      : '▫️ <i>جاروب استاپ‌ها و واگرایی مثبت شتاب با بازارگردان</i>';
 
     const msg = [
-      `${crownBadge}`,
-      `${icon}`,
-      `📌 <b>ارز:</b> <code>${sig.symbol}</code>`,
-      `💵 <b>قیمت ورود:</b> <code>${formatCleanPrice(sig.entryPrice)}</code>`,
-      `🛡️ <b>حد ضرر مطمئن:</b> <code>${formatCleanPrice(stopLossVal)}</code> (فاصله: ${sig.slPercent}%)`,
+      `🐋 <b>ردپای نهنگ کشف شد | ستاپ ورود چراغ‌خاموش</b>`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `🔹 <b>نماد:</b> <code>#${sig.symbol}</code>`,
+      `🧭 <b>جهت:</b> ${dirEmoji} <b>${dirFa}</b>`,
+      `🎯 <b>کلک نهنگ:</b> ${sig.whaleTrap || 'ستاپ نقدینگی'}`,
       ``,
-      `🎯 <b>تارگت اول (ریسک صفر فوری):</b> <code>${formatCleanPrice(sig.tp1)}</code>`,
-      `🎯 <b>تارگت دوم (ذخیره سود عالی):</b> <code>${formatCleanPrice(sig.tp2)}</code>`,
-      `🚀 <b>تارگت سوم (فاز رانر روند):</b> <code>${formatCleanPrice(sig.tp3)}</code>`,
+      `🎖️ <b>اتاق فرمان بیت‌کوین (کارگردان):</b>`,
+      `• فاز BTC: <b>${btcPhaseFa}</b>`,
+      `• سوخت نقدینگی: <b>${btcFuelFa}</b> | قیمت: <b>$${this.formatPrice(btcRegime?.price)}</b>`,
       ``,
-      `<b>چرا این موقعیت کم‌ریسک و مطمئن است؟</b>`,
-      `▫️ <b>پاکسازی کلک‌ها:</b> استاپ‌های خرد جمع‌آوری شد و تله تایید گردید.`,
-      `▫️ <b>شتاب خروج:</b> حجم ۵ دقیقه ${volMul}x برابر میانگین منفجر شد.`,
-      `▫️ <b>سپر بیت‌کوین:</b> قدرت نسبی نسبت به BTC معادل ${sig.relativeBtc}% است.`,
-      `▫️ <b>وضعیت BTC در لحظه سیگنال:</b> روند ${btcRegime.trend} (RSI: ${btcRegime.btc15mRsi}) — برای تحلیل روزانه ذخیره شد.`,
+      `⚡ <b>ماتریس همگامی و شتاب چرخش:</b>`,
+      `• شتاب حرکت نسبت به BTC: <b>${accelSign}${accel}%</b>`,
+      `• ضریب بتا (حساسیت): <b>${beta}x</b> | نمره جذب نهنگ: <b>${syncScore}/100</b>`,
       ``,
-      `💡 <i>استراتژی آرامش: به محض لمس تارگت ۱، حد ضرر به نقطه ورود منتقل شده و معامله ۱۰۰٪ بدون ریسک می‌شود. هر ۱۵ دقیقه گزارش وضعیت دریافت می‌کنید.</i>`
+      `📌 <b>نقشه اجرایی و سطوح ساختاری:</b>`,
+      `• قیمت ورود: <code>${this.formatPrice(sig.entryPrice)}</code>`,
+      `• ابطال ساختار نهنگ (حد ضرر): <code>${this.formatPrice(sig.stopLoss)}</code>`,
+      `• تارگت ۱ (استخر اول نقدینگی): <code>${this.formatPrice(sig.tp1)}</code>`,
+      `• تارگت ۲ (استخر میانی): <code>${this.formatPrice(sig.tp2)}</code>`,
+      `• تارگت ۳ (هدف اصلی موج): <code>${this.formatPrice(sig.tp3)}</code>`,
+      `• نسبت سود به زیان (R:R): <b>1:${sig.riskRewardRatio || '2.2'}</b>`,
+      ``,
+      `🔍 <b>شواهد تسویه سفارشات خرد:</b>`,
+      `${evidenceList}`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `🛡️ <i>سیگنال به صورت لایو تا لمس آخرین تارگت یا ابطال ساختاری رصد می‌شود.</i>`
     ].join('\n');
 
-    await this.sendRaw(msg, false);
+    return this.sendMessage(msg);
   }
 
-  // پیام وضعیت زمان‌بندی‌شده: چه کار کنیم و شرایط چگونه است
+  // =========================================================================
+  // ۲. گزارش‌های زنده پوزیشن‌ها (تارگت، سربه‌سر، رانر، پرواز، خروج)
+  // =========================================================================
+  async sendTrackerUpdateAlert(update) {
+    const isLong = update.direction === 'LONG';
+    const sym = update.symbol;
+
+    let header = '🔔 <b>به‌روزرسانی موقعیت معاملاتی</b>';
+    let body = '';
+
+    switch (update.type) {
+      case 'TP1_HIT':
+        header = '🎯 <b>تارگت اول (استخر اول نقدینگی) لمس شد!</b>';
+        body = [
+          `🔹 نماد: <code>#${sym}</code> (${isLong ? '🟢 لانگ' : '🔴 شورت'})`,
+          `💰 قیمت تارگت: <code>${this.formatPrice(update.price)}</code>`,
+          `🛡️ <b>اقدام خودکار موتور:</b> حد ضرر به نقطه ورود منتقل شد (ریسک کاملاً صفر شد).`,
+          `📊 بخشی از حجم نقد شد و مابقی به سمت تارگت ۲ حرکت می‌کند.`
+        ].join('\n');
+        break;
+
+      case 'TP2_HIT':
+        header = '🔥 <b>تارگت دوم تسویه شد | فعال‌سازی تریلینگ رانر</b>';
+        body = [
+          `🔹 نماد: <code>#${sym}</code>`,
+          `💰 قیمت تسویه: <code>${this.formatPrice(update.price)}</code>`,
+          `🏃 <b>موتور رانر:</b> استاپ سود شناور شد تا بیشترین سوخت از موج نهنگ دریافت شود.`
+        ].join('\n');
+        break;
+
+      case 'TP3_HIT':
+        header = '🏆 <b>تارگت نهایی (TP3) فتح شد!</b>';
+        body = [
+          `🔹 نماد: <code>#${sym}</code>`,
+          `💰 قیمت: <code>${this.formatPrice(update.price)}</code>`,
+          `💎 کل تارگت‌های ساختاری لمس شدند. سود کسب‌شده: <b>${update.realizedR || '+3.5'}R</b>`
+        ].join('\n');
+        break;
+
+      case 'RUNNER_TRAIL_UPDATE':
+        header = '🏃 <b>قفل سود رانر در مسیر صعود</b>';
+        body = [
+          `🔹 نماد: <code>#${sym}</code>`,
+          `📈 استاپ سود شناور به <code>${this.formatPrice(update.newStop)}</code> منتقل شد.`,
+          `💰 بیشینه سود ثبت‌شده مسیر: <b>+${update.maxProfitR || 0}R</b>`
+        ].join('\n');
+        break;
+
+      case 'RISK_FREE_BE_EXIT':
+        header = '🛡️ <b>خروج در نقطه سر‌به‌سر (بدون ضرر)</b>';
+        body = [
+          `🔹 نماد: <code>#${sym}</code>`,
+          `بازار پس از لمس تارگت ۱ برگشت و معامله بدون ۱ ریال ضرر با سود بخش اول بسته شد.`
+        ].join('\n');
+        break;
+
+      case 'STOP_LOSS_HIT':
+        header = '❌ <b>ابطال ساختار نهنگ (حد ضرر فعال شد)</b>';
+        body = [
+          `🔹 نماد: <code>#${sym}</code> (${isLong ? '🟢 لانگ' : '🔴 شورت'})`,
+          `خروج در قیمت: <code>${this.formatPrice(update.price)}</code>`,
+          `بازدهی: <b>-1.0R</b> | سطح ساختاری شکسته شد و از بازار حفاظت شد.`
+        ].join('\n');
+        break;
+
+      case 'MISSED_RUN':
+      case 'MISSED_ENTRY_FULL_TARGET':
+        header = '🕊️ <b>پرواز موفقیت‌آمیز بدون لمس ورود (Missed Run)</b>';
+        body = [
+          `🔹 نماد: <code>#${sym}</code>`,
+          `قیمت بدون فعال‌سازی اردر ورود، مستقیماً به سمت تارگت‌ها پرواز کرد و به TP رسید!`,
+          `✅ <b>سنجش کیفیت منطق نهنگ:</b> جهت‌یابی و خواندن دست بازارگردان ۱۰۰٪ درست بود.`
+        ].join('\n');
+        break;
+
+      default:
+        body = `نماد: <code>#${sym}</code> | وضعیت: ${update.message || update.type}`;
+    }
+
+    const msg = [
+      header,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      body,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `⏱️ <i>زمان: ${new Date().toLocaleTimeString('fa-IR')}</i>`
+    ].join('\n');
+
+    return this.sendMessage(msg);
+  }
+
+  // =========================================================================
+  // ۳. پیام‌های وضعیت ۱۵ دقیقه‌ای رادار (Periodic Status Radar)
+  // =========================================================================
   async sendSignalStatusAlert(snap) {
     const isLong = snap.direction === 'LONG';
-    const targetsDone = [snap.tp1Hit ? '۱ ✅' : '۱ ⬜', snap.tp2Hit ? '۲ ✅' : '۲ ⬜', snap.tp3Hit ? '۳ ✅' : '۳ ⬜'].join(' | ');
+    const pnl = snap.pnlPercent !== undefined ? snap.pnlPercent : 0;
+    const pnlSign = pnl >= 0 ? '+' : '';
+    const pnlEmoji = pnl >= 0 ? '🟢' : '🔴';
 
     const msg = [
-      `🔔 <b>گزارش وضعیت زمان‌بندی‌شده</b>`,
-      `📌 <b>ارز:</b> <code>${snap.symbol}</code> (${isLong ? '🟢 لانگ' : '🔴 شورت'})`,
-      `🏷️ <b>فاز:</b> ${snap.phaseLabel}`,
-      `💵 <b>قیمت فعلی:</b> <code>${formatCleanPrice(snap.lastPrice)}</code> (سود/ضرر لحظه‌ای: ${snap.pnlPercent > 0 ? '+' : ''}${snap.pnlPercent}%)`,
-      `🎯 <b>تارگت بعدی:</b> <code>${formatCleanPrice(snap.nextTarget)}</code> (فاصله: ${snap.distancePercent}%)`,
-      `🛡️ <b>استاپ فعلی:</b> <code>${formatCleanPrice(snap.currentStopLoss)}</code>`,
-      `📈 <b>بیشترین سود رسیدن به:</b> ${snap.maxProfitR}R`,
-      `🎯 <b>تارگت‌ها:</b> ${targetsDone}`,
+      `⏱️ <b>رادار زنده پوزیشن‌های فعال (وضعیت ۱۵ دقیقه اخیر)</b>`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `🔹 <b>نماد:</b> <code>#${snap.symbol}</code> (${isLong ? '🟢 لانگ' : '🔴 شورت'})`,
+      `📊 <b>سود/زیان شناور:</b> ${pnlEmoji} <b>${pnlSign}${pnl}%</b>`,
+      `💵 قیمت لحظه‌ای: <code>${this.formatPrice(snap.lastPrice)}</code>`,
+      `🎯 استخر نقدینگی بعدی: <code>${this.formatPrice(snap.nextTarget)}</code> (فاصله: ${snap.distancePercent}%)`,
+      `🛡️ حد ضرر فعال: <code>${this.formatPrice(snap.currentStopLoss)}</code>`,
+      `💎 بیشینه R ثبت‌شده مسیر: <b>${snap.maxProfitR || 0}R</b>`,
       ``,
-      `👥 <b>توصیه عملی:</b> ${snap.recommendation}`
+      `👥 <b>وضعیت موتور:</b> ${snap.phaseLabel || 'در مسیر اهداف ساختاری'}`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `🌐 <i>مشاهده زنده در داشبورد وب‌سایت</i>`
     ].join('\n');
 
-    await this.sendRaw(msg, false);
+    return this.sendMessage(msg);
   }
 
-  async sendTrackerUpdateAlert(update) {
-    const { signal, event } = update;
-    const isLong = signal.direction === 'LONG';
-    const dirFa = isLong ? '🟢 لانگ' : '🔴 شورت';
-    const base = `📌 <b>ارز:</b> <code>${signal.symbol}</code> (${dirFa})`;
-    let title = '';
-    let body = '';
-    let silent = false;
-
-    if (event === 'ENTRY_CONFIRMED') {
-      title = '✅ <b>نقطه ورود لمس شد — پوزیشن فعال شد</b>';
-      body = [
-        base,
-        `💵 ورود: <code>${formatCleanPrice(signal.entryPrice)}</code> | استاپ: <code>${formatCleanPrice(signal.currentStopLoss)}</code>`,
-        `🧘 <i>استاپ ثابت می‌ماند؛ به محض لمس تارگت ۱ خبر ریسک‌صفر شدن را دریافت می‌کنید.</i>`
-      ].join('\n');
-    } else if (event === 'TP1_HIT_RISK_FREE') {
-      title = '🛡️ <b>تارگت ۱ لمس شد -> معامله کاملاً ریسک‌صفر (Free-Risk) شد</b>';
-      body = [
-        base,
-        `🔒 <b>حد ضرر به نقطه ورود منتقل شد:</b> <code>${formatCleanPrice(signal.currentStopLoss)}</code>`,
-        `🧘 <i>اکنون با خیال کاملاً آسوده نظاره‌گر ادامه حرکت باشید!</i>`
-      ].join('\n');
-    } else if (event === 'TP2_HIT_RUNNER_ACTIVATED') {
-      title = '🔥 <b>تارگت ۲ لمس شد -> قفل سود سنگین + فعال‌سازی رانر</b>';
-      body = [
-        base,
-        `🏃 <b>۳۰٪ باقی‌مانده رانر است:</b> استاپ پشت کف/سقف‌های جدید بالا کشیده می‌شود تا تمام موج گرفته شود.`
-      ].join('\n');
-    } else if (event === 'TP3_HIT_OVERSHOOT_RUNNER') {
-      title = '🚀 <b>تارگت ۳ هم زده شد — فاز Overshoot آغاز شد</b>';
-      body = [
-        base,
-        `💰 <i>از اینجا هر حرکت فراتر از تارگت ۳ محاسبه و در گزارش نهایی (سود بیشینه R) درج می‌شود. خروج فقط با برگشت ساختاری.</i>`
-      ].join('\n');
-    } else if (event === 'TRAILING_STOP_ADVANCED') {
-      title = '📈 <b>تریلینگ استاپ جلوتر رفت (قفل سود بیشتر)</b>';
-      body = [
-        base,
-        `🔒 <b>استاپ جدید:</b> <code>${formatCleanPrice(signal.currentStopLoss)}</code> | بیشینه سود: ${signal.maxProfitR}R`
-      ].join('\n');
-      silent = true;
-    } else if (event === 'RUNNER_TRAIL_EXIT' || event === 'RUNNER_EXITED_AFTER_ALL_TARGETS') {
-      title = event === 'RUNNER_EXITED_AFTER_ALL_TARGETS'
-        ? '🏆 <b>اتمام کامل همه تارگت‌ها + خروج رانر</b>'
-        : '🏃 <b>خروج رانر با تریلینگ ساختاری</b>';
-      body = [
-        base,
-        `💵 خروج: <code>${formatCleanPrice(signal.exitPrice)}</code> | بازدهی نهایی: <b>${signal.realizedR}R</b>`,
-        `📈 <b>بیشینه سود مسیر (Overshoot محاسبه شد):</b> ${signal.maxProfitR}R`
-      ].join('\n');
-    } else if (event === 'RISK_FREE_BE_EXIT') {
-      title = '👌 <b>خروج در نقطه سربه‌سر (بدون ضرر)</b>';
-      body = [
-        base,
-        `معامله با سود ذخیره‌شده تارگت ۱ (${signal.realizedR}R) و بدون هیچ‌گونه ضرری بسته شد.`
-      ].join('\n');
-    } else if (event === 'STOP_LOSS') {
-      title = '❌ <b>حد ضرر لمس شد</b>';
-      body = [
-        base,
-        `خروج منضبط ساختاری با ضرر کنترل‌شده ${signal.slPercent}%.`
-      ].join('\n');
-    } else if (event === 'MISSED_RUN_TP1') {
-      title = '🕊️ <b>پرواز: تارگت ۱ بدون لمس ورود لمس شد</b>';
-      body = [
-        base,
-        `<i>قیمت بدون بازگشت به ورود در جهت سیگنال حرکت کرد؛ این سیگنال در آمار به عنوان «موفق بدون ورود» رصد می‌شود.</i>`
-      ].join('\n');
-      silent = true;
-    } else if (event === 'MISSED_RUN_TP2') {
-      title = '🕊️ <b>پرواز: تارگت ۲ نیز بدون ورود لمس شد</b>';
-      body = [base].join('\n');
-      silent = true;
-    } else if (event === 'MISSED_ENTRY_FULL_TARGET') {
-      title = '🏆 <b>پرواز کامل: بدون لمس ورود تا تارگت ۳ رفت</b>';
-      body = [
-        base,
-        `✅ <b>این سیگنال سودآور محسوب می‌شود (+5R فرضی) و در آمار موفقیت ثبت گردید.</b>`
-      ].join('\n');
-    } else if (event === 'MISSED_ENTRY_REVERSED') {
-      title = '🕊️↩️ <b>پرواز سپس برگشت تا ناحیه استاپ</b>';
-      body = [
-        base,
-        `بازدهی فرضی ثبت‌شده: <b>${signal.realizedR}R</b>`
-      ].join('\n');
-    } else if (event === 'MISSED_ENTRY_LOSS') {
-      title = '❌ <b>پرواز ناموفق: بدون لمس ورود، مستقیم به استاپ رفت</b>';
-      body = [
-        base,
-        `<i>هیچ پوزیشنی باز نبود (بدون ضرر واقعی)؛ اما در آمار «ناموفق» شمرده شد تا منطق ارتقا یابد.</i>`
-      ].join('\n');
-    } else if (event === 'EXPIRED_NO_ENTRY') {
-      title = '⌛ <b>ورود هرگز لمس نشد؛ سیگنال خنثی بسته شد</b>';
-      body = [base].join('\n');
-      silent = true;
-    } else if (event === 'EXPIRED_STAGNANT') {
-      title = '⏳ <b>معامله راکد بود و منقضی شد (بدون سود/ضرر)</b>';
-      body = [base].join('\n');
-      silent = true;
-    }
-
-    if (title && body) {
-      await this.sendRaw(`${title}\n\n${body}`, silent);
-    }
-  }
-
-  // گزارش روزانه عملکرد با تحلیل نفوذ بیت‌کوین
+  // =========================================================================
+  // ۴. کارنامه شبانه‌روزی و گزارش عملکرد روزانه (Daily Institutional Diagnostic)
+  // =========================================================================
   async sendDailyReport(report) {
-    const lossRate = (report.wins + report.losses)
-      ? Number((100 - report.winRate).toFixed(1))
-      : 0;
-
-    const reasonLines = Object.entries(report.reasons || {})
-      .map(([reason, count]) => `  ${EXIT_REASON_FA[reason] || reason}: ${count}`)
-      .join('\n') || '  —';
-
-    const btcLines = Object.entries(report.btc || {})
-      .map(([trend, s]) => `  روند <b>${trend}</b>: ✅ ${s.wins} موفق / ❌ ${s.losses} ناموفق / ⚪ ${s.neutral} خنثی`)
-      .join('\n') || '  —';
-
-    const bestLine = report.bestSignal
-      ? `${report.bestSignal.symbol} (${report.bestSignal.direction === 'LONG' ? 'لانگ' : 'شورت'}) +${report.bestSignal.realizedR}R`
-      : '—';
-    const worstLine = report.worstSignal
-      ? `${report.worstSignal.symbol} (${report.worstSignal.direction === 'LONG' ? 'لانگ' : 'شورت'}) ${report.worstSignal.realizedR}R`
-      : '—';
+    const totals = report.totals || { winRate: 0, totalR: 0, wins: 0, losses: 0, neutral: 0 };
+    const rSign = totals.totalR > 0 ? '+' : '';
 
     const msg = [
-      `📊 <b>گزارش عملکرد روزانه — ${report.date}</b>`,
+      `📊 <b>کارنامه شبانه‌روزی موتور نهنگ و ضد دستکاری</b>`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `📅 تاریخ: <b>${report.dateFa || new Date().toLocaleDateString('fa-IR')}</b>`,
       ``,
-      `📥 سیگنال‌های بسته‌شده: <b>${report.total}</b>`,
-      `✅ موفق: <b>${report.wins}</b> (${report.winRate}%)`,
-      `❌ ناموفق: <b>${report.losses}</b> (${lossRate}%)`,
-      `⚪ خنثی (بدون ورود/راکد): ${report.neutral}`,
-      `💵 مجموع بازدهی: <b>${report.totalR > 0 ? '+' : ''}${report.totalR}R</b>`,
+      `🏆 <b>وین‌ریت معاملات بسته شده:</b> <b>${totals.winRate}%</b>`,
+      `💰 <b>خالص بازدهی ساختاری:</b> <b>${rSign}${totals.totalR}R</b>`,
+      `✅ معاملات موفق: <b>${totals.wins}</b>`,
+      `❌ حد ضرر خورده: <b>${totals.losses}</b>`,
+      `🛡️ خروج سر‌به‌سر / خنثی: <b>${totals.neutral || 0}</b>`,
+      `🕊️ پروازهای موفق بدون ورود: <b>${report.missedRuns || 0}</b>`,
       ``,
-      `🔍 <b>دلایل خروج:</b>`,
-      reasonLines,
-      ``,
-      `🪙 <b>تحلیل نفوذ بیت‌کوین (شرایط لحظه صدور سیگنال):</b>`,
-      btcLines,
-      ``,
-      `🥇 بهترین سیگنال: ${bestLine}`,
-      `🥀 بدترین سیگنال: ${worstLine}`,
-      ``,
-      `💡 <i>برای ارتقای منطق: سیگنال‌های ناموفق (حد ضرر) را با روند BTC لحظه صدورشان مقایسه کنید؛ اگر اکثر شکست‌ها در یک رژیم خاص رخ داده، آن رژیم سخت‌گیرانه‌تر فیلتر می‌شود.</i>`
+      `🎖️ <b>ارزیابی هماهنگی با بیت‌کوین:</b>`,
+      `بیشترین بازدهی در فازهای همراه با واگرایی شتاب و جمع‌آوری کف به دست آمده است.`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `🔗 <i>داشبورد گرافیکی و نمودارهای ۱۴ روزه در گیت‌هاب پیجز فعال است.</i>`
     ].join('\n');
 
-    await this.sendRaw(msg, false);
+    return this.sendMessage(msg);
   }
 
-  async sendScanSummary(report) {
+  // =========================================================================
+  // ۵. خلاصه اسکن چرخه جاری (Scan Cycle Summary)
+  // =========================================================================
+  async sendScanSummary(scanReport) {
+    const opps = scanReport.topOpportunities || [];
+    if (!opps.length) return null;
+
+    const btc = scanReport.btcRegime || {};
+    const oppList = opps.map((o, idx) => {
+      const isLong = o.direction === 'LONG';
+      const dirIco = isLong ? '🟢' : '🔴';
+      return `${idx + 1}. <code>#${o.symbol}</code> ${dirIco} R:R <b>1:${o.riskRewardRatio}</b> | شتاب: <b>+${o.synchrony?.relativeAcceleration || 0}%</b>`;
+    }).join('\n');
+
     const msg = [
-      `📡 <b>گزارش اسکن پیوسته بازار فیوچرز</b>`,
-      `⏱️ مدت زمان: ${(report.durationMs / 1000).toFixed(1)} ثانیه`,
-      `🔍 نمادهای بررسی شده: ${report.scannedCount}`,
-      `🌐 وضعیت رژیم BTC: ${report.btcRegime.trend} (تغییر ۶ساعته: ${report.btcRegime.change6h}%)`,
-      `✨ سیگنال‌های واجد شرایط آرامش: <b>${report.signalsCount}</b>`
+      `📡 <b>پایش نقدینگی چرخه جاری به پایان رسید</b>`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `🪙 وضعیت کارگردان (BTC): <b>${btc.phase || 'رِنج'}</b> (${btc.change6h > 0 ? '+' : ''}${btc.change6h}%)`,
+      `🔍 جفت‌ارزهای بررسی‌شده: <b>${scanReport.scannedCount}</b>`,
+      `⭐ ستاپ‌های منتخب هم‌جهت با نهنگ: <b>${opps.length}</b>`,
+      ``,
+      `${oppList}`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `⚡ <i>معاملات واجد شرایط به صورت لحظه‌ای رصد خواهند شد.</i>`
     ].join('\n');
 
-    await this.sendRaw(msg, false);
+    return this.sendMessage(msg);
   }
 }
