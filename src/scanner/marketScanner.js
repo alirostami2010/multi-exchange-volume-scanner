@@ -1,5 +1,5 @@
 /**
- * marketScanner.js
+ * src/scanner/marketScanner.js
  * 
  * موتور اسکنر بازار با منطق شکار ردپای نهنگ و تله‌های نقدینگی.
  * ترکیب داده‌های BTC Commander و Synchrony Map برای ورود چراغ‌خاموش در کنار بازارگردان.
@@ -22,9 +22,10 @@ export async function getBtcRegime() {
       fetchCandles(BTC_SYMBOL, '5m', 100)
     ]);
 
-    const commander = analyzeBtcCommander(c1h, c15m, c5m);
+    // با await اطمینان حاصل می‌شود که تمام محاسبات فرمانده انجام شده است
+    const commander = await analyzeBtcCommander(c1h, c15m, c5m);
 
-    // محاسبه تغییرات قیمت ۶ ساعته جهت هماهنگی با لاگ‌های قبلی
+    // محاسبه تغییرات قیمت ۶ ساعته جهت هماهنگی با لاگ‌های سیستم
     let change6h = 0;
     if (c1h && c1h.length >= 7) {
       const pStart = c1h[c1h.length - 7].close;
@@ -50,7 +51,7 @@ export async function getBtcRegime() {
     return {
       symbol: BTC_SYMBOL,
       price: currentPrice,
-      trend: commander.phase,
+      trend: commander.phase || 'RANGE',
       change6h,
       safeForLong,
       safeForShort,
@@ -65,7 +66,7 @@ export async function getBtcRegime() {
     return {
       symbol: BTC_SYMBOL,
       price: 0,
-      trend: 'NEUTRAL',
+      trend: 'RANGE',
       change6h: 0,
       safeForLong: true,
       safeForShort: true,
@@ -120,7 +121,7 @@ function calculateAtr(candles, period = 14) {
 }
 
 /**
- * ارزیابی یک جفت‌ارز خاص بر اساس الگوهای نقدینگی و واگرایی شتاب با بیت‌کوین
+ * ارزیابی یک جفت‌ارز بر اساس الگوهای نقدینگی و واگرایی شتاب با بیت‌کوین
  */
 async function evaluateSymbol(symbol, btcRegime) {
   try {
@@ -138,8 +139,8 @@ async function evaluateSymbol(symbol, btcRegime) {
     const currentPrice = currentCandle.close;
 
     // ۱. ارزیابی همگامی و شتاب با بیت‌کوین
-    const btc15m = btcRegime.rawCandles.c15m || [];
-    const synchrony = analyzeSynchrony(c15m, btc15m, btcRegime.commander);
+    const btc15m = btcRegime?.rawCandles?.c15m || [];
+    const synchrony = analyzeSynchrony(c15m, btc15m, btcRegime?.commander);
 
     const pivots = findPivots(c15m.slice(0, -1), 3, 3);
     const atr = calculateAtr(c15m, 14);
@@ -158,15 +159,14 @@ async function evaluateSymbol(symbol, btcRegime) {
       const reclaimed = currentCandle.close > lowestPivot.price && prevCandle.close >= lowestPivot.price * 0.998;
 
       // بررسی شتاب مثبت یا مقاومت در برابر ریزش بیت‌کوین
-      const absorption = synchrony.whaleDivergence.type === 'BULLISH_ABSORPTION' || synchrony.readyForPump || synchrony.relativeAcceleration > 0.02;
+      const absorption = synchrony.whaleDivergence?.type === 'BULLISH_ABSORPTION' || synchrony.readyForPump || synchrony.relativeAcceleration > 0.02;
 
       if (didSweepLow && reclaimed && absorption && btcRegime.safeForLong) {
         const sweepLowPrice = Math.min(prevCandle.low, currentCandle.low, lowestPivot.price);
         const stopLoss = Number((sweepLowPrice - (atr * 0.35)).toFixed(6));
         const risk = currentPrice - stopLoss;
 
-        if (risk > 0 && (risk / currentPrice) <= 0.055) { // ریسک ساختاری معقول
-          // اهداف بر اساس استخرهای نقدینگی پیوت‌های سقف
+        if (risk > 0 && (risk / currentPrice) <= 0.055) {
           const recentHighs = pivots.highs.filter(h => h.price > currentPrice).map(h => h.price);
           const tp1 = recentHighs.length > 0 ? recentHighs[0] : Number((currentPrice + (risk * 2.1)).toFixed(6));
           const tp2 = recentHighs.length > 1 ? recentHighs[1] : Number((currentPrice + (risk * 3.5)).toFixed(6));
@@ -190,7 +190,7 @@ async function evaluateSymbol(symbol, btcRegime) {
               evidence: [
                 `استاپ‌های خرد زیر سطح ${lowestPivot.price} جاروب شدند و قیمت سریعاً بازپس‌گرفته شد`,
                 `شتاب نسبی حرکت نسبت به بیت‌کوین: ${synchrony.relativeAcceleration}%`,
-                synchrony.whaleDivergence.description
+                synchrony.whaleDivergence?.description || 'انباشت نهنگ'
               ],
               synchrony,
               timestamp: Date.now()
@@ -211,7 +211,7 @@ async function evaluateSymbol(symbol, btcRegime) {
       const didSweepHigh = (prevCandle.high > highestPivot.price || currentCandle.high > highestPivot.price);
       const rejected = currentCandle.close < highestPivot.price;
 
-      const distribution = synchrony.whaleDivergence.type === 'BEARISH_DISTRIBUTION' || synchrony.relativeAcceleration < -0.02;
+      const distribution = synchrony.whaleDivergence?.type === 'BEARISH_DISTRIBUTION' || synchrony.relativeAcceleration < -0.02;
 
       if (didSweepHigh && rejected && distribution && btcRegime.safeForShort) {
         const sweepHighPrice = Math.max(prevCandle.high, currentCandle.high, highestPivot.price);
@@ -242,7 +242,7 @@ async function evaluateSymbol(symbol, btcRegime) {
               evidence: [
                 `نقدینگی بالای سطح ${highestPivot.price} برداشته شد و فروش سنگین صورت گرفت`,
                 `شتاب نسبی به سمت منفی سقوط کرد: ${synchrony.relativeAcceleration}%`,
-                synchrony.whaleDivergence.description
+                synchrony.whaleDivergence?.description || 'توزیع نهنگ'
               ],
               synchrony,
               timestamp: Date.now()
@@ -260,9 +260,6 @@ async function evaluateSymbol(symbol, btcRegime) {
 
 /**
  * اسکن کامل بازار با استفاده از فیلترهای ضد دستکاری
- * 
- * @param {Object} btcRegime تحلیل رژیم بیت‌کوین
- * @returns {Object} گزارش نهایی اسکن برای ثبت و نمایش
  */
 export async function scanMarket(btcRegime) {
   const startTime = Date.now();
@@ -276,23 +273,39 @@ export async function scanMarket(btcRegime) {
     tickers = [];
   }
 
-  // انتخاب ارزهای USDT با نقدینگی کافی برای جلوگیری از اسلیپیج
-  const filteredTickers = tickers
-    .filter(t => t.name.endsWith('_USDT') && t.name !== BTC_SYMBOL)
-    .filter(t => (t.volume_24h_quote || t.volume24hUsd || 0) >= 1500000) // حداقل ۱.۵ میلیون دلار حجم ۲۴ ساعته
-    .sort((a, b) => (b.volume_24h_quote || 0) - (a.volume_24h_quote || 0))
-    .slice(0, 45); // تمرکز عمیق بر ۴۵ ارز برتر بازار
+  // اصلاح کلیدی: شناسایی دقیق نماد جفت‌ارز از فیلد contract یا name یا symbol
+  const filteredTickers = (Array.isArray(tickers) ? tickers : [])
+    .map(t => {
+      const sym = t.contract || t.name || t.symbol || '';
+      const vol = Number(
+        t.volume_24h_settle ||
+        t.volume_24h_quote ||
+        t.volume_24h_usd ||
+        t.volume24hUsd ||
+        (Number(t.volume_24h || 0) * Number(t.last || 0)) ||
+        0
+      );
+      return {
+        ...t,
+        symbol: sym,
+        volumeUsd: vol
+      };
+    })
+    .filter(t => t.symbol && t.symbol.endsWith('_USDT') && t.symbol !== BTC_SYMBOL)
+    .filter(t => t.volumeUsd >= 1000000) // حداقل ۱ میلیون دلار حجم معامله برای جلوگیری از اسلیپیج
+    .sort((a, b) => b.volumeUsd - a.volumeUsd)
+    .slice(0, 45); // تمرکز دقیق روی ۴۵ جفت‌ارز برتر با بیشترین نقدینگی
 
   console.log(`Analyzing ${filteredTickers.length} liquid candidate pairs for institutional manipulation setups...`);
 
   const signals = [];
 
-  // اسکن دسته‌ای با کنترل فشار روی شبکه
+  // اسکن دسته‌ای با کنترل بار شبکه
   const batchSize = 5;
   for (let i = 0; i < filteredTickers.length; i += batchSize) {
     const batch = filteredTickers.slice(i, i + batchSize);
     const results = await Promise.all(
-      batch.map(item => evaluateSymbol(item.name, btcRegime))
+      batch.map(item => evaluateSymbol(item.symbol, btcRegime))
     );
 
     for (const res of results) {
@@ -302,7 +315,7 @@ export async function scanMarket(btcRegime) {
     }
   }
 
-  // مرتب‌سازی سیگنال‌ها بر اساس نسبت R:R و میزان اطمینان
+  // مرتب‌سازی سیگنال‌ها بر اساس بازده و اطمینان نهنگ
   signals.sort((a, b) => (b.confidence * b.riskRewardRatio) - (a.confidence * a.riskRewardRatio));
 
   return {
