@@ -2,11 +2,11 @@
   {
     "date": "2026-12-04",
     "wins": 1,
-    "losses": 0,
+    "losses": 1,
     "neutral": 0,
     "missedRuns": 0,
-    "totalR": 0.5,
-    "winRate": 100,
+    "totalR": -0.5,
+    "winRate": 50,
     "trades": [
       {
         "symbol": "XAG_USDT",
@@ -53,6 +53,63 @@
         "exitPrice": 46.4,
         "realizedR": 0.5,
         "closedAt": 1796404573123
+      },
+      {
+        "id": "BCH_USDT_1796406766237",
+        "symbol": "BCH_USDT",
+        "direction": "LONG",
+        "status": "CLOSED",
+        "entryPrice": 195.24,
+        "currentStopLoss": 194.041214,
+        "initialStopLoss": 194.041214,
+        "tp1": 215.62,
+        "tp2": 216.16,
+        "tp3": 201.23393,
+        "riskRewardRatio": 17,
+        "confidence": 87,
+        "setupType": "DESPAIR_PURGE_ACCUMULATION",
+        "whaleTrap": "شکار فروشندگان در کف 194.8؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
+        "evidence": [
+          "استاپ‌های خرد زیر کف 194.8 در شدوی $194.56 بلعیده شد",
+          "شتاب چرخش نسبت به بیت‌کوین مثبت است (+0.2044%)",
+          "همگام با مومنتوم خنثی"
+        ],
+        "synchrony": {
+          "correlation": 0.913,
+          "beta": 0.668,
+          "relativeStrength": -0.19,
+          "relativeVelocity": -0.0129,
+          "relativeAcceleration": 0.2044,
+          "whaleDivergence": {
+            "detected": false,
+            "type": null,
+            "strength": 0,
+            "description": "همگام با مومنتوم خنثی",
+            "evidence": []
+          },
+          "holdingFloorWhileBtcDumps": false,
+          "readyForPump": false,
+          "syncScore": 60
+        },
+        "lastPrice": 194.02,
+        "pnlPercent": -0.62,
+        "maxProfitR": 4.71,
+        "tp1Hit": false,
+        "tp2Hit": false,
+        "tp3Hit": false,
+        "missedEntry": false,
+        "createdAt": 1796406766237,
+        "lastStatusSentAt": 1796406825084,
+        "btcAtSignal": {
+          "price": 50324,
+          "trend": "ACCUMULATION",
+          "change6h": -1.52,
+          "fuelDirection": "SEEK_UP_LIQUIDITY"
+        },
+        "exitReason": "STOP_LOSS",
+        "exitPrice": 194.041214,
+        "realizedR": -1,
+        "closedAt": 1796407026547
       }
     ]
   }
