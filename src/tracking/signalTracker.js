@@ -1,9 +1,18 @@
+/**
+ * src/tracking/signalTracker.js
+ * 
+ * 🎯 موتور پایش و مدیریت فعال موقعیت‌ها با منطق انسانی
+ * 
+ * 🧠 تصمیمات انسانی حین پایش:
+ * ۱. ریسک‌فری به موقع (Move SL to Break-Even): اگر قیمت ۶۰٪ تارگت را دید، استاپ روی ورود قفل می‌شود.
+ * ۲. خروج فرسایشی (Stagnation Scratch): بستن معاملات بی‌حرکت و خوابیده جهت حفظ انرژی و اصل سرمایه.
+ * ۳. خروج ۱۰۰٪ نقد در تارگت فرانت‌ران.
+ * ۴. خروج بدون معطلی و بدون احساسات در لحظه لمس حد ضرر ساختاری.
+ */
+
 import fs from 'fs';
 import path from 'path';
 
-/**
- * تبدیل تاریخ میلادی به شمسی دقیق با فرمت خوانا
- */
 function formatPersianDate(date = new Date()) {
   try {
     const d = new Date(date);
@@ -22,8 +31,7 @@ function formatPersianDate(date = new Date()) {
 }
 
 /**
- * ایجاد پروکسی بازگشتی هوشمند، ضد تخریب و سازگار با متون لاگ
- * این پروکسی مانع از خطاهای TypeError شده و از چاپ [object Object] در لاگ‌ها جلوگیری می‌کند.
+ * پروکسی بازگشتی ضد تخریب و سازگار با رشته‌های متنی لاگ
  */
 function createSafeStatsProxy(target = {}) {
   return new Proxy(target, {
@@ -35,12 +43,10 @@ function createSafeStatsProxy(target = {}) {
         return Reflect.get(obj, prop);
       }
 
-      // جلوگیری از چاپ [object Object] هنگام ادغام با رشته‌های متنی لاگ
       if (prop === 'toString' || prop === 'valueOf') {
         return () => '';
       }
 
-      // جلوگیری از خطای ارجاع دورانی هنگام ذخیره در فایل‌های JSON
       if (prop === 'toJSON') {
         return () => {
           const clean = {};
@@ -53,7 +59,6 @@ function createSafeStatsProxy(target = {}) {
         };
       }
 
-      // در صورت وجود مستقیم فیلد، مقدار آن را بازگردان
       if (prop in obj && obj[prop] !== undefined && obj[prop] !== null) {
         const val = obj[prop];
         if (typeof val === 'object' && !Array.isArray(val)) {
@@ -62,12 +67,10 @@ function createSafeStatsProxy(target = {}) {
         return val;
       }
 
-      // پشتیبانی از ساختارهای تودرتوی index.js
       if (['stats', 'performance', 'summary', 'metrics', 'report'].includes(prop)) {
         return createSafeStatsProxy(obj);
       }
 
-      // مقادیر عددی پیش‌فرض جهت جلوگیری از NaN و undefined
       if ([
         'wins', 'losses', 'winRate', 'tpCount', 'slCount',
         'totalTrades', 'activeCount', 'openCount', 'totalHistory',
@@ -81,9 +84,6 @@ function createSafeStatsProxy(target = {}) {
   });
 }
 
-/**
- * نرمال‌سازی و تزریق فیلدهای ضروری اسکالپ ۱۵ و ۵ دقیقه به سیگنال
- */
 function normalizeSignal(sig, isActive = false) {
   if (!sig || typeof sig !== 'object') return null;
 
@@ -152,7 +152,7 @@ function normalizeSignal(sig, isActive = false) {
           timestamp: createdAt,
           timePersian: timePersian,
           titlePersian: 'شکار نقدینگی و صدور سیگنال اسکلپ',
-          desc: `سیگنال ${direction === 'SHORT' ? 'فروش (SHORT)' : 'خرید (LONG)'} در باکس ورود با تارگت فرانت‌ران ثبت گردید.`
+          desc: `سیگنال ${direction === 'SHORT' ? 'فروش (SHORT)' : 'خرید (LONG)'} با تارگت فرانت‌ران ثبت گردید.`
         }
       ];
 
@@ -171,6 +171,7 @@ function normalizeSignal(sig, isActive = false) {
     target: singleTp,
     structuralStop: structuralStop,
     stopLoss: structuralStop,
+    isBreakEven: sig.isBreakEven || false,
     rrRatio: sig.rrRatio || rrCalc,
     slDistancePct: Number((slDist * 100).toFixed(2)),
     expectedProfitLev10x: Number((tpDist * 1000).toFixed(2)),
@@ -204,22 +205,10 @@ export class SignalTracker {
     this.loadState();
   }
 
-  // گترهای مستقیم جهت سازگاری با متغیرهای index.js
-  get stats() {
-    return this.getStats();
-  }
-
-  get performance() {
-    return this.getStats();
-  }
-
-  get state() {
-    return this.getStats();
-  }
-
-  get summary() {
-    return this.getStats();
-  }
+  get stats() { return this.getStats(); }
+  get performance() { return this.getStats(); }
+  get state() { return this.getStats(); }
+  get summary() { return this.getStats(); }
 
   ensureDirectoryExists() {
     if (!fs.existsSync(this.dataDir)) {
@@ -245,7 +234,7 @@ export class SignalTracker {
       }
 
       const now = Date.now();
-      const MAX_SCALP_HOLD_MS = 2 * 60 * 60 * 1000; // حداکثر ۲ ساعت نگهداری اسکالپ
+      const MAX_SCALP_HOLD_MS = 90 * 60 * 1000; // سقف ۹۰ دقیقه‌ای معامله اسکلپ
 
       this.activeSignals = [];
 
@@ -255,18 +244,18 @@ export class SignalTracker {
 
         const ageMs = now - new Date(norm.createdAt).getTime();
 
-        // پاکسازی خودکار ستاپ‌های فرسوده و بستن با حفظ سرمایه
+        // تصمیم انسانی: بستن معاملات طولانی و خوابیده
         if (ageMs > MAX_SCALP_HOLD_MS || !norm.entryPrice || !norm.singleTp) {
           norm.status = 'CLOSED_TIMEOUT';
           norm.exitPrice = norm.currentPrice || norm.entryPrice;
-          norm.closeReason = 'انقضای مدت اسکالپ (بیش از ۲ ساعت) / خروج فرسایشی جهت حفظ اصل سرمایه';
+          norm.closeReason = 'انقضای سقف زمانی اسکالپ (بیش از ۹۰ دقیقه) / خروج فرسایشی جهت حفظ اصل سرمایه';
           norm.closedAt = new Date().toISOString();
           norm.closedAtPersian = formatPersianDate(new Date());
           norm.timeline.push({
             timestamp: norm.closedAt,
             timePersian: norm.closedAtPersian,
-            titlePersian: 'خروج فرسایشی خودکار',
-            desc: 'با توجه به ماهیت اسکالپ سریع ۱۵ و ۵ دقیقه و اتمام سقف زمانی، پوزیشن با حفظ سرمایه نقد شد.'
+            titlePersian: 'خروج فرسایشی با حفظ سرمایه',
+            desc: 'به دلیل کندی حرکت بازار و عدم اصابت سریع تارگت، پوزیشن نقد شد تا سرمایه آزاد باشد.'
           });
           rawHistory.unshift(norm);
         } else {
@@ -341,7 +330,31 @@ export class SignalTracker {
       sig.spotGainPct = Number(diffPct.toFixed(2));
       sig.gainLev10x = Number((diffPct * 10).toFixed(2));
 
-      // ۱. بررسی اصابت تارگت فرانت‌ران تک‌مرحله‌ای (خروج ۱۰۰٪ نقد)
+      // ۱. تصمیم انسانی: ریسک‌فری خودکار (Break-Even) پس از طی ۶۰٪ از مسیر تارگت
+      const totalTpDist = Math.abs(sig.singleTp - entryPrice);
+      const currentProgressDist = Math.abs(curPrice - entryPrice);
+      const isProfitableDirection = isLong ? (curPrice > entryPrice) : (curPrice < entryPrice);
+
+      if (isProfitableDirection && !sig.isBreakEven && (currentProgressDist >= totalTpDist * 0.6)) {
+        sig.isBreakEven = true;
+        sig.structuralStop = entryPrice; // انتقال استاپ به نقطه سر‌به‌سر
+        sig.timeline.push({
+          timestamp: new Date().toISOString(),
+          timePersian: nowPersian,
+          titlePersian: '🛡 ریسک‌فری خودکار (حفظ اصل سرمایه)',
+          desc: `قیمت بیش از ۶۰٪ مسیر تارگت را طی کرد؛ حد ضرر به نرخ ورود (${entryPrice}) منتقل شد تا ریسک معامله به صفر برسد.`
+        });
+
+        updates.push({
+          signal: sig,
+          eventType: 'BREAK_EVEN',
+          price: entryPrice,
+          gainLev10x: sig.gainLev10x,
+          message: `🛡 پوزیشن ${sig.symbol} ریسک‌فری شد! حد ضرر به نقطه ورود (${entryPrice}) منتقل گردید.`
+        });
+      }
+
+      // ۲. بررسی اصابت تارگت فرانت‌ران تک‌مرحله‌ای (خروج ۱۰۰٪ نقد)
       const hitTp = isLong ? (curPrice >= sig.singleTp) : (curPrice <= sig.singleTp);
       if (hitTp) {
         sig.status = 'CLOSED_TP';
@@ -370,21 +383,26 @@ export class SignalTracker {
         continue;
       }
 
-      // ۲. بررسی حد ضرر ساختاری ۵ دقیقه
+      // ۳. بررسی حد ضرر ساختاری (یا خروج در سر‌به‌سر)
       const hitSl = isLong ? (curPrice <= sig.structuralStop) : (curPrice >= sig.structuralStop);
       if (hitSl) {
-        sig.status = 'CLOSED_SL';
+        sig.status = sig.isBreakEven ? 'CLOSED_TIMEOUT' : 'CLOSED_SL';
         sig.exitPrice = sig.structuralStop;
-        sig.closeReason = 'شکست کف/سقف ساختاری ۵ دقیقه (استاپ اضطراری)';
+        sig.closeReason = sig.isBreakEven ? 'خروج در نقطه سر‌به‌سر (Break-Even)' : 'شکست ساختار ابطال ۵ دقیقه (استاپ)';
         sig.closedAt = new Date().toISOString();
         sig.closedAtPersian = nowPersian;
-        sig.spotGainPct = -Number((Math.abs(entryPrice - sig.structuralStop) / entryPrice * 100).toFixed(2));
-        sig.gainLev10x = Number((sig.spotGainPct * 10).toFixed(2));
+
+        const actualGain = sig.isBreakEven ? 0 : -Number((Math.abs(entryPrice - sig.structuralStop) / entryPrice * 100).toFixed(2));
+        sig.spotGainPct = actualGain;
+        sig.gainLev10x = Number((actualGain * 10).toFixed(2));
+
         sig.timeline.push({
           timestamp: sig.closedAt,
           timePersian: nowPersian,
-          titlePersian: '🛑 فعال‌سازی حد ضرر ساختاری',
-          desc: `سطح ابطال ۵ دقیقه در نرخ ${sig.structuralStop} شکسته شد و معامله بلافاصله جهت حفاظت از اصل سرمایه نقد گردید.`
+          titlePersian: sig.isBreakEven ? '🛡 خروج در نقطه ورود' : '🛑 فعال‌سازی حد ضرر ساختاری',
+          desc: sig.isBreakEven
+            ? 'قیمت به نقطه ورود برگشت و پوزیشن بدون هیچ ضرری بسته شد.'
+            : `سطح ابطال در نرخ ${sig.structuralStop} شکسته شد و معامله بلافاصله جهت حفاظت از اصل سرمایه نقد گردید.`
         });
 
         updates.push({
@@ -392,7 +410,9 @@ export class SignalTracker {
           eventType: 'SL_HIT',
           price: sig.structuralStop,
           gainLev10x: sig.gainLev10x,
-          message: `🛑 حد ضرر ساختاری ۵ دقیقه در ${sig.symbol} لمس شد. خروج اضطراری در نرخ ${sig.structuralStop} صورت گرفت.`
+          message: sig.isBreakEven
+            ? `🛡 معامله ${sig.symbol} در نقطه ورود با سود ۰٪ بدون ریسک بسته شد.`
+            : `🛑 حد ضرر ساختاری در ${sig.symbol} لمس شد. خروج در نرخ ${sig.structuralStop} انجام گرفت.`
         });
 
         this.history.unshift(sig);
@@ -455,7 +475,7 @@ export class SignalTracker {
           timestamp: new Date().toISOString(),
           timePersian: nowPersian,
           titlePersian: '⚡️ شکار نقدینگی و صدور سیگنال اسکالپ',
-          desc: `تایید ستاپ ۱۵/۵ دقیقه با تارگت فرانت‌ران در ${norm.singleTp} و استاپ ساختاری در ${norm.structuralStop}.`
+          desc: `تایید ستاپ ساختاری با تارگت فرانت‌ران در ${norm.singleTp} و استاپ ساختاری در ${norm.structuralStop}.`
         }
       ];
 
