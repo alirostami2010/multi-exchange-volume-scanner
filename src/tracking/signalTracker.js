@@ -1,7 +1,7 @@
 /**
  * src/tracking/signalTracker.js
  * --------------------------------------------------------------------------------
- * 15m/5m Scalp Sniper Tracker (ESM Standard)
+ * 15m/5m Scalp Sniper Tracker (ESM + Native Fetch)
  * - Single TP execution (100% Cash out)
  * - Strict 5m Structural Invalidation Stop Loss
  * - Live 5m BTC Adverse/Strength Correlation Engine
@@ -11,7 +11,6 @@
 
 import fs from 'fs';
 import path from 'path';
-import axios from 'axios';
 
 export class SignalTracker {
   constructor(telegramService = null) {
@@ -22,7 +21,6 @@ export class SignalTracker {
 
     this.gateFuturesBase = 'https://api.gateio.ws/api/v4/futures/usdt';
     this.ensureDirectoryExists(this.dataDir);
-    this.activeSignals = this.loadArraySafely(this.activeSignalsFile);
   }
 
   ensureDirectoryExists(dir) {
@@ -102,12 +100,26 @@ export class SignalTracker {
     return event;
   }
 
+  async fetchJson(url, timeoutMs = 8000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
+  }
+
   async fetchAllTickers() {
     try {
-      const res = await axios.get(`${this.gateFuturesBase}/tickers`, { timeout: 8000 });
+      const data = await this.fetchJson(`${this.gateFuturesBase}/tickers`, 8000);
       const tickerMap = new Map();
-      if (Array.isArray(res.data)) {
-        for (const item of res.data) {
+      if (Array.isArray(data)) {
+        for (const item of data) {
           const sym = item.contract || item.symbol || item.name;
           if (sym) {
             tickerMap.set(sym, {
@@ -127,21 +139,16 @@ export class SignalTracker {
 
   async fetchBtc5mState() {
     try {
-      const res = await axios.get(`${this.gateFuturesBase}/candlesticks`, {
-        params: {
-          contract: 'BTC_USDT',
-          interval: '5m',
-          limit: 3
-        },
-        timeout: 6000
-      });
+      const data = await this.fetchJson(
+        `${this.gateFuturesBase}/candlesticks?contract=BTC_USDT&interval=5m&limit=3`,
+        6000
+      );
 
-      if (!Array.isArray(res.data) || res.data.length < 2) {
+      if (!Array.isArray(data) || data.length < 2) {
         return { isDrop: false, isPump: false, changePercent: 0 };
       }
 
-      // Gate candles: [t, v, c, h, l, o]
-      const latest = res.data[res.data.length - 1];
+      const latest = data[data.length - 1];
       const open = parseFloat(latest.o || latest[5] || '0');
       const close = parseFloat(latest.c || latest[2] || '0');
       const high = parseFloat(latest.h || latest[3] || '0');
@@ -171,8 +178,9 @@ export class SignalTracker {
   async addNewSignal(newSignal) {
     const activeSignals = this.loadArraySafely(this.activeSignalsFile);
 
-    // Prevent duplicate signals for the same symbol while active
-    const exists = activeSignals.some(s => s.symbol === newSignal.symbol && ['PENDING_ENTRY', 'ACTIVE', 'SUSPENDED'].includes(s.status));
+    const exists = activeSignals.some(
+      s => s.symbol === newSignal.symbol && ['PENDING_ENTRY', 'ACTIVE', 'SUSPENDED'].includes(s.status)
+    );
     if (exists) {
       console.log(`[Tracker] Active setup already tracked for ${newSignal.symbol}. Skipping duplicate.`);
       return false;
@@ -180,7 +188,6 @@ export class SignalTracker {
 
     activeSignals.push(newSignal);
     this.saveArraySafely(this.activeSignalsFile, activeSignals);
-    this.activeSignals = activeSignals;
     console.log(`[Tracker] New scalp sniper setup successfully added: ${newSignal.symbol} (${newSignal.type})`);
     return true;
   }
@@ -222,7 +229,6 @@ export class SignalTracker {
           ? (currentPrice <= signal.entryMax && currentPrice >= signal.sl)
           : (currentPrice >= signal.entryMin && currentPrice <= signal.sl);
 
-        // Check if price bypassed entry zone and directly hit TP (Missed Entry)
         const hitTpPrematurely = isLong
           ? currentPrice >= signal.singleTp
           : currentPrice <= signal.singleTp;
@@ -247,7 +253,6 @@ export class SignalTracker {
           continue;
         }
 
-        // If price reached the designated sniper entry range
         if (enteredZone) {
           signal.status = 'ACTIVE';
           signal.isFilled = true;
@@ -271,7 +276,6 @@ export class SignalTracker {
           continue;
         }
 
-        // Invalidation before entry: touched SL without entering
         const invalidBeforeEntry = isLong
           ? currentPrice <= signal.sl
           : currentPrice >= signal.sl;
@@ -293,7 +297,6 @@ export class SignalTracker {
           continue;
         }
 
-        // Entry expiration: pending for more than 120 minutes without fill
         if (ageMinutes > 120) {
           signal.status = 'EXPIRED_ENTRY_TIMEOUT';
           signal.closedAt = now;
@@ -311,7 +314,6 @@ export class SignalTracker {
           continue;
         }
 
-        // Retain pending
         updatedActiveList.push(signal);
         continue;
       }
@@ -356,7 +358,7 @@ export class SignalTracker {
         continue;
       }
 
-      // B) STRICT STRUCTURAL SL HIT -> No Hope, Pure Discipline
+      // B) STRICT STRUCTURAL SL HIT
       const isSlHit = isLong
         ? currentPrice <= signal.sl
         : currentPrice >= signal.sl;
@@ -385,8 +387,7 @@ export class SignalTracker {
         continue;
       }
 
-      // C) LIVE BTC CORRELATION ENGINE (Shield & Whale Power)
-      // Suspension Check: Adverse BTC move against our coin
+      // C) LIVE BTC CORRELATION ENGINE
       const isBtcAdverse = isLong ? btc5mState.isDrop : btc5mState.isPump;
       if (isBtcAdverse && !signal.suspensionWarned) {
         signal.status = 'SUSPENDED';
@@ -405,7 +406,6 @@ export class SignalTracker {
         }
       }
 
-      // Whale Strength Check: BTC dumps/stalls, but this coin shows strength
       const isBtcWeakOrFlat = isLong ? (btc5mState.changePercent <= -0.12) : (btc5mState.changePercent >= 0.12);
       const isCoinHoldingFirm = pnlPercent >= 0.25;
 
@@ -425,8 +425,7 @@ export class SignalTracker {
         }
       }
 
-      // D) MAX SCALP DURATION CHECK (Preventing Stagnant Overholding)
-      // Scalp must conclude within 180 minutes (3 hours max).
+      // D) MAX SCALP DURATION CHECK
       if (ageMinutes >= 180) {
         signal.status = 'CLOSED_TIMEOUT';
         signal.closedAt = now;
@@ -451,16 +450,13 @@ export class SignalTracker {
         continue;
       }
 
-      // Keep tracking this active position
       signal.lastTrackedPrice = currentPrice;
       signal.lastTrackedPnl = pnlPercent;
       updatedActiveList.push(signal);
     }
 
-    // Persist updated states
     this.saveArraySafely(this.activeSignalsFile, updatedActiveList);
     this.saveArraySafely(this.historySignalsFile, historySignals.slice(0, 150));
-    this.activeSignals = updatedActiveList;
     console.log(`[Tracker] Cycle finished. ${updatedActiveList.length} signals remain active.`);
   }
 }
