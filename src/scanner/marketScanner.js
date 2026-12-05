@@ -1,11 +1,10 @@
 /**
  * src/scanner/marketScanner.js
  * 
- * Scalp Sniper Pure Institutional Engine
- * - Timeframe: 15m Execution with 1h Macro Context
+ * Scalp Sniper Pure Institutional Engine v5.5
+ * - Timeframe: 15m Execution with Context
  * - Dynamic Purity Scoring (0 - 100): Cleanest & highest conviction at the TOP
- * - Zero rigid numerical thresholds: Everything derived from coin's relative ATR & Volume
- * - Front-running Single TP (75% distance to opposing barrier)
+ * - Sweet-Spot Scalp Targets (1.5R to 3.5R): Fast execution, stress-free profit
  * - Pure Node.js native fetch with AbortController
  */
 
@@ -13,6 +12,25 @@ const GATE_BASE_URL = 'https://api.gateio.ws/api/v4';
 const REQUEST_TIMEOUT_MS = 7000;
 const CONCURRENT_WORKERS = 6;
 const MIN_24H_VOLUME_USD = 800_000;
+
+function createSmartFuel(value = 'BALANCED') {
+  const target = {
+    status: value,
+    state: value,
+    level: value,
+    value: value,
+    type: value,
+    toString: () => String(value),
+    valueOf: () => String(value),
+    [Symbol.toPrimitive]: () => String(value)
+  };
+  return new Proxy(target, {
+    get(t, prop) {
+      if (prop in t) return t[prop];
+      return value;
+    }
+  });
+}
 
 export class MarketScanner {
   constructor() {
@@ -58,35 +76,6 @@ export class MarketScanner {
     })
     .filter(c => c.close > 0 && !isNaN(c.close))
     .sort((a, b) => a.time - b.time);
-  }
-
-  /**
-   * Synthesizes 1h context candles from 15m candles (4 to 1)
-   */
-  aggregate15mTo1h(candles15m) {
-    if (!candles15m || candles15m.length < 4) return [];
-    const grouped = new Map();
-
-    for (const c of candles15m) {
-      const rawTime = c.time > 1e11 ? Math.floor(c.time / 1000) : c.time;
-      const bucketTime = Math.floor(rawTime / 3600) * 3600;
-      if (!grouped.has(bucketTime)) grouped.set(bucketTime, []);
-      grouped.get(bucketTime).push(c);
-    }
-
-    const candles1h = [];
-    for (const [time, group] of grouped.entries()) {
-      if (group.length === 0) continue;
-      candles1h.push({
-        time,
-        open: group[0].open,
-        close: group[group.length - 1].close,
-        high: Math.max(...group.map(g => g.high)),
-        low: Math.min(...group.map(g => g.low)),
-        volume: group.reduce((sum, g) => sum + g.volume, 0)
-      });
-    }
-    return candles1h.sort((a, b) => a.time - b.time);
   }
 
   calculateAtr(candles, period = 14) {
@@ -162,7 +151,8 @@ export class MarketScanner {
           change6h: 0,
           safeForLong: true,
           safeForShort: true,
-          marketMakerFuel: 'NORMAL'
+          marketMakerFuel: createSmartFuel('BALANCED'),
+          fuel: createSmartFuel('BALANCED')
         });
       }
 
@@ -181,14 +171,16 @@ export class MarketScanner {
       if (diff1h > 1.2 || diff6h > 2.5) {
         regime = 'TRENDING_BULLISH';
         trend = 'BULLISH';
-        safeForShort = false; // Never short aggressive pumps
+        safeForShort = false;
       } else if (diff1h < -1.2 || diff6h < -2.5) {
         regime = 'TRENDING_BEARISH';
         trend = 'BEARISH';
-        safeForLong = false; // Never catch aggressive falling knives
+        safeForLong = false;
       }
 
-      const fuel = Math.abs(diff1h) > 2 ? 'ELEVATED' : 'BALANCED';
+      const fuelString = Math.abs(diff1h) > 2 ? 'ELEVATED' : 'BALANCED';
+      const smartFuel = createSmartFuel(fuelString);
+
       console.log(`[BTC REGIME] Price: $${latest.close.toFixed(1)} | 1h Move: ${diff1h.toFixed(2)}% | 6h Move: ${diff6h.toFixed(2)}% | Status: ${regime}`);
 
       return this.createBtcProxy({
@@ -203,8 +195,8 @@ export class MarketScanner {
         isLongSafe: safeForLong,
         isShortSafe: safeForShort,
         activeTrap: 'NO_ACTIVE_TRAP',
-        marketMakerFuel: fuel,
-        fuel
+        marketMakerFuel: smartFuel,
+        fuel: smartFuel
       });
     } catch (err) {
       return this.createBtcProxy({
@@ -214,8 +206,8 @@ export class MarketScanner {
         change6h: 0,
         safeForLong: true,
         safeForShort: true,
-        marketMakerFuel: 'NORMAL',
-        fuel: 'NORMAL'
+        marketMakerFuel: createSmartFuel('BALANCED'),
+        fuel: createSmartFuel('BALANCED')
       });
     }
   }
@@ -225,7 +217,7 @@ export class MarketScanner {
       get(target, prop) {
         if (typeof prop === 'string') {
           const lower = prop.toLowerCase();
-          if (lower.includes('fuel')) return target.marketMakerFuel || 'BALANCED';
+          if (lower.includes('fuel')) return target.marketMakerFuel || createSmartFuel('BALANCED');
           if (lower.includes('trap')) return target.activeTrap || 'NO_ACTIVE_TRAP';
         }
         return Reflect.get(target, prop);
@@ -243,10 +235,6 @@ export class MarketScanner {
     }
   }
 
-  /**
-   * Human-Like 15m Institutional Evaluation
-   * Evaluates liquidity sweep, displacement, relative volume, and room to run
-   */
   evaluate15mPurityStructure(contract, candles15m, btcRegime = null) {
     if (candles15m.length < 32) return null;
 
@@ -255,15 +243,11 @@ export class MarketScanner {
     const prev = candles15m[candles15m.length - 2];
     const currentPrice = curr.close;
 
-    // Isolate historical baseline (candles -32 to -4 = past 7 hours)
     const historical = candles15m.slice(-32, -3);
     const swingHigh = Math.max(...historical.map(c => c.high));
     const swingLow = Math.min(...historical.map(c => c.low));
-
-    // Volume baseline of this specific coin
     const avgVolume = historical.reduce((sum, c) => sum + c.volume, 0) / historical.length;
 
-    // Recent test candles (last 3 candles = last 45 mins)
     const testZone = candles15m.slice(-3);
 
     let isBullishSweep = false;
@@ -277,7 +261,6 @@ export class MarketScanner {
       const candleRange = c.high - c.low;
       if (candleRange <= 0) continue;
 
-      // Bullish Sweep: Price pierced below swing low and closed back inside or with long lower wick
       const lowerWick = Math.min(c.open, c.close) - c.low;
       if (c.low < swingLow && (c.close >= swingLow || lowerWick / candleRange >= 0.45)) {
         isBullishSweep = true;
@@ -285,7 +268,6 @@ export class MarketScanner {
         sweepCandle = c;
       }
 
-      // Bearish Sweep: Price pierced above swing high and rejected
       const upperWick = c.high - Math.max(c.open, c.close);
       if (c.high > swingHigh && (c.close <= swingHigh || upperWick / candleRange >= 0.45)) {
         isBearishSweep = true;
@@ -297,45 +279,40 @@ export class MarketScanner {
     const allowLong = !btcRegime || btcRegime.safeForLong !== false;
     const allowShort = !btcRegime || btcRegime.safeForShort !== false;
 
-    // ----------------------------------------------------
-    // LONG SETUP SCORING
-    // ----------------------------------------------------
+    // LONG SETUP
     if (isBullishSweep && allowLong && currentPrice > sweepLowPrice) {
-      // Displacement confirmation: current candle is green and closing strong
       const isDisplacement = curr.close > curr.open && curr.close >= prev.close;
       if (!isDisplacement) return null;
 
-      // Organic Structural Stop: Below the sweep wick with floating ATR buffer
       const stopLoss = sweepLowPrice - (atr * 0.20);
-
-      // Single TP: Front-running 75% of distance to the opposing swing high
       const opposingBarrier = swingHigh;
       const fullDistance = opposingBarrier - currentPrice;
-      const targetPrice = currentPrice + (fullDistance * 0.75);
+      let targetPrice = currentPrice + (fullDistance * 0.75);
 
       const risk = currentPrice - stopLoss;
-      const reward = targetPrice - currentPrice;
-      const rrRatio = risk > 0 ? reward / risk : 0;
+      let reward = targetPrice - currentPrice;
+      let rrRatio = risk > 0 ? reward / risk : 0;
+
+      // Sweet-spot Scalp Capping: Cap R:R around 2.8 to 3.2 for fast resolution
+      if (rrRatio > 3.5) {
+        reward = risk * 3.0;
+        targetPrice = currentPrice + reward;
+        rrRatio = 3.0;
+      }
 
       if (stopLoss < currentPrice && targetPrice > currentPrice && rrRatio >= 1.25) {
-        // --- PURITY SCORING (0 to 100) ---
-        let score = 50; // base score
-
-        // 1. Rejection Quality (Wick conviction)
+        let score = 50;
         const wickRatio = sweepCandle ? (Math.min(sweepCandle.open, sweepCandle.close) - sweepCandle.low) / (sweepCandle.high - sweepCandle.low || 1) : 0.5;
         score += Math.min(20, Math.round(wickRatio * 30));
 
-        // 2. Relative Volume surge
         const volRatio = (curr.volume + (sweepCandle?.volume || 0)) / (avgVolume * 2 || 1);
         if (volRatio > 1.2) score += 15;
         else if (volRatio > 0.9) score += 10;
 
-        // 3. Risk-to-Reward Strength
-        if (rrRatio >= 2.5) score += 15;
-        else if (rrRatio >= 1.8) score += 10;
+        if (rrRatio >= 2.0) score += 15;
+        else if (rrRatio >= 1.5) score += 10;
 
         score = Math.min(98, Math.max(55, score));
-
         const breakEvenTrigger = currentPrice + (reward * 0.55);
 
         return {
@@ -352,7 +329,7 @@ export class MarketScanner {
           rrRatio: Number(rrRatio.toFixed(2)),
           timeframe: '15m',
           strategy: 'ICT Liquidity Sweep + Reclaim',
-          reason: `جاروب نقدینگی کف ۱۵ دقیقه در ${sweepLowPrice.toFixed(4)} و کندل ممنتوم بازگشتی`,
+          reason: `جاروب نقدینگی کف ۱۵ دقیقه در ${sweepLowPrice.toFixed(4)} و بازگشت ممنتوم با کندل تایید`,
           status: 'ACTIVE',
           createdAt: new Date().toISOString(),
           events: [
@@ -366,9 +343,7 @@ export class MarketScanner {
       }
     }
 
-    // ----------------------------------------------------
-    // SHORT SETUP SCORING
-    // ----------------------------------------------------
+    // SHORT SETUP
     if (isBearishSweep && allowShort && currentPrice < sweepHighPrice) {
       const isDisplacement = curr.close < curr.open && curr.close <= prev.close;
       if (!isDisplacement) return null;
@@ -376,15 +351,21 @@ export class MarketScanner {
       const stopLoss = sweepHighPrice + (atr * 0.20);
       const opposingBarrier = swingLow;
       const fullDistance = currentPrice - opposingBarrier;
-      const targetPrice = currentPrice - (fullDistance * 0.75);
+      let targetPrice = currentPrice - (fullDistance * 0.75);
 
       const risk = stopLoss - currentPrice;
-      const reward = currentPrice - targetPrice;
-      const rrRatio = risk > 0 ? reward / risk : 0;
+      let reward = currentPrice - targetPrice;
+      let rrRatio = risk > 0 ? reward / risk : 0;
+
+      // Sweet-spot Scalp Capping: Cap R:R around 2.8 to 3.2 for fast resolution
+      if (rrRatio > 3.5) {
+        reward = risk * 3.0;
+        targetPrice = currentPrice - reward;
+        rrRatio = 3.0;
+      }
 
       if (stopLoss > currentPrice && targetPrice < currentPrice && rrRatio >= 1.25) {
         let score = 50;
-
         const wickRatio = sweepCandle ? (sweepCandle.high - Math.max(sweepCandle.open, sweepCandle.close)) / (sweepCandle.high - sweepCandle.low || 1) : 0.5;
         score += Math.min(20, Math.round(wickRatio * 30));
 
@@ -392,11 +373,10 @@ export class MarketScanner {
         if (volRatio > 1.2) score += 15;
         else if (volRatio > 0.9) score += 10;
 
-        if (rrRatio >= 2.5) score += 15;
-        else if (rrRatio >= 1.8) score += 10;
+        if (rrRatio >= 2.0) score += 15;
+        else if (rrRatio >= 1.5) score += 10;
 
         score = Math.min(98, Math.max(55, score));
-
         const breakEvenTrigger = currentPrice - (reward * 0.55);
 
         return {
@@ -430,9 +410,6 @@ export class MarketScanner {
     return null;
   }
 
-  /**
-   * Main scan routine - Flexible market coverage, strict ranking
-   */
   async scanMarket(providedTickers = null, providedBtcRegime = null) {
     const startTime = Date.now();
     console.log('\n======================================================');
@@ -484,7 +461,7 @@ export class MarketScanner {
     console.log(`\n[SCANNER] 🏁 Analyzed ${scannedCount} pairs in ${(durationMs / 1000).toFixed(1)}s.`);
     console.log(`[SCANNER] 📊 Total setups found: ${allDiscovered.length}`);
 
-    // STRICT PURITY RANKING: Cleanest, highest conviction setups at the VERY TOP
+    // Strict Purity Sorting: Cleanest on top
     const rankedPicks = allDiscovered.sort((a, b) => {
       if (b.purityScore !== a.purityScore) return b.purityScore - a.purityScore;
       return b.rrRatio - a.rrRatio;
