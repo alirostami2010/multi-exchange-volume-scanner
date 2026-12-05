@@ -2,7 +2,7 @@
  * src/tracking/signalTracker.js
  * --------------------------------------------------------------------------------
  * 15m/5m Scalp Sniper Tracker (ESM + Native Fetch)
- * Fully hardened for all 7 steps of src/index.js pipeline
+ * Fully hardened for all 7 pipeline steps of src/index.js
  * --------------------------------------------------------------------------------
  */
 
@@ -187,12 +187,12 @@ export class SignalTracker {
   }
 
   // =========================================================================
-  // STEP 4: maybeGenerateDailyReport (The Missing Method)
+  // STEP 4: maybeGenerateDailyReport
   // =========================================================================
   async maybeGenerateDailyReport() {
     try {
       const now = new Date();
-      const todayStr = now.toISOString().slice(0, 10); // YYYY-MM-DD
+      const todayStr = now.toISOString().slice(0, 10);
       const currentHour = now.getUTCHours();
 
       let lastReport = {};
@@ -205,12 +205,10 @@ export class SignalTracker {
         }
       }
 
-      // Check if report was already sent today
       if (lastReport && lastReport.date === todayStr) {
         return null;
       }
 
-      // Daily report triggers once per day at 00:00 UTC (or if never generated)
       if (currentHour !== 0 && lastReport.date) {
         return null;
       }
@@ -247,6 +245,55 @@ export class SignalTracker {
       console.error('[Tracker] Error in maybeGenerateDailyReport:', err.message);
       return null;
     }
+  }
+
+  // =========================================================================
+  // STEP 6: registerSignals (Plural) & registerSignal (Singular)
+  // =========================================================================
+  async registerSignals(signals = []) {
+    const list = Array.isArray(signals) ? signals : (signals ? [signals] : []);
+    const newlyRegistered = [];
+
+    for (const signal of list) {
+      const added = await this.addNewSignal(signal);
+      if (added) {
+        newlyRegistered.push(signal);
+      }
+    }
+
+    console.log(`[Tracker] Registered ${newlyRegistered.length} new signals from ${list.length} candidates.`);
+    return newlyRegistered;
+  }
+
+  async registerSignal(signalData) {
+    return this.addNewSignal(signalData);
+  }
+
+  async addSignals(signals = []) {
+    return this.registerSignals(signals);
+  }
+
+  async addSignal(signalData) {
+    return this.addNewSignal(signalData);
+  }
+
+  async addNewSignal(newSignal) {
+    if (!newSignal || !newSignal.symbol) return false;
+
+    const activeSignals = this.loadArraySafely(this.activeSignalsFile);
+    const exists = activeSignals.some(
+      s => s.symbol === newSignal.symbol && ['PENDING_ENTRY', 'ACTIVE', 'SUSPENDED'].includes(s.status)
+    );
+    if (exists) {
+      console.log(`[Tracker] Duplicate setup for ${newSignal.symbol}. Skipping.`);
+      return false;
+    }
+
+    activeSignals.push(newSignal);
+    this.saveArraySafely(this.activeSignalsFile, activeSignals);
+    this.activeSignals = activeSignals;
+    console.log(`[Tracker] New scalp setup registered: ${newSignal.symbol} (${newSignal.type})`);
+    return true;
   }
 
   // =========================================================================
@@ -498,32 +545,8 @@ export class SignalTracker {
   }
 
   // =========================================================================
-  // STEPS 5, 6, 7 & GENERAL PIPELINE HELPERS
+  // STEP 7 & ADDITIONAL UTILITIES
   // =========================================================================
-  async addNewSignal(newSignal) {
-    const activeSignals = this.loadArraySafely(this.activeSignalsFile);
-    const exists = activeSignals.some(
-      s => s.symbol === newSignal.symbol && ['PENDING_ENTRY', 'ACTIVE', 'SUSPENDED'].includes(s.status)
-    );
-    if (exists) {
-      console.log(`[Tracker] Duplicate setup for ${newSignal.symbol}. Skipping.`);
-      return false;
-    }
-    activeSignals.push(newSignal);
-    this.saveArraySafely(this.activeSignalsFile, activeSignals);
-    this.activeSignals = activeSignals;
-    console.log(`[Tracker] New scalp setup registered: ${newSignal.symbol} (${newSignal.type})`);
-    return true;
-  }
-
-  async addSignal(signalData) {
-    return this.addNewSignal(signalData);
-  }
-
-  async registerSignal(signalData) {
-    return this.addNewSignal(signalData);
-  }
-
   hasActiveSignal(symbol) {
     return this.activeSignals.some(
       s => s.symbol === symbol && ['PENDING_ENTRY', 'ACTIVE', 'SUSPENDED'].includes(s.status)
@@ -557,6 +580,10 @@ export class SignalTracker {
   }
 
   save() {
+    return this.saveState();
+  }
+
+  persist() {
     return this.saveState();
   }
 
