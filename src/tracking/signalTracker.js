@@ -22,16 +22,25 @@ function formatPersianDate(date = new Date()) {
 }
 
 /**
- * ایجاد پروکسی بازگشتی ضد تخریب
- * از بروز هرگونه خطای reading properties of undefined به صورت ۱۰۰٪ جلوگیری می‌کند
- * و امکان ارجاع دورانی در JSON.stringify را نیز کاملاً مسدود می‌سازد.
+ * ایجاد پروکسی بازگشتی هوشمند، ضد تخریب و سازگار با متون لاگ
+ * این پروکسی مانع از خطاهای TypeError شده و از چاپ [object Object] در لاگ‌ها جلوگیری می‌کند.
  */
 function createSafeStatsProxy(target = {}) {
   return new Proxy(target, {
     get(obj, prop) {
-      if (typeof prop === 'symbol') return Reflect.get(obj, prop);
+      if (typeof prop === 'symbol') {
+        if (prop === Symbol.toPrimitive) {
+          return (hint) => (hint === 'number' ? 0 : '');
+        }
+        return Reflect.get(obj, prop);
+      }
 
-      // جلوگیری از خطای ارجاع دورانی هنگام ذخیره در فایل
+      // جلوگیری از چاپ [object Object] هنگام ادغام با رشته‌های متنی لاگ
+      if (prop === 'toString' || prop === 'valueOf') {
+        return () => '';
+      }
+
+      // جلوگیری از خطای ارجاع دورانی هنگام ذخیره در فایل‌های JSON
       if (prop === 'toJSON') {
         return () => {
           const clean = {};
@@ -44,7 +53,7 @@ function createSafeStatsProxy(target = {}) {
         };
       }
 
-      // در صورت وجود مستقیم فیلد، مقدار آن را بده
+      // در صورت وجود مستقیم فیلد، مقدار آن را بازگردان
       if (prop in obj && obj[prop] !== undefined && obj[prop] !== null) {
         const val = obj[prop];
         if (typeof val === 'object' && !Array.isArray(val)) {
@@ -53,12 +62,12 @@ function createSafeStatsProxy(target = {}) {
         return val;
       }
 
-      // در صورتی که index.js زیرشاخه‌های stats یا performance را صدا زد
+      // پشتیبانی از ساختارهای تودرتوی index.js
       if (['stats', 'performance', 'summary', 'metrics', 'report'].includes(prop)) {
         return createSafeStatsProxy(obj);
       }
 
-      // در صورتی که فیلدهای عددی آماری صدا زده شدند
+      // مقادیر عددی پیش‌فرض جهت جلوگیری از NaN و undefined
       if ([
         'wins', 'losses', 'winRate', 'tpCount', 'slCount',
         'totalTrades', 'activeCount', 'openCount', 'totalHistory',
@@ -67,7 +76,6 @@ function createSafeStatsProxy(target = {}) {
         return 0;
       }
 
-      // برای هر سطح تودرتوی ناشناخته دیگری، یک پروکسی امن جدید برگردان
       return createSafeStatsProxy({});
     }
   });
@@ -186,6 +194,7 @@ export class SignalTracker {
     this.historyPath = path.join(this.dataDir, 'signal-history.json');
     this.reportPath = path.join(this.dataDir, 'last-daily-report.json');
     this.dashboardPath = path.join(this.dataDir, 'dashboard.json');
+    this.latestScanPath = path.join(this.dataDir, 'latest-scan.json');
 
     this.activeSignals = [];
     this.history = [];
@@ -195,7 +204,7 @@ export class SignalTracker {
     this.loadState();
   }
 
-  // گترهای محافظتی جهت جلوگیری از خطای دسترسی مستقیم در index.js
+  // گترهای مستقیم جهت سازگاری با متغیرهای index.js
   get stats() {
     return this.getStats();
   }
@@ -236,7 +245,7 @@ export class SignalTracker {
       }
 
       const now = Date.now();
-      const MAX_SCALP_HOLD_MS = 2 * 60 * 60 * 1000; // سقف ۲ ساعته اسکالپ
+      const MAX_SCALP_HOLD_MS = 2 * 60 * 60 * 1000; // حداکثر ۲ ساعت نگهداری اسکالپ
 
       this.activeSignals = [];
 
@@ -246,7 +255,7 @@ export class SignalTracker {
 
         const ageMs = now - new Date(norm.createdAt).getTime();
 
-        // پاکسازی خودکار ستاپ‌های فرسوده
+        // پاکسازی خودکار ستاپ‌های فرسوده و بستن با حفظ سرمایه
         if (ageMs > MAX_SCALP_HOLD_MS || !norm.entryPrice || !norm.singleTp) {
           norm.status = 'CLOSED_TIMEOUT';
           norm.exitPrice = norm.currentPrice || norm.entryPrice;
@@ -512,6 +521,7 @@ export class SignalTracker {
     try {
       this.ensureDirectoryExists();
       fs.writeFileSync(this.dashboardPath, JSON.stringify(exportData, null, 2), 'utf8');
+      fs.writeFileSync(this.latestScanPath, JSON.stringify(exportData, null, 2), 'utf8');
     } catch (err) {
       console.error('[SignalTracker] Web export write error:', err.message);
     }
