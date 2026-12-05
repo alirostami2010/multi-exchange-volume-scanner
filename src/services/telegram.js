@@ -1,7 +1,7 @@
 /**
  * src/services/telegram.js
  * --------------------------------------------------------------------------------
- * Scalp Sniper Telegram Notification Engine
+ * Scalp Sniper Telegram Notification Engine (ESM Standard)
  * - Formats single-TP front-run setups (100% cash out)
  * - Structural 5m Invalidation SL alerts
  * - Live BTC Adverse Suspension & Whale Strength alerts
@@ -9,9 +9,9 @@
  * --------------------------------------------------------------------------------
  */
 
-const axios = require('axios');
+import axios from 'axios';
 
-class TelegramService {
+export class TelegramService {
   constructor() {
     this.botToken = process.env.TELEGRAM_BOT_TOKEN || '';
     this.chatId = process.env.TELEGRAM_CHAT_ID || '';
@@ -85,7 +85,7 @@ class TelegramService {
     return this.sendMessage(msg);
   }
 
-  // Alias for compatibility
+  // Alias for backward compatibility
   async sendSignal(signal) {
     return this.sendScalpSignal(signal);
   }
@@ -228,4 +228,4 @@ class TelegramService {
   }
 }
 
-module.exports = TelegramService;
+export default TelegramService;
