@@ -1,7 +1,7 @@
 /**
  * src/tracking/signalTracker.js
  * --------------------------------------------------------------------------------
- * 15m/5m Scalp Sniper Tracker
+ * 15m/5m Scalp Sniper Tracker (ESM Standard)
  * - Single TP execution (100% Cash out)
  * - Strict 5m Structural Invalidation Stop Loss
  * - Live 5m BTC Adverse/Strength Correlation Engine
@@ -9,11 +9,11 @@
  * --------------------------------------------------------------------------------
  */
 
-const fs = require('fs');
-const path = require('path');
-const axios = require('axios');
+import fs from 'fs';
+import path from 'path';
+import axios from 'axios';
 
-class SignalTracker {
+export class SignalTracker {
   constructor(telegramService = null) {
     this.telegramService = telegramService;
     this.dataDir = path.join(process.cwd(), 'data');
@@ -22,6 +22,7 @@ class SignalTracker {
 
     this.gateFuturesBase = 'https://api.gateio.ws/api/v4/futures/usdt';
     this.ensureDirectoryExists(this.dataDir);
+    this.activeSignals = this.loadArraySafely(this.activeSignalsFile);
   }
 
   ensureDirectoryExists(dir) {
@@ -179,6 +180,7 @@ class SignalTracker {
 
     activeSignals.push(newSignal);
     this.saveArraySafely(this.activeSignalsFile, activeSignals);
+    this.activeSignals = activeSignals;
     console.log(`[Tracker] New scalp sniper setup successfully added: ${newSignal.symbol} (${newSignal.type})`);
     return true;
   }
@@ -458,8 +460,9 @@ class SignalTracker {
     // Persist updated states
     this.saveArraySafely(this.activeSignalsFile, updatedActiveList);
     this.saveArraySafely(this.historySignalsFile, historySignals.slice(0, 150));
+    this.activeSignals = updatedActiveList;
     console.log(`[Tracker] Cycle finished. ${updatedActiveList.length} signals remain active.`);
   }
 }
 
-module.exports = SignalTracker;
+export default SignalTracker;
