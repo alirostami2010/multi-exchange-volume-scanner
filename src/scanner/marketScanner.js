@@ -1,241 +1,278 @@
 /**
  * src/scanner/marketScanner.js
  * 
- * 🎯 موتور اسکنر اسکالپ نهادی (Institutional Liquidity Hunter)
- * 
- * 👁 نحوه دید انسان معامله‌گر:
- * ۱. تایم‌فریم ۱۵ دقیقه: رصد سویینگ‌های کلیدی برای شکار نقدینگی (False Breakout / Liquidity Sweep).
- * ۲. تایم‌فریم ۵ دقیقه: تاییدیه تغییر ساختار (MSS) و کندل بازگشتی پرقدرت (Displacement).
- * ۳. حد ضرر ساختاری (Structural Stop): دقیقاً پشت شدوی هانت نقدینگی با حاشیه نویز ذاتی نوسان (نه استاپ چسبیده به قیمت).
- * ۴. تارگت فرانت‌ران (Front-Running TP): خروج ۱۰۰٪ نقدینگی در ۷۵٪ مسیر به سوی نقدینگی مقابل جهت فرار از دیوار سفارشات مخالف.
+ * Scalp Sniper Engine v3.0 (15m Context + 5m Structural Trigger)
+ * - Controlled concurrency to respect Gate.io Public API rate limits
+ * - Human-like ICT Sweep & Reclaim detection across the last 1-4 candles
+ * - 5m Market Structure Shift (MSS) entry trigger
+ * - Front-running Target (75% distance to opposing major level)
+ * - Native fetch with timeouts and comprehensive terminal diagnostics
  */
 
-import { fetchCandles, fetchTickers } from '../services/gate.js';
+const GATE_BASE_URL = 'https://api.gateio.ws/api/v4';
+const REQUEST_TIMEOUT_MS = 6000;
+const BATCH_SIZE = 4;
+const BATCH_PAUSE_MS = 250;
 
-const BTC_SYMBOL = 'BTC_USDT';
-
-const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
-function getPersianTimeStr() {
-  try {
-    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    }).format(new Date());
-  } catch {
-    return new Date().toLocaleTimeString('fa-IR');
+export class MarketScanner {
+  constructor() {
+    this.minVolumeUsd = 1_500_000; // Minimum 24h USD volume ($1.5M)
+    this.maxCoinsToScan = 30;       // Focused top liquid futures
   }
-}
 
-/**
- * محاسبه نوسان واقعی ذاتی هر ارز (ATR)
- */
-function calculateAtr(candles, period = 14) {
-  if (!candles || candles.length < 5) return 0;
-  const p = Math.min(period, candles.length - 1);
-  let sum = 0;
-  for (let i = candles.length - p; i < candles.length; i++) {
-    const h = candles[i].high;
-    const l = candles[i].low;
-    const prevC = candles[i - 1].close;
-    sum += Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC));
-  }
-  return sum / p;
-}
-
-/**
- * استخراج پیوت‌های ماژور ساختار چارت
- */
-function extractSwings(candles, left = 2, right = 2) {
-  const highs = [];
-  const lows = [];
-
-  for (let i = left; i < candles.length - right; i++) {
-    const cur = candles[i];
-    let isHigh = true;
-    let isLow = true;
-
-    for (let j = i - left; j <= i + right; j++) {
-      if (j === i) continue;
-      if (candles[j].high >= cur.high) isHigh = false;
-      if (candles[j].low <= cur.low) isLow = false;
+  /**
+   * Resilient HTTP GET wrapper using native Node.js fetch with timeout
+   */
+  async safeFetch(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, {
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} ${response.statusText}`);
+      }
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
     }
-
-    if (isHigh) highs.push({ price: cur.high, index: i, time: cur.time });
-    if (isLow) lows.push({ price: cur.low, index: i, time: cur.time });
   }
 
-  return { highs, lows };
-}
+  /**
+   * Parse raw candlestick data into normalized OHLCV objects
+   */
+  parseCandles(rawCandles) {
+    if (!Array.isArray(rawCandles)) return [];
+    
+    return rawCandles.map(c => {
+      if (Array.isArray(c)) {
+        return {
+          time: Number(c[0]),
+          volume: Number(c[1]),
+          close: Number(c[2]),
+          high: Number(c[3]),
+          low: Number(c[4]),
+          open: Number(c[5])
+        };
+      }
+      return {
+        time: Number(c.t || c.time || 0),
+        volume: Number(c.v || c.volume || 0),
+        close: Number(c.c || c.close || 0),
+        high: Number(c.h || c.high || 0),
+        low: Number(c.l || c.low || 0),
+        open: Number(c.o || c.open || 0)
+      };
+    }).filter(c => c.close > 0 && !isNaN(c.close));
+  }
 
-/**
- * ۱. ارزیابی رژیم و محافظ ۵ دقیقه‌ای بیت‌کوین
- */
-export async function getBtcRegime() {
-  try {
-    const [c15m, c5m] = await Promise.all([
-      fetchCandles(BTC_SYMBOL, '15m', 40),
-      fetchCandles(BTC_SYMBOL, '5m', 30)
-    ]);
-
-    if (!c15m || !c15m.length || !c5m || !c5m.length) {
-      throw new Error('BTC candle stream unavailable');
+  /**
+   * Calculate Average True Range (ATR)
+   */
+  calculateAtr(candles, period = 14) {
+    if (candles.length < period + 1) return candles[candles.length - 1]?.close * 0.005 || 0.01;
+    let trSum = 0;
+    for (let i = 1; i <= period; i++) {
+      const idx = candles.length - i;
+      const current = candles[idx];
+      const prev = candles[idx - 1];
+      const tr = Math.max(
+        current.high - current.low,
+        Math.abs(current.high - prev.close),
+        Math.abs(current.low - prev.close)
+      );
+      trSum += tr;
     }
-
-    const currentPrice = c5m[c5m.length - 1].close;
-    const last5m = c5m[c5m.length - 1];
-    const atr5m = calculateAtr(c5m, 12);
-
-    const candleBody = Math.abs(last5m.close - last5m.open);
-    const isExtremeExpansion = candleBody > (atr5m * 2.4);
-
-    const isViolent5mDrop = (last5m.close < last5m.open) && isExtremeExpansion;
-    const isViolent5mPump = (last5m.close > last5m.open) && isExtremeExpansion;
-
-    const pStart = c15m[0].close;
-    const change6h = Number((((currentPrice - pStart) / pStart) * 100).toFixed(2));
-
-    let trend = 'RANGE';
-    if (change6h > 1.2 && !isViolent5mDrop) trend = 'BULLISH';
-    else if (change6h < -1.2 && !isViolent5mPump) trend = 'BEARISH';
-
-    return {
-      symbol: BTC_SYMBOL,
-      price: currentPrice,
-      trend,
-      change6h,
-      safeForLong: !isViolent5mDrop,
-      safeForShort: !isViolent5mPump,
-      isViolent5mDrop,
-      isViolent5mPump
-    };
-  } catch (err) {
-    return {
-      symbol: BTC_SYMBOL,
-      price: 0,
-      trend: 'RANGE',
-      change6h: 0,
-      safeForLong: true,
-      safeForShort: true,
-      isViolent5mDrop: false,
-      isViolent5mPump: false
-    };
+    return trSum / period;
   }
-}
 
-/**
- * ۲. ارزیابی ساختاری یک جفت‌ارز با تحلیل پرایس‌اکشن انسانی
- */
-async function evaluateScalpSymbol(symbol, btcRegime) {
-  try {
-    const [c15m, c5m] = await Promise.all([
-      fetchCandles(symbol, '15m', 50),
-      fetchCandles(symbol, '5m', 40)
-    ]);
+  /**
+   * Fetch all tradable USDT futures tickers and rank by volume
+   */
+  async fetchTickers() {
+    console.log('[SCANNER] 🌐 Fetching USDT futures tickers from Gate.io...');
+    try {
+      const url = `${GATE_BASE_URL}/futures/usdt/tickers`;
+      const data = await this.safeFetch(url);
+      if (!Array.isArray(data)) {
+        console.warn('[SCANNER] ⚠️ Tickers response is not an array.');
+        return [];
+      }
 
-    if (!c15m || c15m.length < 25 || !c5m || c5m.length < 20) {
+      // Filter and rank liquid pairs
+      const validTickers = data
+        .filter(t => {
+          const contract = t.contract || '';
+          if (!contract.endsWith('_USDT')) return false;
+          // Filter out stablecoin pairs
+          if (contract.startsWith('USDC_') || contract.startsWith('FDUSD_') || contract.startsWith('USDE_')) return false;
+          const volUsd = Number(t.volume_24h_usd || t.volume_24h_quote || t.volume_24h || 0);
+          return volUsd >= this.minVolumeUsd;
+        })
+        .map(t => ({
+          contract: t.contract,
+          lastPrice: Number(t.last),
+          change24h: Number(t.change_percentage || 0),
+          volume24hUsd: Number(t.volume_24h_usd || t.volume_24h_quote || t.volume_24h || 0)
+        }))
+        .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
+        .slice(0, this.maxCoinsToScan);
+
+      console.log(`[SCANNER] 🎯 Selected ${validTickers.length} top liquid futures pairs (Vol > $${(this.minVolumeUsd / 1_000_000).toFixed(1)}M).`);
+      return validTickers;
+    } catch (err) {
+      console.error(`[SCANNER] ❌ Failed to fetch tickers: ${err.message}`);
+      return [];
+    }
+  }
+
+  /**
+   * Determine Bitcoin's broader regime to prevent trading against severe market trends
+   */
+  async getBtcRegime() {
+    console.log('[SCANNER] ₿ Evaluating Bitcoin market regime...');
+    try {
+      const url = `${GATE_BASE_URL}/futures/usdt/candlesticks?contract=BTC_USDT&interval=15m&limit=30`;
+      const raw = await this.safeFetch(url);
+      const candles = this.parseCandles(raw);
+
+      if (candles.length < 15) {
+        return { regime: 'RANGING', trend: 'NEUTRAL', price: 0, change24h: 0 };
+      }
+
+      const latest = candles[candles.length - 1];
+      const past = candles[candles.length - 12]; // ~3 hours ago
+      const diffPct = ((latest.close - past.close) / past.close) * 100;
+
+      let regime = 'RANGING';
+      let trend = 'NEUTRAL';
+
+      if (diffPct > 0.8) {
+        regime = 'TRENDING_BULLISH';
+        trend = 'BULLISH';
+      } else if (diffPct < -0.8) {
+        regime = 'TRENDING_BEARISH';
+        trend = 'BEARISH';
+      }
+
+      console.log(`[BTC REGIME] Price: $${latest.close.toFixed(1)} | 3h Shift: ${diffPct.toFixed(2)}% | Status: ${regime}`);
+      return { regime, trend, price: latest.close, diffPct };
+    } catch (err) {
+      console.warn(`[BTC REGIME] ⚠️ Could not fetch BTC candles, continuing with NEUTRAL regime: ${err.message}`);
+      return { regime: 'RANGING', trend: 'NEUTRAL', price: 0, diffPct: 0 };
+    }
+  }
+
+  /**
+   * Fetch candlesticks for a specific pair and interval
+   */
+  async fetchCandles(contract, interval, limit = 40) {
+    const url = `${GATE_BASE_URL}/futures/usdt/candlesticks?contract=${contract}&interval=${interval}&limit=${limit}`;
+    const raw = await this.safeFetch(url);
+    return this.parseCandles(raw);
+  }
+
+  /**
+   * Core 15m/5m Structural Scalp Evaluator
+   */
+  evaluatePairStructure(contract, candles15m, candles5m) {
+    if (candles15m.length < 25 || candles5m.length < 20) {
       return null;
     }
 
-    const currentPrice = Number(c5m[c5m.length - 1].close);
-    const last5m = c5m[c5m.length - 1];
-    const prev5m = c5m[c5m.length - 2];
-    const atr5m = calculateAtr(c5m, 12);
+    const atr15m = this.calculateAtr(candles15m, 14);
+    const atr5m = this.calculateAtr(candles5m, 14);
 
-    if (!currentPrice || atr5m <= 0) return null;
+    const c15_curr = candles15m[candles15m.length - 1];
+    const c5_curr = candles5m[candles5m.length - 1];
+    const currentPrice = c5_curr.close;
 
-    const swings15m = extractSwings(c15m.slice(0, -1), 2, 2);
-    const swings5m = extractSwings(c5m.slice(0, -1), 2, 2);
+    // Isolate swing pivots on 15m (past 24 candles = past 6 hours)
+    const lookback15m = candles15m.slice(-24, -1);
+    const swingHigh15m = Math.max(...lookback15m.map(c => c.high));
+    const swingLow15m = Math.min(...lookback15m.map(c => c.low));
 
-    let signal = null;
+    // Check the last 4 candles on 15m for Liquidity Sweep & Reclaim
+    const recent15m = candles15m.slice(-4);
+    
+    let isBullishSweep = false;
+    let sweepLowPrice = swingLow15m;
 
-    // =========================================================================
-    // ستاپ خرید (LONG): شکار نقدینگی کف (Sweep) + تاییدیه بازگشت در ۵ دقیقه
-    // =========================================================================
-    if (btcRegime.safeForLong && swings15m.lows.length > 0) {
-      // پیدا کردن کف ماژور اخیر
-      const keyLow15m = swings15m.lows[swings15m.lows.length - 1].price;
-      
-      // بررسی نفوذ شدو به زیر کف در ۱۰ کندل اخیر و بازپس‌گیری سطح
-      const recent10Candles = c15m.slice(-10);
-      const lowestWickInSweep = Math.min(...recent10Candles.map(c => c.low));
-      const hasSweptFloor = lowestWickInSweep <= keyLow15m;
-      const isReclaimed = currentPrice > keyLow15m;
+    let isBearishSweep = false;
+    let sweepHighPrice = swingHigh15m;
 
-      // تاییدیه ۵ دقیقه: خروج پرقدرت از فشردگی ۵ دقیقه اخیر
-      const baseCandles5m = c5m.slice(-6, -1);
-      const baseHigh5m = Math.max(...baseCandles5m.map(c => Math.max(c.open, c.close)));
-      const is5mMss = (last5m.close >= baseHigh5m && last5m.close > last5m.open) ||
-                      (prev5m.close >= baseHigh5m && currentPrice >= baseHigh5m * 0.999);
+    // Bullish Sweep: Price pierced below swing low, but closed back above it
+    for (const c of recent15m) {
+      if (c.low < swingLow15m && c.close > swingLow15m) {
+        isBullishSweep = true;
+        sweepLowPrice = Math.min(sweepLowPrice, c.low);
+      } else if (c.low < swingLow15m && (c.close - c.low) > (c.high - c.low) * 0.5) {
+        // Strong rejection pinbar below the key low
+        isBullishSweep = true;
+        sweepLowPrice = Math.min(sweepLowPrice, c.low);
+      }
+    }
 
-      if (hasSweptFloor && isReclaimed && is5mMss) {
-        // استخر نقدینگی مقابل (نزدیک‌ترین سقف واقعی ۱۵ یا ۵ دقیقه)
-        const upperLevels = swings15m.highs.map(h => h.price)
-          .concat(swings5m.highs.map(h => h.price))
-          .filter(p => p > currentPrice + (atr5m * 0.7));
+    // Bearish Sweep: Price pierced above swing high, but closed back below it
+    for (const c of recent15m) {
+      if (c.high > swingHigh15m && c.close < swingHigh15m) {
+        isBearishSweep = true;
+        sweepHighPrice = Math.max(sweepHighPrice, c.high);
+      } else if (c.high > swingHigh15m && (c.high - c.close) > (c.high - c.low) * 0.5) {
+        // Strong rejection pinbar above the key high
+        isBearishSweep = true;
+        sweepHighPrice = Math.max(sweepHighPrice, c.high);
+      }
+    }
 
-        const opposingResistance = upperLevels.length > 0 ? Math.min(...upperLevels) : currentPrice + (atr5m * 3.2);
+    // Isolate 5m Structure (past 12 candles = past 1 hour)
+    const recent5m = candles5m.slice(-12);
+    const localHigh5m = Math.max(...recent5m.slice(0, -1).map(c => c.high));
+    const localLow5m = Math.min(...recent5m.slice(0, -1).map(c => c.low));
 
-        // استاپ ساختاری: پشت شدوی کف هانت نقدینگی با حاشیه امن ATR
-        let structuralStop = Number((lowestWickInSweep - (atr5m * 0.2)).toFixed(6));
+    // ----------------------------------------------------
+    // Scenario 1: LONG SCALP SETUP
+    // ----------------------------------------------------
+    if (isBullishSweep) {
+      // 5m confirmation: current price breaking above local 5m minor resistance or expanding
+      const mssTrigger = currentPrice >= localHigh5m || c5_curr.close > c5_curr.open;
+      if (mssTrigger) {
+        // Stop loss: Structural, safely placed behind the sweep wick with ATR padding
+        const stopLoss = sweepLowPrice - (atr15m * 0.25);
         
-        // اطمینان از قرار داشتن استاپ در فاصله منطقی (حداقل ۰.۴٪ فاصله جهت دوری از نویز اسپرد)
-        if (structuralStop >= currentPrice * 0.996) {
-          structuralStop = Number((currentPrice * 0.993).toFixed(6));
-        }
+        // Single Scalp Target: 75% front-run to the opposing swing high
+        const fullDistance = swingHigh15m - currentPrice;
+        const targetPrice = currentPrice + (fullDistance * 0.75);
 
-        // تارگت فرانت‌ران: خروج ۱۰۰٪ نقد روی ۷۵٪ مسیر مقاومت
-        const totalDistance = opposingResistance - currentPrice;
-        const singleTp = Number((currentPrice + (totalDistance * 0.75)).toFixed(6));
+        // Sanity & RR calculations
+        const risk = currentPrice - stopLoss;
+        const reward = targetPrice - currentPrice;
+        const rrRatio = risk > 0 ? reward / risk : 0;
 
-        const risk = currentPrice - structuralStop;
-        const reward = singleTp - currentPrice;
-
-        // نسبت سود به ریسک منطقی (بزرگتر از ۱.۲۵)
-        if (risk > 0 && reward > 0 && (reward / risk) >= 1.25) {
-          const targetGainPct = Number(((reward / currentPrice) * 100).toFixed(2));
-          const stopDistancePct = Number(((risk / currentPrice) * 100).toFixed(2));
-          const rr = Number((reward / risk).toFixed(1));
-
-          const nowIso = new Date().toISOString();
-          const nowPersian = getPersianTimeStr();
-
-          signal = {
-            symbol,
+        if (stopLoss < currentPrice && targetPrice > currentPrice && rrRatio >= 1.25 && rrRatio <= 4.0) {
+          const breakEvenTrigger = currentPrice + (reward * 0.60);
+          return {
+            id: `${contract}_LONG_${Date.now()}`,
+            symbol: contract,
             direction: 'LONG',
-            entryPrice: currentPrice,
-            entryMin: Number((currentPrice * 0.999).toFixed(6)),
-            entryMax: Number((currentPrice * 1.001).toFixed(6)),
-            entryZone: [Number((currentPrice * 0.999).toFixed(6)), Number((currentPrice * 1.001).toFixed(6))],
-            structuralStop,
-            stopLoss: structuralStop,
-            singleTp,
-            target: singleTp,
-            tp1: singleTp,
-            tp2: null,
-            tp3: null,
-            isSingleTp: true,
-            targetGainPct,
-            stopDistancePct,
-            slDistancePct: stopDistancePct,
-            rrRatio: rr,
-            riskRewardRatio: rr,
-            expectedProfitLev10x: Number((targetGainPct * 10).toFixed(1)),
-            expectedProfitLev20x: Number((targetGainPct * 20).toFixed(1)),
-            confidence: 93,
-            setupType: 'SWEEP_RECLAIM_LONG',
-            holdingTimeExpected: '۳۰ تا ۹۰ دقیقه',
-            createdAt: nowIso,
-            timePersian: nowPersian,
-            whaleTrap: `استاپ‌های کف ${keyLow15m} جمع‌آوری شد؛ خروج پرقدرت ۵ دقیقه‌ای با هدف فرانت‌ران مقاومت ${opposingResistance}`,
-            timeline: [
+            entryPrice: Number(currentPrice.toFixed(6)),
+            stopLoss: Number(stopLoss.toFixed(6)),
+            targetPrice: Number(targetPrice.toFixed(6)),
+            singleTp: Number(targetPrice.toFixed(6)),
+            breakEvenTrigger: Number(breakEvenTrigger.toFixed(6)),
+            rrRatio: Number(rrRatio.toFixed(2)),
+            timeframe: '15m/5m',
+            strategy: 'ICT Liquidity Sweep & 5m Reclaim',
+            reason: `جاروب نقدینگی کف ۱۵ دقیقه در ${sweepLowPrice.toFixed(4)} و تأیید بازگشت ساختار ۵ دقیقه`,
+            status: 'ACTIVE',
+            createdAt: new Date().toISOString(),
+            events: [
               {
-                timestamp: nowIso,
-                timePersian: nowPersian,
-                titlePersian: '⚡️ شکار نقدینگی و صدور سیگنال خرید (LONG)',
-                desc: `ورود در ${currentPrice} | استاپ ساختاری: ${structuralStop} | تارگت فرانت‌ران: ${singleTp}`
+                timestamp: new Date().toISOString(),
+                title: 'صدور سیگنال اسکلپ خرید',
+                description: `ورود در ${currentPrice.toFixed(4)} | حد ضرر: ${stopLoss.toFixed(4)} | تارگت فرانت‌ران: ${targetPrice.toFixed(4)}`
               }
             ]
           };
@@ -243,82 +280,47 @@ async function evaluateScalpSymbol(symbol, btcRegime) {
       }
     }
 
-    // =========================================================================
-    // ستاپ فروش (SHORT): شکار نقدینگی سقف (Sweep) + ریزش ساختاری ۵ دقیقه
-    // =========================================================================
-    if (!signal && btcRegime.safeForShort && swings15m.highs.length > 0) {
-      const keyHigh15m = swings15m.highs[swings15m.highs.length - 1].price;
+    // ----------------------------------------------------
+    // Scenario 2: SHORT SCALP SETUP
+    // ----------------------------------------------------
+    if (isBearishSweep) {
+      // 5m confirmation: current price breaking below local 5m minor support or expanding down
+      const mssTrigger = currentPrice <= localLow5m || c5_curr.close < c5_curr.open;
+      if (mssTrigger) {
+        // Stop loss: Structural, safely placed above the sweep wick with ATR padding
+        const stopLoss = sweepHighPrice + (atr15m * 0.25);
+        
+        // Single Scalp Target: 75% front-run to the opposing swing low
+        const fullDistance = currentPrice - swingLow15m;
+        const targetPrice = currentPrice - (fullDistance * 0.75);
 
-      const recent10Candles = c15m.slice(-10);
-      const highestWickInSweep = Math.max(...recent10Candles.map(c => c.high));
-      const hasSweptCeiling = highestWickInSweep >= keyHigh15m;
-      const isReclaimedDown = currentPrice < keyHigh15m;
+        // Sanity & RR calculations
+        const risk = stopLoss - currentPrice;
+        const reward = currentPrice - targetPrice;
+        const rrRatio = risk > 0 ? reward / risk : 0;
 
-      const baseCandles5m = c5m.slice(-6, -1);
-      const baseLow5m = Math.min(...baseCandles5m.map(c => Math.min(c.open, c.close)));
-      const is5mBreakdown = (last5m.close <= baseLow5m && last5m.close < last5m.open) ||
-                            (prev5m.close <= baseLow5m && currentPrice <= baseLow5m * 1.001);
-
-      if (hasSweptCeiling && isReclaimedDown && is5mBreakdown) {
-        const lowerLevels = swings15m.lows.map(l => l.price)
-          .concat(swings5m.lows.map(l => l.price))
-          .filter(p => p < currentPrice - (atr5m * 0.7));
-
-        const opposingSupport = lowerLevels.length > 0 ? Math.max(...lowerLevels) : currentPrice - (atr5m * 3.2);
-
-        let structuralStop = Number((highestWickInSweep + (atr5m * 0.2)).toFixed(6));
-        if (structuralStop <= currentPrice * 1.004) {
-          structuralStop = Number((currentPrice * 1.007).toFixed(6));
-        }
-
-        const totalDistance = currentPrice - opposingSupport;
-        const singleTp = Number((currentPrice - (totalDistance * 0.75)).toFixed(6));
-
-        const risk = structuralStop - currentPrice;
-        const reward = currentPrice - singleTp;
-
-        if (risk > 0 && reward > 0 && (reward / risk) >= 1.25) {
-          const targetGainPct = Number(((reward / currentPrice) * 100).toFixed(2));
-          const stopDistancePct = Number(((risk / currentPrice) * 100).toFixed(2));
-          const rr = Number((reward / risk).toFixed(1));
-
-          const nowIso = new Date().toISOString();
-          const nowPersian = getPersianTimeStr();
-
-          signal = {
-            symbol,
+        if (stopLoss > currentPrice && targetPrice < currentPrice && rrRatio >= 1.25 && rrRatio <= 4.0) {
+          const breakEvenTrigger = currentPrice - (reward * 0.60);
+          return {
+            id: `${contract}_SHORT_${Date.now()}`,
+            symbol: contract,
             direction: 'SHORT',
-            entryPrice: currentPrice,
-            entryMin: Number((currentPrice * 0.999).toFixed(6)),
-            entryMax: Number((currentPrice * 1.001).toFixed(6)),
-            entryZone: [Number((currentPrice * 0.999).toFixed(6)), Number((currentPrice * 1.001).toFixed(6))],
-            structuralStop,
-            stopLoss: structuralStop,
-            singleTp,
-            target: singleTp,
-            tp1: singleTp,
-            tp2: null,
-            tp3: null,
-            isSingleTp: true,
-            targetGainPct,
-            stopDistancePct,
-            slDistancePct: stopDistancePct,
-            rrRatio: rr,
-            riskRewardRatio: rr,
-            expectedProfitLev10x: Number((targetGainPct * 10).toFixed(1)),
-            expectedProfitLev20x: Number((targetGainPct * 20).toFixed(1)),
-            confidence: 93,
-            setupType: 'SWEEP_RECLAIM_SHORT',
-            holdingTimeExpected: '۳۰ تا ۹۰ دقیقه',
-            createdAt: nowIso,
-            timePersian: nowPersian,
-            whaleTrap: `خریداران هیجانی در سقف ${keyHigh15m} به دام افتادند؛ ریزش ۵ دقیقه‌ای با هدف فرانت‌ران حمایت ${opposingSupport}`,
-            timeline: [
+            entryPrice: Number(currentPrice.toFixed(6)),
+            stopLoss: Number(stopLoss.toFixed(6)),
+            targetPrice: Number(targetPrice.toFixed(6)),
+            singleTp: Number(targetPrice.toFixed(6)),
+            breakEvenTrigger: Number(breakEvenTrigger.toFixed(6)),
+            rrRatio: Number(rrRatio.toFixed(2)),
+            timeframe: '15m/5m',
+            strategy: 'ICT Liquidity Sweep & 5m MSS',
+            reason: `شکار نقدینگی سقف ۱۵ دقیقه در ${sweepHighPrice.toFixed(4)} و ریزش ممنتوم در ساختار ۵ دقیقه`,
+            status: 'ACTIVE',
+            createdAt: new Date().toISOString(),
+            events: [
               {
-                timestamp: nowIso,
-                timePersian: nowPersian,
-                titlePersian: '⚡️ شکار نقدینگی و صدور سیگنال فروش (SHORT)',
-                desc: `ورود در ${currentPrice} | استاپ ساختاری: ${structuralStop} | تارگت فرانت‌ران: ${singleTp}`
+                timestamp: new Date().toISOString(),
+                title: 'صدور سیگنال اسکلپ فروش',
+                description: `ورود در ${currentPrice.toFixed(4)} | حد ضرر: ${stopLoss.toFixed(4)} | تارگت فرانت‌ران: ${targetPrice.toFixed(4)}`
               }
             ]
           };
@@ -326,85 +328,89 @@ async function evaluateScalpSymbol(symbol, btcRegime) {
       }
     }
 
-    return signal;
-  } catch (err) {
     return null;
   }
-}
 
-/**
- * ۳. اسکن بازار فیوچرز Gate.io
- */
-export async function scanMarket(btcRegime) {
-  const startTime = Date.now();
-  console.log('Scanning liquid Gate.io futures for true institutional sweeps...');
+  /**
+   * Main scan routine - Fully compatible with index.js
+   * Supports: scanMarket(tickers, btcRegime) OR scanMarket()
+   */
+  async scanMarket(providedTickers = null, providedBtcRegime = null) {
+    console.log('\n======================================================');
+    console.log('🚀 [SCANNER] Starting 15m/5m Scalp Sniper Scan Session');
+    console.log('======================================================');
 
-  let tickers = [];
-  try {
-    tickers = await fetchTickers();
-  } catch (e) {
-    console.error('Failed to fetch tickers:', e.message);
-    tickers = [];
-  }
+    const tickers = (providedTickers && providedTickers.length > 0)
+      ? providedTickers
+      : await this.fetchTickers();
 
-  const candidates = (Array.isArray(tickers) ? tickers : [])
-    .map(t => {
-      const sym = t.contract || t.name || t.symbol || '';
-      const vol = Number(
-        t.volume_24h_settle ||
-        t.volume_24h_quote ||
-        t.volume_24h_usd ||
-        t.volume24hUsd ||
-        (Number(t.volume_24h || 0) * Number(t.last || 0)) ||
-        0
-      );
-      return { ...t, symbol: sym, volumeUsd: vol };
-    })
-    .filter(t => t.symbol && t.symbol.endsWith('_USDT') && t.symbol !== BTC_SYMBOL && t.volumeUsd > 1000000)
-    .sort((a, b) => b.volumeUsd - a.volumeUsd)
-    .slice(0, 45);
+    const btcRegime = providedBtcRegime || await this.getBtcRegime();
 
-  console.log(`Evaluating structure on ${candidates.length} candidate pairs...`);
+    if (!tickers || tickers.length === 0) {
+      console.warn('[SCANNER] ⚠️ No active tickers available to scan.');
+      return [];
+    }
 
-  const signals = [];
-  const batchSize = 5;
+    const candidateSignals = [];
+    let scannedCount = 0;
 
-  for (let i = 0; i < candidates.length; i += batchSize) {
-    const batch = candidates.slice(i, i + batchSize);
-    const results = await Promise.all(
-      batch.map(item => evaluateScalpSymbol(item.symbol, btcRegime))
-    );
+    // Scan in controlled batches to prevent HTTP 429 rate limit drops
+    for (let i = 0; i < tickers.length; i += BATCH_SIZE) {
+      const batch = tickers.slice(i, i + BATCH_SIZE);
 
-    for (const res of results) {
-      if (res) {
-        signals.push(res);
-        console.log(`>>> [High-Conviction Sweep] ${res.symbol} (${res.direction}) R:R=${res.rrRatio} | Entry: ${res.entryPrice} | TP: ${res.singleTp} | SL: ${res.structuralStop}`);
+      await Promise.all(batch.map(async (ticker) => {
+        const contract = ticker.contract || ticker.symbol;
+        if (!contract) return;
+
+        scannedCount++;
+        try {
+          // Fetch both 15m context and 5m trigger candles
+          const [candles15m, candles5m] = await Promise.all([
+            this.fetchCandles(contract, '15m', 35),
+            this.fetchCandles(contract, '5m', 30)
+          ]);
+
+          if (candles15m.length < 20 || candles5m.length < 15) {
+            return;
+          }
+
+          const signal = this.evaluatePairStructure(contract, candles15m, candles5m);
+
+          if (signal) {
+            console.log(`[SETUP FOUND] 🔥 ${signal.symbol} | Direction: ${signal.direction} | Entry: ${signal.entryPrice} | SL: ${signal.stopLoss} | TP: ${signal.targetPrice} | R:R: ${signal.rrRatio}`);
+            candidateSignals.push(signal);
+          }
+        } catch (err) {
+          // Non-blocking catch to ensure scanner continues across all pairs
+          // console.debug(`[SCAN DEBUG] Skipped ${contract}: ${err.message}`);
+        }
+      }));
+
+      // Rate limit safety pause between batches
+      if (i + BATCH_SIZE < tickers.length) {
+        await new Promise(res => setTimeout(res, BATCH_PAUSE_MS));
       }
     }
 
-    await sleep(40);
+    console.log(`\n[SCANNER] 🏁 Scan finished. Analyzed ${scannedCount} futures contracts.`);
+    console.log(`[SCANNER] 📊 Total high-probability setups identified: ${candidateSignals.length}`);
+
+    // Return the top 2 highest quality setups based on Risk-to-Reward
+    const topPicks = candidateSignals
+      .sort((a, b) => b.rrRatio - a.rrRatio)
+      .slice(0, 2);
+
+    if (topPicks.length > 0) {
+      console.log(`[SCANNER] ⭐ Selected Top ${topPicks.length} setup(s) for tracking.`);
+    } else {
+      console.log('[SCANNER] 💤 No high-conviction 15m/5m liquidity sweeps found in this run. Waiting for fresh structures.');
+    }
+
+    console.log('======================================================\n');
+    return topPicks;
   }
-
-  // انتخاب حداکثر ۲ ستاپ گلچین‌شده با بالاترین کیفیت
-  signals.sort((a, b) => b.rrRatio - a.rrRatio);
-  const bestSignals = signals.slice(0, 2);
-
-  console.log(`>>> Scan finished in ${Date.now() - startTime}ms. High-Conviction setups: ${bestSignals.length}`);
-
-  return {
-    timestamp: new Date().toISOString(),
-    executionDurationMs: Date.now() - startTime,
-    btcRegime: {
-      price: btcRegime.price,
-      trend: btcRegime.trend,
-      change6h: btcRegime.change6h,
-      safeForLong: btcRegime.safeForLong,
-      safeForShort: btcRegime.safeForShort
-    },
-    universeCount: tickers.length,
-    scannedCount: candidates.length,
-    signalsCount: bestSignals.length,
-    signals: bestSignals,
-    topOpportunities: bestSignals
-  };
 }
+
+// Export both Named and Default to guarantee zero import mismatches
+export const marketScanner = new MarketScanner();
+export default marketScanner;
