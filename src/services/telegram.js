@@ -1,7 +1,7 @@
 /**
  * src/services/telegram.js
  * 
- * سرویس تلگرام اسکالپ اسنایپر مجهز به کش ضد اسپم و کلاینت بومی Node.js fetch
+ * سرویس اطلاع‌رسانی تلگرام با شیلد ضد اسپم و کلاینت بومی Node.js fetch
  */
 
 import fs from 'fs';
@@ -10,7 +10,6 @@ import path from 'path';
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
-// مسیر کش جهت جلوگیری از ارسال پیام‌های تکراری
 const CACHE_FILE = path.resolve(process.cwd(), 'data', 'telegram-sent-cache.json');
 
 function loadSentCache() {
@@ -33,9 +32,6 @@ function saveSentCache(cache) {
 
 const sentCache = loadSentCache();
 
-/**
- * بررسی عدم ارسال تکراری یک پیام در ۶ ساعت اخیر
- */
 function isDuplicateAlert(cacheKey) {
   const now = Date.now();
   const SIX_HOURS = 6 * 60 * 60 * 1000;
@@ -43,7 +39,7 @@ function isDuplicateAlert(cacheKey) {
   if (sentCache[cacheKey]) {
     const sentTime = sentCache[cacheKey];
     if (now - sentTime < SIX_HOURS) {
-      return true; // پیام قبلاً ارسال شده
+      return true;
     }
   }
 
@@ -52,9 +48,6 @@ function isDuplicateAlert(cacheKey) {
   return false;
 }
 
-/**
- * ارسال پیام مستقیم به تلگرام با استفاده از fetch بومی
- */
 export async function sendTelegramMessage(text, options = {}) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
     console.log('[Telegram Local Mock]:\n', text);
@@ -93,9 +86,6 @@ export async function sendTelegramMessage(text, options = {}) {
   }
 }
 
-/**
- * ارسال سیگنال جدید اسکالپ
- */
 export async function sendSignalAlert(sig) {
   if (!sig) return false;
   const cacheKey = `SIGNAL_${sig.symbol}_${sig.direction}_${sig.createdAt || Date.now()}`;
@@ -130,9 +120,6 @@ export async function sendSignalAlert(sig) {
   return await sendTelegramMessage(text);
 }
 
-/**
- * ارسال هشدارهای تغییر وضعیت پوزیشن (تارگت، استاپ، ریسک‌فری)
- */
 export async function sendTrackerUpdateAlert(update) {
   if (!update || !update.signal) return false;
 
@@ -175,9 +162,6 @@ ${color} ${title}
   return await sendTelegramMessage(text);
 }
 
-/**
- * ارسال گزارش عملکرد روزانه
- */
 export async function sendDailyReport(report) {
   if (!report) return false;
   const cacheKey = `DAILY_REPORT_${report.date || new Date().toISOString().split('T')[0]}`;
@@ -200,56 +184,23 @@ export async function sendDailyReport(report) {
   return await sendTelegramMessage(text);
 }
 
-/**
- * کلاس یکپارچه TelegramService جهت سازگاری با نمونه‌سازی (new TelegramService) و متدهای مستقیم
- */
 export class TelegramService {
   constructor(options = {}) {
     this.botToken = options.botToken || TELEGRAM_BOT_TOKEN;
     this.chatId = options.chatId || TELEGRAM_CHAT_ID;
   }
 
-  async sendMessage(text, options) {
-    return sendTelegramMessage(text, options);
-  }
+  async sendMessage(text, options) { return sendTelegramMessage(text, options); }
+  async sendTelegramMessage(text, options) { return sendTelegramMessage(text, options); }
+  async sendSignalAlert(sig) { return sendSignalAlert(sig); }
+  async sendSignal(sig) { return sendSignalAlert(sig); }
+  async broadcastSignal(sig) { return sendSignalAlert(sig); }
+  async sendTrackerUpdateAlert(update) { return sendTrackerUpdateAlert(update); }
+  async sendDailyReport(report) { return sendDailyReport(report); }
+  async sendDailyPerformanceReport(report) { return sendDailyReport(report); }
+  async sendStatusMessage(msg) { return sendTelegramMessage(msg); }
+  async sendPeriodicStatusMessage(msg) { return sendTelegramMessage(msg); }
 
-  async sendTelegramMessage(text, options) {
-    return sendTelegramMessage(text, options);
-  }
-
-  async sendSignalAlert(sig) {
-    return sendSignalAlert(sig);
-  }
-
-  async sendSignal(sig) {
-    return sendSignalAlert(sig);
-  }
-
-  async broadcastSignal(sig) {
-    return sendSignalAlert(sig);
-  }
-
-  async sendTrackerUpdateAlert(update) {
-    return sendTrackerUpdateAlert(update);
-  }
-
-  async sendDailyReport(report) {
-    return sendDailyReport(report);
-  }
-
-  async sendDailyPerformanceReport(report) {
-    return sendDailyReport(report);
-  }
-
-  async sendStatusMessage(msg) {
-    return sendTelegramMessage(msg);
-  }
-
-  async sendPeriodicStatusMessage(msg) {
-    return sendTelegramMessage(msg);
-  }
-
-  // متدهای ایستا (Static) جهت فراخوانی مستقیم بدون new
   static async sendMessage(text, options) { return sendTelegramMessage(text, options); }
   static async sendTelegramMessage(text, options) { return sendTelegramMessage(text, options); }
   static async sendSignalAlert(sig) { return sendSignalAlert(sig); }
