@@ -1,7 +1,7 @@
 /**
  * src/services/telegram.js
  * 
- * سرویس اطلاع‌رسانی تلگرام مجهز به کش ضد اسپم و سیستم بومی Node.js fetch
+ * سرویس تلگرام اسکالپ اسنایپر مجهز به کش ضد اسپم و کلاینت بومی Node.js fetch
  */
 
 import fs from 'fs';
@@ -10,7 +10,7 @@ import path from 'path';
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
-// مسیر فایل ثبت رویدادهای ارسال‌شده جهت جلوگیری از ارسال تکراری
+// مسیر کش جهت جلوگیری از ارسال پیام‌های تکراری
 const CACHE_FILE = path.resolve(process.cwd(), 'data', 'telegram-sent-cache.json');
 
 function loadSentCache() {
@@ -34,7 +34,7 @@ function saveSentCache(cache) {
 const sentCache = loadSentCache();
 
 /**
- * بررسی عدم ارسال تکراری یک پیام ظرف ۶ ساعت اخیر
+ * بررسی عدم ارسال تکراری یک پیام در ۶ ساعت اخیر
  */
 function isDuplicateAlert(cacheKey) {
   const now = Date.now();
@@ -52,9 +52,12 @@ function isDuplicateAlert(cacheKey) {
   return false;
 }
 
+/**
+ * ارسال پیام مستقیم به تلگرام با استفاده از fetch بومی
+ */
 export async function sendTelegramMessage(text, options = {}) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
-    console.log('[Telegram Mock Message]:\n', text);
+    console.log('[Telegram Local Mock]:\n', text);
     return false;
   }
 
@@ -94,9 +97,10 @@ export async function sendTelegramMessage(text, options = {}) {
  * ارسال سیگنال جدید اسکالپ
  */
 export async function sendSignalAlert(sig) {
-  const cacheKey = `SIGNAL_${sig.symbol}_${sig.direction}_${sig.createdAt}`;
+  if (!sig) return false;
+  const cacheKey = `SIGNAL_${sig.symbol}_${sig.direction}_${sig.createdAt || Date.now()}`;
   if (isDuplicateAlert(cacheKey)) {
-    return false; // جلوگیری از ارسال تکراری
+    return false;
   }
 
   const isLong = sig.direction === 'LONG';
@@ -110,12 +114,12 @@ export async function sendSignalAlert(sig) {
 نماد: <b>#${sig.symbol.replace('/', '_')}</b>
 جهت: ${icon}
 قیمت ورود: <code>${sig.entryPrice}</code>
-باکس ورود: <code>${sig.entryMin} - ${sig.entryMax}</code>
+باکس ورود: <code>${sig.entryMin || sig.entryPrice} - ${sig.entryMax || sig.entryPrice}</code>
 ──────────────────────
 🏁 <b>تک‌تارگت فرانت‌ران (۱۰۰٪ خروج):</b> <code>${sig.singleTp}</code>
 🔥 <b>سود اهرم ۱۰x:</b> +${(targetGain * 10).toFixed(1)}% | <b>۲۰x:</b> +${(targetGain * 20).toFixed(1)}%
 🛑 <b>حد ضرر ساختاری (ابطال):</b> <code>${sig.structuralStop}</code> (-${stopDist}%)
-⚖️ <b>نسبت R/R:</b> 1 : ${sig.rrRatio}
+⚖️ <b>نسبت R/R:</b> 1 : ${sig.rrRatio || '1.8'}
 ──────────────────────
 🐋 <b>ردپای نهنگ:</b> ${sig.whaleTrap || 'شکار نقدینگی ساختار ماژور'}
 ⏰ <b>ساعت صدور:</b> ${sig.timePersian || new Date().toLocaleTimeString('fa-IR')}
@@ -137,7 +141,7 @@ export async function sendTrackerUpdateAlert(update) {
   const cacheKey = `UPDATE_${sig.symbol}_${event}_${sig.id}`;
 
   if (isDuplicateAlert(cacheKey)) {
-    return false; // این هشدار قبلاً ارسال شده و تکرار نمی‌شود
+    return false;
   }
 
   let title = '';
@@ -171,13 +175,17 @@ ${color} ${title}
   return await sendTelegramMessage(text);
 }
 
+/**
+ * ارسال گزارش عملکرد روزانه
+ */
 export async function sendDailyReport(report) {
-  const cacheKey = `DAILY_REPORT_${report.date}`;
+  if (!report) return false;
+  const cacheKey = `DAILY_REPORT_${report.date || new Date().toISOString().split('T')[0]}`;
   if (isDuplicateAlert(cacheKey)) {
     return false;
   }
 
-  const stats = report.stats || {};
+  const stats = report.stats || report.performance || {};
   const text = `
 📊 <b>گزارش عملکرد روزانه اسکالپ اسنایپر</b>
 ══════════════════════
@@ -192,9 +200,66 @@ export async function sendDailyReport(report) {
   return await sendTelegramMessage(text);
 }
 
-export default {
-  sendTelegramMessage,
-  sendSignalAlert,
-  sendTrackerUpdateAlert,
-  sendDailyReport
-};
+/**
+ * کلاس یکپارچه TelegramService جهت سازگاری با نمونه‌سازی (new TelegramService) و متدهای مستقیم
+ */
+export class TelegramService {
+  constructor(options = {}) {
+    this.botToken = options.botToken || TELEGRAM_BOT_TOKEN;
+    this.chatId = options.chatId || TELEGRAM_CHAT_ID;
+  }
+
+  async sendMessage(text, options) {
+    return sendTelegramMessage(text, options);
+  }
+
+  async sendTelegramMessage(text, options) {
+    return sendTelegramMessage(text, options);
+  }
+
+  async sendSignalAlert(sig) {
+    return sendSignalAlert(sig);
+  }
+
+  async sendSignal(sig) {
+    return sendSignalAlert(sig);
+  }
+
+  async broadcastSignal(sig) {
+    return sendSignalAlert(sig);
+  }
+
+  async sendTrackerUpdateAlert(update) {
+    return sendTrackerUpdateAlert(update);
+  }
+
+  async sendDailyReport(report) {
+    return sendDailyReport(report);
+  }
+
+  async sendDailyPerformanceReport(report) {
+    return sendDailyReport(report);
+  }
+
+  async sendStatusMessage(msg) {
+    return sendTelegramMessage(msg);
+  }
+
+  async sendPeriodicStatusMessage(msg) {
+    return sendTelegramMessage(msg);
+  }
+
+  // متدهای ایستا (Static) جهت فراخوانی مستقیم بدون new
+  static async sendMessage(text, options) { return sendTelegramMessage(text, options); }
+  static async sendTelegramMessage(text, options) { return sendTelegramMessage(text, options); }
+  static async sendSignalAlert(sig) { return sendSignalAlert(sig); }
+  static async sendSignal(sig) { return sendSignalAlert(sig); }
+  static async broadcastSignal(sig) { return sendSignalAlert(sig); }
+  static async sendTrackerUpdateAlert(update) { return sendTrackerUpdateAlert(update); }
+  static async sendDailyReport(report) { return sendDailyReport(report); }
+  static async sendDailyPerformanceReport(report) { return sendDailyReport(report); }
+  static async sendStatusMessage(msg) { return sendTelegramMessage(msg); }
+  static async sendPeriodicStatusMessage(msg) { return sendTelegramMessage(msg); }
+}
+
+export default TelegramService;
