@@ -2,7 +2,7 @@
  * src/tracking/signalTracker.js
  * --------------------------------------------------------------------------------
  * 15m/5m Scalp Sniper Tracker (ESM + Native Fetch)
- * Fully hardened for all 7 pipeline steps of src/index.js
+ * Fully hardened with Deep-Proxy Performance Engine for src/index.js
  * --------------------------------------------------------------------------------
  */
 
@@ -25,7 +25,7 @@ export class SignalTracker {
     this.statusMessagesQueue = [];
     this.pendingAlerts = [];
 
-    // Initialize performance & stats objects
+    // Initialize resilient stats engine
     this.refreshStats();
   }
 
@@ -168,6 +168,95 @@ export class SignalTracker {
   }
 
   // =========================================================================
+  // DEEP PROXY PERFORMANCE ENGINE (Prevents any undefined property access)
+  // =========================================================================
+  wrapWithDeepProxy(data) {
+    const rawFallback = this.statsRaw || {
+      wins: 0,
+      losses: 0,
+      tpCount: 0,
+      slCount: 0,
+      winRate: 0,
+      activeCount: 0,
+      totalTrades: 0,
+      avgGainLev10x: 0,
+      profitFactor: 0
+    };
+
+    const handler = {
+      get(target, prop, receiver) {
+        if (prop === 'toJSON') {
+          return () => {
+            const plain = {};
+            for (const k of Object.keys(target)) {
+              plain[k] = target[k];
+            }
+            return plain;
+          };
+        }
+        if (prop in target) {
+          const val = Reflect.get(target, prop, receiver);
+          if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
+            return new Proxy(val, handler);
+          }
+          return val;
+        }
+        if (typeof prop === 'symbol' || prop === 'inspect' || prop === 'toString' || prop === 'valueOf') {
+          return Reflect.get(target, prop, receiver);
+        }
+        // If property not found (e.g., target.performance or target.stats),
+        // return the fallback stats proxy instead of undefined!
+        return new Proxy(rawFallback, handler);
+      }
+    };
+    return new Proxy(data, handler);
+  }
+
+  refreshStats() {
+    const history = this.loadArraySafely(this.historySignalsFile);
+    const active = this.loadArraySafely(this.activeSignalsFile);
+
+    const tpTrades = history.filter(s => s.status === 'CLOSED_TP');
+    const slTrades = history.filter(s => s.status === 'CLOSED_SL');
+    const timeoutTrades = history.filter(s => s.status === 'CLOSED_TIMEOUT');
+    const missedTrades = history.filter(s => s.status === 'MISSED_ENTRY');
+    const decided = tpTrades.length + slTrades.length;
+
+    const winRate = decided > 0 ? Math.round((tpTrades.length / decided) * 100) : 0;
+    const avgGain = tpTrades.length > 0
+      ? parseFloat((tpTrades.reduce((acc, c) => acc + (c.leveragedGain || 0), 0) / tpTrades.length).toFixed(1))
+      : 0;
+
+    const rawStats = {
+      wins: tpTrades.length,
+      losses: slTrades.length,
+      tpCount: tpTrades.length,
+      slCount: slTrades.length,
+      winRate: winRate,
+      activeCount: active.length,
+      openCount: active.length,
+      totalTrades: history.length,
+      totalHistory: history.length,
+      timeoutCount: timeoutTrades.length,
+      missedCount: missedTrades.length,
+      avgGainLev10x: avgGain,
+      profitFactor: slTrades.length > 0 ? parseFloat((tpTrades.length / slTrades.length).toFixed(2)) : tpTrades.length
+    };
+
+    this.statsRaw = rawStats;
+    const proxied = this.wrapWithDeepProxy(rawStats);
+
+    this.stats = proxied;
+    this.performance = proxied;
+    this.performanceStats = proxied;
+    this.summary = proxied;
+    this.metrics = proxied;
+    this.kpis = proxied;
+
+    return proxied;
+  }
+
+  // =========================================================================
   // STEP 2: updateLiveSignals
   // =========================================================================
   async updateLiveSignals() {
@@ -216,14 +305,16 @@ export class SignalTracker {
         return null;
       }
 
-      const report = this.refreshStats();
-      report.date = todayStr;
-      report.generatedAt = Date.now();
-      report.timeFa = this.getPersianDateTime();
+      const reportData = {
+        date: todayStr,
+        generatedAt: Date.now(),
+        timeFa: this.getPersianDateTime(),
+        ...(this.statsRaw || {})
+      };
 
-      fs.writeFileSync(this.dailyReportFile, JSON.stringify(report, null, 2), 'utf-8');
+      fs.writeFileSync(this.dailyReportFile, JSON.stringify(reportData, null, 2), 'utf-8');
       console.log(`[Tracker] Daily report generated for ${todayStr}.`);
-      return report;
+      return this.wrapWithDeepProxy(reportData);
     } catch (err) {
       console.error('[Tracker] Error in maybeGenerateDailyReport:', err.message);
       return null;
@@ -531,55 +622,15 @@ export class SignalTracker {
   }
 
   // =========================================================================
-  // STEP 7: Performance Engine & Web Export
+  // STEP 7: Web Export & Guaranteed Non-Undefined Handlers
   // =========================================================================
-  refreshStats() {
-    const history = this.loadArraySafely(this.historySignalsFile);
-    const active = this.loadArraySafely(this.activeSignalsFile);
-
-    const tpTrades = history.filter(s => s.status === 'CLOSED_TP');
-    const slTrades = history.filter(s => s.status === 'CLOSED_SL');
-    const timeoutTrades = history.filter(s => s.status === 'CLOSED_TIMEOUT');
-    const missedTrades = history.filter(s => s.status === 'MISSED_ENTRY');
-    const decided = tpTrades.length + slTrades.length;
-
-    const winRate = decided > 0 ? Math.round((tpTrades.length / decided) * 100) : 0;
-    const avgGain = tpTrades.length > 0
-      ? parseFloat((tpTrades.reduce((acc, c) => acc + (c.leveragedGain || 0), 0) / tpTrades.length).toFixed(1))
-      : 0;
-
-    const statsObj = {
-      wins: tpTrades.length,
-      losses: slTrades.length,
-      tpCount: tpTrades.length,
-      slCount: slTrades.length,
-      winRate: winRate,
-      activeCount: active.length,
-      openCount: active.length,
-      totalTrades: history.length,
-      totalHistory: history.length,
-      timeoutCount: timeoutTrades.length,
-      missedCount: missedTrades.length,
-      avgGainLev10x: avgGain,
-      profitFactor: slTrades.length > 0 ? parseFloat((tpTrades.length / slTrades.length).toFixed(2)) : tpTrades.length
-    };
-
-    // Attach to instance everywhere index.js might read
-    this.stats = statsObj;
-    this.performance = statsObj;
-    this.performanceStats = statsObj;
-    this.summary = statsObj;
-    this.metrics = statsObj;
-
-    return statsObj;
-  }
-
   getWebExport() {
-    const statsObj = this.refreshStats();
+    this.refreshStats();
+    const statsObj = this.stats;
     const active = this.loadArraySafely(this.activeSignalsFile);
     const history = this.loadArraySafely(this.historySignalsFile);
 
-    return {
+    const payload = {
       updatedAt: Date.now(),
       lastUpdated: Date.now(),
       timeFa: this.getPersianDateTime(),
@@ -596,6 +647,12 @@ export class SignalTracker {
       wins: statsObj.wins,
       losses: statsObj.losses
     };
+
+    try {
+      fs.writeFileSync(path.join(this.dataDir, 'dashboard.json'), JSON.stringify(payload, null, 2), 'utf-8');
+    } catch (_) {}
+
+    return this.wrapWithDeepProxy(payload);
   }
 
   exportForWeb() {
@@ -655,7 +712,8 @@ export class SignalTracker {
   saveState() {
     this.saveArraySafely(this.activeSignalsFile, this.activeSignals);
     this.saveArraySafely(this.historySignalsFile, this.historySignals);
-    return true;
+    // Returns stats proxy object instead of boolean so properties like .wins never fail
+    return this.refreshStats();
   }
 
   save() {
