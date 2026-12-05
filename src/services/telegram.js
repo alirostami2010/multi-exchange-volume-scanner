@@ -2,6 +2,7 @@
  * src/services/telegram.js
  * --------------------------------------------------------------------------------
  * Scalp Sniper Telegram Notification Engine (ESM + Native Fetch)
+ * Fully compatible with src/index.js pipeline
  * --------------------------------------------------------------------------------
  */
 
@@ -46,12 +47,46 @@ export class TelegramService {
         console.error(`[Telegram] API error: ${errData.description || res.statusText}`);
         return false;
       }
-
       return true;
     } catch (err) {
-      const errMsg = err.message || 'Unknown error';
-      console.error(`[Telegram] Error sending alert: ${errMsg}`);
+      console.error(`[Telegram] Error sending alert: ${err.message}`);
       return false;
+    }
+  }
+
+  /**
+   * CRITICAL METHOD called by src/index.js line 52:
+   * await telegram.sendTrackerUpdateAlert(update);
+   */
+  async sendTrackerUpdateAlert(update) {
+    if (!update) return false;
+
+    // Direct signal or wrapped update object
+    const sig = update.signal || update;
+    const type = update.type || sig.status;
+
+    switch (type) {
+      case 'CLOSED_TP':
+        return this.sendScalpTpAlert(sig);
+      case 'CLOSED_SL':
+        return this.sendScalpSlAlert(sig);
+      case 'ENTRY_FILLED':
+        return this.sendScalpEntryAlert(sig);
+      case 'BTC_ADVERSE_SUSPENSION':
+        return this.sendBtcSuspensionAlert(sig, update.btcState);
+      case 'WHALE_POWER_CONFIRMED':
+        return this.sendWhalePowerAlert(sig, update.btcState);
+      case 'MISSED_ENTRY':
+        return this.sendMissedEntryAlert(sig);
+      case 'CLOSED_TIMEOUT':
+        return this.sendScalpTimeoutAlert(sig);
+      default:
+        // Generic status update
+        if (update.title && update.description) {
+          const clean = (sig.symbol || '').replace('_', '/');
+          return this.sendMessage(`🔔 <b>#${clean}</b>: ${update.title}\n${update.description}`);
+        }
+        return false;
     }
   }
 
@@ -66,33 +101,32 @@ export class TelegramService {
       `⚡️ <b>شکار نقدینگی اسکالپ ۱۵/۵ دقیقه</b>`,
       `━━━━━━━━━━━━━━━━━━━━`,
       `🔹 <b>نماد:</b> #${cleanSymbol}`,
-      `🔹 <b>جهت معامله:</b> ${directionIcon} <b>${directionTitle}</b>`,
-      `🔹 <b>تایم‌فریم تحلیل/ماشه:</b> ۱۵ دقیقه / ۵ دقیقه`,
+      `🔹 <b>جهت:</b> ${directionIcon} <b>${directionTitle}</b>`,
+      `🔹 <b>تایم‌فریم تحلیل/ماشه:</b> ۱۵دقیقه / ۵دقیقه`,
       `🔹 <b>اهرم پیشنهادی:</b> 10x الی 20x`,
       ``,
       `🎯 <b>باکس ورود دقیق:</b>`,
       `<code>${signal.entryMin}</code> الی <code>${signal.entryMax}</code>`,
       ``,
       `🏁 <b>تارگت تک‌مرحله‌ای (خروج ۱۰۰٪ نقدینگی):</b>`,
-      `<code>${signal.singleTp}</code> (+${signal.targetGainPercent}% حرکت خالص)`,
+      `<code>${signal.singleTp}</code> (+${signal.targetGainPercent}% خالص)`,
       `💰 <i>سود اهرمی معادل:</i> <b>+${(signal.targetGainPercent * 10).toFixed(1)}%</b> تا <b>+${(signal.targetGainPercent * 20).toFixed(1)}%</b>`,
       `📌 <i>نکته: تارگت دقیقاً در ۷۵٪ مسیر مقاومت/حمایت جهت فرانت‌ران قرار گرفته است.</i>`,
       ``,
       `🛑 <b>حد ضرر ساختاری (ابطال قاطع):</b>`,
       `<code>${signal.sl}</code> (-${signal.slPercent}%)`,
-      `⚠️ <i>شکست این قیمت یعنی ابطال ساختار متراکم ۵ دقیقه؛ بدون کوچک‌ترین امیدواهی خارج شوید.</i>`,
+      `⚠️ <i>شکست این قیمت یعنی ابطال ساختار ۵ دقیقه؛ بدون کوچک‌ترین امیدواهی خارج شوید.</i>`,
       ``,
-      `⚖️ <b>نسبت ریوارد به ریسک (R/R):</b> <code>${signal.rrRatio}</code>`,
-      `📊 <b>شاخص جریان نقدینگی:</b> <code>${signal.whaleVolume}</code> USDT`,
+      `⚖️ <b>نسبت R/R:</b> <code>${signal.rrRatio}</code>`,
+      `📊 <b>شاخص نقدینگی:</b> <code>${signal.whaleVolume}</code> USDT`,
       `⏰ <b>زمان صدور:</b> ${signal.timeFa}`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `🛡 <i>وضعیت کندل ۵ دقیقه بیت‌کوین به صورت زنده رصد می‌شود.</i>`
+      `🛡 <i>کندل‌های ۵ دقیقه بیت‌کوین به صورت زنده پایش می‌شوند.</i>`
     ].join('\n');
 
     return this.sendMessage(msg);
   }
 
-  // Alias for backward compatibility
   async sendSignal(signal) {
     return this.sendScalpSignal(signal);
   }
@@ -112,7 +146,7 @@ export class TelegramService {
       `🔹 <b>استاپ ابطال ساختار:</b> <code>${signal.sl}</code>`,
       `⏰ <b>زمان ورود:</b> ${signal.filledTimeFa || 'لحظاتی قبل'}`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `💡 <b>استراتژی خروج:</b> به محض لمس تارگت، ۱۰۰٪ معامله به تتر تبدیل می‌شود. هیچ طمعی برای موج‌های بعدی مجاز نیست.`
+      `💡 <b>استراتژی خروج:</b> به محض لمس تارگت، ۱۰۰٪ معامله به تتر نقد می‌شود.`
     ].join('\n');
 
     return this.sendMessage(msg);
@@ -130,12 +164,12 @@ export class TelegramService {
       `━━━━━━━━━━━━━━━━━━━━`,
       `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
       `🔹 <b>نرخ خروج نهایی:</b> <code>${signal.exitPrice}</code>`,
-      `📈 <b>حرکت اسپات:</b> <b>+${pnl}%</b>`,
+      `📈 <b>حرکت خالص اسپات:</b> <b>+${pnl}%</b>`,
       `🔥 <b>سود اهرم 10x:</b> <code>+${lev10x}%</code>`,
       `🚀 <b>سود اهرم 20x:</b> <code>+${lev20x}%</code>`,
       `⏰ <b>زمان خروج:</b> ${signal.closedTimeFa || 'لحظاتی قبل'}`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `✅ <i>پرونده این اسکالپ به طور کامل بسته شد. سود در امن‌ترین جای ممکن (کیف پول نقد) قرار گرفت.</i>`
+      `✅ <i>پرونده این اسکالپ با موفقیت بسته شد. سود به طور کامل در کیف پول نقد شد.</i>`
     ].join('\n');
 
     return this.sendMessage(msg);
@@ -151,12 +185,12 @@ export class TelegramService {
       `🛑 <b>حد ضرر ساختاری فعال شد (ابطال تحلیل)</b>`,
       `━━━━━━━━━━━━━━━━━━━━`,
       `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔹 <b>نرخ خروج انضباطی:</b> <code>${signal.exitPrice}</code>`,
-      `📉 <b>ضرر خالص اسپات:</b> <code>${pnl}%</code>`,
+      `🔹 <b>نرخ خروج:</b> <code>${signal.exitPrice}</code>`,
+      `📉 <b>ضرر اسپات:</b> <code>${pnl}%</code>`,
       `🔻 <b>افت اهرم 10x:</b> <code>${lev10x}%</code>`,
       `⏰ <b>زمان ابطال:</b> ${signal.closedTimeFa || 'لحظاتی قبل'}`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `🛡 <i>پایبندی به استاپ انضباطی، راز بقای اسکالپر در لوریج بالاست. سرمایه اصلی برای شکار ستاپ بعدی حفظ شد.</i>`
+      `🛡 <i>پایبندی به استاپ انضباطی، مانع از بین رفتن حساب شد. سرمایه برای شکار بعدی حفظ گردید.</i>`
     ].join('\n');
 
     return this.sendMessage(msg);
@@ -168,15 +202,14 @@ export class TelegramService {
     const btcChange = btcState?.changePercent || 0;
 
     const msg = [
-      `⚠️ <b>هشدار تعلیق اسکالپ (حرکت متخاصم بیت‌کوین)</b>`,
+      `⚠️ <b>هشدار تعلیق اسکالپ (حرکت تند مخالف در بیت‌کوین)</b>`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد تحت نظر:</b> #${cleanSymbol} (${signal.type})`,
-      `🔻 <b>رفتار ۵ دقیقه بیت‌کوین:</b> <code>${btcChange}%</code> شتاب مخالف`,
+      `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
+      `🔻 <b>تغییر ۵ دقیقه BTC:</b> <code>${btcChange}%</code>`,
       `━━━━━━━━━━━━━━━━━━━━`,
       `🚨 <b>دستورالعمل اضطراری:</b>`,
-      `۱. استاپ را فوراً به نقطه ورود (<b>Break-Even</b>) منتقل کنید.`,
-      `۲. در صورت مشاهده ضعف در بوک اوردر، بدون تعارف در سود جزئی یا سر‌به‌سر نقد شوید.`,
-      `۳. همبستگی بازار ممکن است تارگت را با تاخیر مواجه کند.`
+      `۱. استاپ را به نقطه ورود (<b>Break-Even</b>) منتقل کنید.`,
+      `۲. در صورت ضعف در تابلوی معاملات، با سود جزئی یا سر‌به‌سر نقد شوید.`
     ].join('\n');
 
     return this.sendMessage(msg);
@@ -188,13 +221,13 @@ export class TelegramService {
     const btcChange = btcState?.changePercent || 0;
 
     const msg = [
-      `💪 <b>تایید قدرت نهنگ (استقلال از نوسان بیت‌کوین)</b>`,
+      `💪 <b>تایید قدرت نهنگ (استقلال از بیت‌کوین)</b>`,
       `━━━━━━━━━━━━━━━━━━━━`,
       `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔹 <b>وضعیت بیت‌کوین:</b> <code>${btcChange}%</code> (ضعیف / راکد)`,
-      `🔹 <b>ساختار نماد:</b> خریداران ۵ دقیقه با قدرت کف را حفظ کرده‌اند.`,
+      `🔹 <b>وضعیت BTC:</b> <code>${btcChange}%</code> (ضعیف / راکد)`,
+      `🔹 <b>ساختار نماد:</b> خریداران ۵ دقیقه با قدرت کف را نگه داشته‌اند.`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `💎 <i>احتمال اصابت مستقیم تارگت فرانت‌ران بسیار بالا ارزیابی می‌شود. پوزیشن با آرامش تا تارگت همراهی می‌گردد.</i>`
+      `💎 <i>احتمال اصابت مستقیم تارگت فرانت‌ران بالاست. با آرامش همراهی کنید.</i>`
     ].join('\n');
 
     return this.sendMessage(msg);
@@ -208,10 +241,10 @@ export class TelegramService {
       `🚫 <b>فرار قیمت به تارگت بدون ورود (Missed Entry)</b>`,
       `━━━━━━━━━━━━━━━━━━━━`,
       `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔹 <b>محدوده ورود اعلام‌شده:</b> <code>${signal.entryMin}</code> - <code>${signal.entryMax}</code>`,
-      `🔹 <b>تارگت هدف:</b> <code>${signal.singleTp}</code>`,
+      `🔹 <b>باکس ورود:</b> <code>${signal.entryMin}</code> - <code>${signal.entryMax}</code>`,
+      `🔹 <b>تارگت:</b> <code>${signal.singleTp}</code>`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `⛔️ <i>قیمت بدون دادن پولبک لازم، مستقیماً به تارگت رسید. سیگنال لغو شد تا از ورود احساسی (FOMO) در نوک حرکت جلوگیری شود.</i>`
+      `⛔️ <i>قیمت بدون پولبک مستقیماً به تارگت رسید. سیگنال لغو شد تا از ورود هیجانی جلوگیری شود.</i>`
     ].join('\n');
 
     return this.sendMessage(msg);
@@ -223,15 +256,25 @@ export class TelegramService {
     const pnl = signal.pnlPercent || 0;
 
     const msg = [
-      `⏳ <b>پایان مهلت زمانی اسکالپ (Scalp Timeout)</b>`,
+      `⏳ <b>پایان مهلت زمانی اسکالپ (۳ ساعت رکود)</b>`,
       `━━━━━━━━━━━━━━━━━━━━`,
       `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
       `🔹 <b>نرخ خروج:</b> <code>${signal.exitPrice}</code> (${pnl >= 0 ? '+' : ''}${pnl}%)`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `⏱ <i>معامله به دلیل رکود بیش از حد (۱۸۰ دقیقه) بسته شد تا مارجین آزاد و در ستاپ پرشتاب بعدی به کار گرفته شود.</i>`
+      `⏱ <i>معامله به دلیل رکود بسته شد تا مارجین آزاد شود.</i>`
     ].join('\n');
 
     return this.sendMessage(msg);
+  }
+
+  async sendDailyReport(report) {
+    if (!report) return false;
+    return this.sendMessage(`📊 <b>گزارش عملکرد دوره‌ای</b>\n${JSON.stringify(report, null, 2)}`);
+  }
+
+  async sendStatusMessage(msg) {
+    if (!msg) return false;
+    return this.sendMessage(`📡 <b>پیام سامانه:</b>\n${msg}`);
   }
 }
 
