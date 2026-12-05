@@ -1,7 +1,7 @@
 /**
  * src/services/telegram.js
  * Scalp Sniper Telegram Service
- * - Handles sendNewSignalAlert and sendScanSummary for index.js pipeline
+ * - Handles sendNewSignalAlert, sendScanSummary, and sendDailyReport
  * - HTML Entity safe formatting
  * - Deduplication cache to prevent repeated notifications
  */
@@ -115,7 +115,6 @@ export class TelegramService {
     return success;
   }
 
-  // Alias to ensure src/index.js line compatibility
   async sendNewSignalAlert(signal) {
     return this.sendSignalAlert(signal);
   }
@@ -123,8 +122,6 @@ export class TelegramService {
   async sendScanSummary(...args) {
     const payload = args[0] || {};
     const count = Array.isArray(payload) ? payload.length : (payload.count || payload.candidates?.length || payload.setups?.length || 0);
-    
-    // Only send summary if setups were found to keep channel quiet and free of noise
     if (count === 0) return true;
 
     const msg = [
@@ -133,6 +130,29 @@ export class TelegramService {
       `🎯 ستاپ‌های شناسایی‌شده با عیار بالا: <b>${count}</b>`,
       `💡 تمام موقعیت‌ها با حد ضرر ساختاری و تارگت تک‌مرحله‌ای در ترکر ثبت شدند.`,
       `⏱ زمان اسکن: ${new Date().toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran' })}`
+    ].join('\n');
+
+    return await this.sendMessage(msg);
+  }
+
+  async sendDailyReport(report = {}) {
+    const wins = report.wins ?? report.stats?.wins ?? 0;
+    const losses = report.losses ?? report.stats?.losses ?? 0;
+    const total = report.totalTrades ?? report.totalSignals ?? (wins + losses);
+    const winRate = report.winRate ?? (total > 0 ? ((wins / total) * 100).toFixed(1) : 0);
+    const pnl = report.pnl ?? report.totalPnL ?? 0;
+
+    const msg = [
+      `📊 <b>گزارش عملکرد روزانه اسکلپر هوشمند (۲۴ ساعته)</b>`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `🎯 <b>کل معاملات پردازش‌شده:</b> ${total}`,
+      `✅ <b>معاملات موفق (TP):</b> ${wins}`,
+      `🛑 <b>معاملات ناموفق (SL):</b> ${losses}`,
+      `📈 <b>نرخ برد (Win Rate):</b> ${winRate}%`,
+      `💰 <b>تراز بازدهی تخمینی:</b> ${pnl >= 0 ? '+' : ''}${pnl}R`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `💎 <i>سیستم با استراتژی نقدینگی ۱۵ دقیقه و تارگت تک‌مرحله‌ای در حال رصد بازار است.</i>`,
+      `⏱️ <b>زمان گزارش:</b> ${new Date().toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran' })}`
     ].join('\n');
 
     return await this.sendMessage(msg);
@@ -150,10 +170,6 @@ export class TelegramService {
     ].join('\n');
 
     return await this.sendMessage(msg);
-  }
-
-  async maybeGenerateDailyReport() {
-    return null;
   }
 }
 
