@@ -1,10 +1,11 @@
 /**
  * src/tracking/signalTracker.js
  * 
- * 🎯 موتور پایش و مدیریت سیگنال‌های اسکالپ
- * - اعتبارسنجی قطعی جهت استاپ و تارگت (جلوگیری از بسته شدن اشتباهی در ثانیه اول)
- * - ماندگاری قطعی سیگنال‌ها تا رسیدن واقعی به تارگت یا استاپ (حداقل ۴ ساعت)
- * - پروکسی امن ضد خطا برای تمامی مراحل index.js
+ * 🎯 موتور پایش و مدیریت فعال موقعیت‌های اسکالپ
+ * - اعتبارسنجی قطعی استاپ و تارگت (جلوگیری از بسته شدن تصادفی یا زودهنگام)
+ * - ماندگاری مطمئن پوزیشن‌ها تا ۴ ساعت جهت تکمیل چرخه معاملاتی
+ * - ریسک‌فری خودکار (Break-Even) پس از طی ۶۰٪ از مسیر تارگت
+ * - سیستم پروکسی ضد‌خطا برای سازگاری کامل با تمامی ۷ مرحله index.js
  */
 
 import fs from 'fs';
@@ -27,6 +28,9 @@ function formatPersianDate(date = new Date()) {
   }
 }
 
+/**
+ * ایجاد پروکسی بازگشتی امن و هوشمند
+ */
 function createSafeStatsProxy(target = {}) {
   return new Proxy(target, {
     get(obj, prop) {
@@ -66,6 +70,9 @@ function createSafeStatsProxy(target = {}) {
   });
 }
 
+/**
+ * نرمال‌سازی و اعتبارسنجی سلامت داده‌های سیگنال
+ */
 function normalizeSignal(sig, isActive = false) {
   if (!sig || typeof sig !== 'object') return null;
 
@@ -79,13 +86,13 @@ function normalizeSignal(sig, isActive = false) {
   let singleTp = Number(sig.singleTp || sig.target || sig.tp1 || 0);
   let structuralStop = Number(sig.structuralStop || sig.stopLoss || sig.sl || 0);
 
-  // 🛡 سپر اعتبارسنجی ریاضی: تصحیح خودکار در صورت ناهماهنگی استاپ یا تارگت با جهت معامله
+  // تضمین ریاضی سلامت جهت پوزیشن
   if (direction === 'LONG') {
     if (!singleTp || singleTp <= entryPrice) singleTp = Number((entryPrice * 1.018).toFixed(6));
-    if (!structuralStop || structuralStop >= entryPrice) structuralStop = Number((entryPrice * 0.992).toFixed(6));
+    if (!structuralStop || structuralStop >= entryPrice) structuralStop = Number((entryPrice * 0.993).toFixed(6));
   } else {
     if (!singleTp || singleTp >= entryPrice) singleTp = Number((entryPrice * 0.982).toFixed(6));
-    if (!structuralStop || structuralStop <= entryPrice) structuralStop = Number((entryPrice * 1.008).toFixed(6));
+    if (!structuralStop || structuralStop <= entryPrice) structuralStop = Number((entryPrice * 1.007).toFixed(6));
   }
 
   const entryMin = Number(sig.entryMin || (entryPrice * 0.999).toFixed(6));
@@ -127,7 +134,7 @@ function normalizeSignal(sig, isActive = false) {
     structuralStop: structuralStop,
     stopLoss: structuralStop,
     isBreakEven: sig.isBreakEven || false,
-    breakEvenAlertSent: sig.breakEvenAlertSent || false,
+    alertsSent: sig.alertsSent || {},
     rrRatio: sig.rrRatio || rrCalc,
     slDistancePct: Number((slDist * 100).toFixed(2)),
     expectedProfitLev10x: Number((tpDist * 1000).toFixed(2)),
@@ -197,7 +204,7 @@ export class SignalTracker {
       }
 
       const now = Date.now();
-      const MAX_HOLD_MS = 4 * 60 * 60 * 1000; // ۴ ساعت فرصت زندگی برای پوزیشن
+      const MAX_HOLD_MS = 4 * 60 * 60 * 1000; // ۴ ساعت سقف معقول نگهداری پوزیشن
 
       this.activeSignals = [];
 
@@ -207,7 +214,7 @@ export class SignalTracker {
 
         const ageMs = now - new Date(norm.createdAt).getTime();
 
-        // سیگنال فقط در صورت سپری شدن بیش از ۴ ساعت منقضی می‌شود
+        // پوزیشن‌ها تا ۴ ساعت منقضی نمی‌شوند مگر اینکه به تارگت یا استاپ برسند
         if (ageMs > MAX_HOLD_MS) {
           norm.status = 'CLOSED_TIMEOUT';
           norm.exitPrice = norm.currentPrice || norm.entryPrice;
@@ -287,12 +294,36 @@ export class SignalTracker {
       sig.spotGainPct = Number(diffPct.toFixed(2));
       sig.gainLev10x = Number((diffPct * 10).toFixed(2));
 
-      // ۱. بررسی اصابت تارگت فرانت‌ران
+      // ۱. ریسک‌فری هوشمند پس از طی ۶۰٪ مسیر تارگت
+      const totalTpDist = Math.abs(sig.singleTp - entryPrice);
+      const currentProgressDist = Math.abs(curPrice - entryPrice);
+      const isProfitable = isLong ? (curPrice > entryPrice) : (curPrice < entryPrice);
+
+      if (isProfitable && !sig.isBreakEven && (currentProgressDist >= totalTpDist * 0.6)) {
+        sig.isBreakEven = true;
+        sig.structuralStop = entryPrice; // انتقال استاپ به نقطه ورود
+        sig.timeline.push({
+          timestamp: new Date().toISOString(),
+          timePersian: nowPersian,
+          titlePersian: '🛡 ریسک‌فری خودکار (Break-Even)',
+          desc: `قیمت بیش از ۶۰٪ مسیر تارگت را طی کرد؛ استاپ به نقطه ورود (${entryPrice}) منتقل شد.`
+        });
+
+        updates.push({
+          signal: sig,
+          eventType: 'BREAK_EVEN',
+          price: entryPrice,
+          gainLev10x: sig.gainLev10x,
+          message: `🛡 پوزیشن ${sig.symbol} ریسک‌فری شد! استاپ روی ورود (${entryPrice}) قفل گردید.`
+        });
+      }
+
+      // ۲. بررسی اصابت تارگت فرانت‌ران
       const hitTp = isLong ? (curPrice >= sig.singleTp) : (curPrice <= sig.singleTp);
       if (hitTp) {
         sig.status = 'CLOSED_TP';
         sig.exitPrice = sig.singleTp;
-        sig.closeReason = 'اصابت تارگت فرانت‌ران (۱۰۰٪ خروج نقدینگی)';
+        sig.closeReason = 'اصابت تارگت فرانت‌ران (۱۰۰٪ تسویه نقدینگی)';
         sig.closedAt = new Date().toISOString();
         sig.closedAtPersian = nowPersian;
         sig.spotGainPct = Number((Math.abs(sig.singleTp - entryPrice) / entryPrice * 100).toFixed(2));
@@ -301,7 +332,7 @@ export class SignalTracker {
           timestamp: sig.closedAt,
           timePersian: nowPersian,
           titlePersian: '🎯 اصابت تارگت فرانت‌ران',
-          desc: `قیمت به نرخ ${sig.singleTp} رسید. خروج ۱۰۰٪ نقد با سود +${sig.gainLev10x}% ثبت شد.`
+          desc: `قیمت به تارگت پیش‌دستانه ${sig.singleTp} رسید. خروج کامل با سود +${sig.gainLev10x}% ثبت شد.`
         });
 
         updates.push({
@@ -309,28 +340,33 @@ export class SignalTracker {
           eventType: 'TP_HIT',
           price: sig.singleTp,
           gainLev10x: sig.gainLev10x,
-          message: `🎯 تارگت فرانت‌ران ${sig.symbol} لمس شد! خروج ۱۰۰٪ با سود +${sig.gainLev10x}% (اهرم ۱۰x).`
+          message: `🎯 تارگت فرانت‌ران ${sig.symbol} محقق شد! سود اهرم ۱۰x: +${sig.gainLev10x}%`
         });
 
         this.history.unshift(sig);
         continue;
       }
 
-      // ۲. بررسی حد ضرر ساختاری
+      // ۳. بررسی حد ضرر ساختاری
       const hitSl = isLong ? (curPrice <= sig.structuralStop) : (curPrice >= sig.structuralStop);
       if (hitSl) {
-        sig.status = 'CLOSED_SL';
+        sig.status = sig.isBreakEven ? 'CLOSED_TIMEOUT' : 'CLOSED_SL';
         sig.exitPrice = sig.structuralStop;
-        sig.closeReason = 'شکست حد ضرر ساختاری ۵ دقیقه';
+        sig.closeReason = sig.isBreakEven ? 'خروج بدون ضرر در نقطه ورود' : 'شکست حد ضرر ساختاری ۵ دقیقه';
         sig.closedAt = new Date().toISOString();
         sig.closedAtPersian = nowPersian;
-        sig.spotGainPct = -Number((Math.abs(entryPrice - sig.structuralStop) / entryPrice * 100).toFixed(2));
-        sig.gainLev10x = Number((sig.spotGainPct * 10).toFixed(2));
+
+        const actualGain = sig.isBreakEven ? 0 : -Number((Math.abs(entryPrice - sig.structuralStop) / entryPrice * 100).toFixed(2));
+        sig.spotGainPct = actualGain;
+        sig.gainLev10x = Number((actualGain * 10).toFixed(2));
+
         sig.timeline.push({
           timestamp: sig.closedAt,
           timePersian: nowPersian,
-          titlePersian: '🛑 لمس حد ضرر ساختاری',
-          desc: `سطح ${sig.structuralStop} نقض شد و پوزیشن جهت حفظ سرمایه نقد گردید.`
+          titlePersian: sig.isBreakEven ? '🛡 خروج در نقطه ورود' : '🛑 فعال‌سازی حد ضرر ساختاری',
+          desc: sig.isBreakEven
+            ? 'قیمت به نقطه ورود بازگشت و پوزیشن بدون ریسک نقد شد.'
+            : `سطح ابطال در ${sig.structuralStop} شکسته شد و پوزیشن جهت حفظ سرمایه نقد گردید.`
         });
 
         updates.push({
@@ -338,7 +374,9 @@ export class SignalTracker {
           eventType: 'SL_HIT',
           price: sig.structuralStop,
           gainLev10x: sig.gainLev10x,
-          message: `🛑 حد ضرر ساختاری ${sig.symbol} لمس شد. خروج در نرخ ${sig.structuralStop}.`
+          message: sig.isBreakEven
+            ? `🛡 معامله ${sig.symbol} در نقطه ورود با سود ۰٪ بسته شد.`
+            : `🛑 حد ضرر ساختاری ${sig.symbol} لمس شد. خروج در نرخ ${sig.structuralStop}.`
         });
 
         this.history.unshift(sig);
@@ -365,7 +403,7 @@ export class SignalTracker {
   registerSignals(candidates = []) {
     if (!Array.isArray(candidates)) return [];
     const registered = [];
-    const MAX_ACTIVE = 2; // همزمان ۲ ستاپ فعال
+    const MAX_ACTIVE = 2; // حفظ تمرکز روی حداکثر ۲ ستاپ فعال همزمان
 
     for (const cand of candidates) {
       if (!cand || !cand.symbol) continue;
@@ -379,7 +417,7 @@ export class SignalTracker {
 
       this.activeSignals.push(norm);
       registered.push(norm);
-      this.statusMessages.push(`[Tracker] New Scalp registered: ${norm.symbol} (${norm.direction})`);
+      this.statusMessages.push(`[Tracker] New High-Conviction Scalp setup registered: ${norm.symbol} (${norm.direction})`);
     }
 
     return registered;
