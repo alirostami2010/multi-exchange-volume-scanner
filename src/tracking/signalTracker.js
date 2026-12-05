@@ -2,7 +2,7 @@
  * src/tracking/signalTracker.js
  * --------------------------------------------------------------------------------
  * 15m/5m Scalp Sniper Tracker (ESM + Native Fetch)
- * Fully compatible with src/index.js pipeline
+ * Fully hardened for all 7 steps of src/index.js pipeline
  * --------------------------------------------------------------------------------
  */
 
@@ -15,6 +15,7 @@ export class SignalTracker {
     this.dataDir = path.join(process.cwd(), 'data');
     this.activeSignalsFile = path.join(this.dataDir, 'active-signals.json');
     this.historySignalsFile = path.join(this.dataDir, 'signal-history.json');
+    this.dailyReportFile = path.join(this.dataDir, 'last-daily-report.json');
 
     this.gateFuturesBase = 'https://api.gateio.ws/api/v4/futures/usdt';
     this.ensureDirectoryExists(this.dataDir);
@@ -164,24 +165,17 @@ export class SignalTracker {
   }
 
   // =========================================================================
-  // Methods required by src/index.js
+  // STEP 2: updateLiveSignals
   // =========================================================================
-
-  /**
-   * Called by index.js in Step 2:
-   * const liveUpdates = await tracker.updateLiveSignals();
-   * for (const update of liveUpdates) { ... }
-   */
   async updateLiveSignals() {
     this.pendingAlerts = [];
     await this.trackActiveSignals();
     return this.pendingAlerts;
   }
 
-  /**
-   * Called by index.js in Step 3:
-   * const statusMessages = tracker.consumeStatusMessages();
-   */
+  // =========================================================================
+  // STEP 3: consumeStatusMessages
+  // =========================================================================
   consumeStatusMessages() {
     const messages = [...this.statusMessagesQueue];
     this.statusMessagesQueue = [];
@@ -192,6 +186,72 @@ export class SignalTracker {
     if (msg) this.statusMessagesQueue.push(msg);
   }
 
+  // =========================================================================
+  // STEP 4: maybeGenerateDailyReport (The Missing Method)
+  // =========================================================================
+  async maybeGenerateDailyReport() {
+    try {
+      const now = new Date();
+      const todayStr = now.toISOString().slice(0, 10); // YYYY-MM-DD
+      const currentHour = now.getUTCHours();
+
+      let lastReport = {};
+      if (fs.existsSync(this.dailyReportFile)) {
+        try {
+          const raw = fs.readFileSync(this.dailyReportFile, 'utf-8').trim();
+          lastReport = raw ? JSON.parse(raw) : {};
+        } catch {
+          lastReport = {};
+        }
+      }
+
+      // Check if report was already sent today
+      if (lastReport && lastReport.date === todayStr) {
+        return null;
+      }
+
+      // Daily report triggers once per day at 00:00 UTC (or if never generated)
+      if (currentHour !== 0 && lastReport.date) {
+        return null;
+      }
+
+      const history = this.loadArraySafely(this.historySignalsFile);
+      const tpTrades = history.filter(s => s.status === 'CLOSED_TP');
+      const slTrades = history.filter(s => s.status === 'CLOSED_SL');
+      const timeoutTrades = history.filter(s => s.status === 'CLOSED_TIMEOUT');
+      const missedTrades = history.filter(s => s.status === 'MISSED_ENTRY');
+      const decided = tpTrades.length + slTrades.length;
+      const winRate = decided > 0 ? Math.round((tpTrades.length / decided) * 100) : 0;
+      const avgGain = tpTrades.length > 0
+        ? (tpTrades.reduce((acc, c) => acc + (c.leveragedGain || 0), 0) / tpTrades.length).toFixed(1)
+        : '0.0';
+
+      const report = {
+        date: todayStr,
+        generatedAt: Date.now(),
+        timeFa: this.getPersianDateTime(),
+        activeCount: this.activeSignals.length,
+        totalTrades: history.length,
+        tpCount: tpTrades.length,
+        slCount: slTrades.length,
+        timeoutCount: timeoutTrades.length,
+        missedCount: missedTrades.length,
+        winRate,
+        avgGainLev10x: avgGain
+      };
+
+      fs.writeFileSync(this.dailyReportFile, JSON.stringify(report, null, 2), 'utf-8');
+      console.log(`[Tracker] Daily report generated for ${todayStr}.`);
+      return report;
+    } catch (err) {
+      console.error('[Tracker] Error in maybeGenerateDailyReport:', err.message);
+      return null;
+    }
+  }
+
+  // =========================================================================
+  // CORE SCALP SNIPER TRACKING LOGIC
+  // =========================================================================
   async trackActiveSignals() {
     const activeSignals = this.loadArraySafely(this.activeSignalsFile);
     if (activeSignals.length === 0) {
@@ -308,7 +368,7 @@ export class SignalTracker {
       const pnlPercent = parseFloat(rawPriceChange.toFixed(2));
       const leveragedGain10x = parseFloat((pnlPercent * 10).toFixed(1));
 
-      // A) TP HIT
+      // A) SINGLE TP HIT
       const isTpHit = isLong ? currentPrice >= signal.singleTp : currentPrice <= signal.singleTp;
       if (isTpHit) {
         signal.status = 'CLOSED_TP';
@@ -320,7 +380,7 @@ export class SignalTracker {
 
         const evt = this.addTimelineEvent(signal, 'TARGET_REACHED',
           'اصابت تارگت و خروج ۱۰۰٪ نقدینگی',
-          `تارگت ${currentPrice} لمس شد (+${pnlPercent}% اسپات، +${leveragedGain10x}% با 10x).`,
+          `تارگت ${currentPrice} لمس شد (+${pnlPercent}% خالص، +${leveragedGain10x}% با 10x).`,
           { exitPrice: currentPrice, pnlPercent });
 
         this.pendingAlerts.push({
@@ -367,7 +427,7 @@ export class SignalTracker {
         signal.suspensionWarned = true;
         const evt = this.addTimelineEvent(signal, 'BTC_ADVERSE_SUSPENSION',
           'هشدار تعلیق: حرکت مخالف بیت‌کوین',
-          `بیت‌کوین ${btc5mState.changePercent}% مخالف. استاپ را به Break-Even منتقل کنید.`,
+          `بیت‌کوین ${btc5mState.changePercent}% مخالف شد. استاپ به Break-Even منتقل شود.`,
           { btcChange: btc5mState.changePercent, currentPrice });
 
         this.pendingAlerts.push({
@@ -437,19 +497,22 @@ export class SignalTracker {
     return updatedActiveList;
   }
 
+  // =========================================================================
+  // STEPS 5, 6, 7 & GENERAL PIPELINE HELPERS
+  // =========================================================================
   async addNewSignal(newSignal) {
     const activeSignals = this.loadArraySafely(this.activeSignalsFile);
     const exists = activeSignals.some(
       s => s.symbol === newSignal.symbol && ['PENDING_ENTRY', 'ACTIVE', 'SUSPENDED'].includes(s.status)
     );
     if (exists) {
-      console.log(`[Tracker] Duplicate signal for ${newSignal.symbol}. Skipping.`);
+      console.log(`[Tracker] Duplicate setup for ${newSignal.symbol}. Skipping.`);
       return false;
     }
     activeSignals.push(newSignal);
     this.saveArraySafely(this.activeSignalsFile, activeSignals);
     this.activeSignals = activeSignals;
-    console.log(`[Tracker] New signal added: ${newSignal.symbol} (${newSignal.type})`);
+    console.log(`[Tracker] New scalp setup registered: ${newSignal.symbol} (${newSignal.type})`);
     return true;
   }
 
@@ -461,12 +524,40 @@ export class SignalTracker {
     return this.addNewSignal(signalData);
   }
 
+  hasActiveSignal(symbol) {
+    return this.activeSignals.some(
+      s => s.symbol === symbol && ['PENDING_ENTRY', 'ACTIVE', 'SUSPENDED'].includes(s.status)
+    );
+  }
+
+  isSignalActive(symbol) {
+    return this.hasActiveSignal(symbol);
+  }
+
+  canOpenNewSignal() {
+    return this.activeSignals.length < 5;
+  }
+
   getActiveSignals() {
     return this.activeSignals;
   }
 
   getHistory() {
     return this.historySignals;
+  }
+
+  getHistorySignals() {
+    return this.historySignals;
+  }
+
+  saveState() {
+    this.saveArraySafely(this.activeSignalsFile, this.activeSignals);
+    this.saveArraySafely(this.historySignalsFile, this.historySignals);
+    return true;
+  }
+
+  save() {
+    return this.saveState();
   }
 
   getSummary() {
@@ -481,6 +572,10 @@ export class SignalTracker {
       slCount,
       winRate: decided > 0 ? Math.round((tpCount / decided) * 100) : 0
     };
+  }
+
+  getStats() {
+    return this.getSummary();
   }
 }
 
