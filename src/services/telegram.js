@@ -1,15 +1,9 @@
 /**
  * src/services/telegram.js
  * --------------------------------------------------------------------------------
- * Scalp Sniper Telegram Notification Engine (ESM Standard)
- * - Formats single-TP front-run setups (100% cash out)
- * - Structural 5m Invalidation SL alerts
- * - Live BTC Adverse Suspension & Whale Strength alerts
- * - Missed entry & timeout warnings
+ * Scalp Sniper Telegram Notification Engine (ESM + Native Fetch)
  * --------------------------------------------------------------------------------
  */
-
-import axios from 'axios';
 
 export class TelegramService {
   constructor() {
@@ -30,19 +24,32 @@ export class TelegramService {
     }
 
     try {
-      await axios.post(
-        `${this.apiBase}/sendMessage`,
-        {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+
+      const res = await fetch(`${this.apiBase}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           chat_id: this.chatId,
           text: htmlText,
           parse_mode: 'HTML',
           disable_web_page_preview: true
-        },
-        { timeout: 9000 }
-      );
+        }),
+        signal: controller.signal
+      });
+
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        console.error(`[Telegram] API error: ${errData.description || res.statusText}`);
+        return false;
+      }
+
       return true;
     } catch (err) {
-      const errMsg = err.response?.data?.description || err.message;
+      const errMsg = err.message || 'Unknown error';
       console.error(`[Telegram] Error sending alert: ${errMsg}`);
       return false;
     }
@@ -111,7 +118,7 @@ export class TelegramService {
     return this.sendMessage(msg);
   }
 
-  // 3. Scalp Single TP Hit Alert (100% Cash Out)
+  // 3. Scalp Single TP Hit Alert
   async sendScalpTpAlert(signal) {
     const cleanSymbol = signal.symbol.replace('_', '/');
     const pnl = signal.pnlPercent || 0;
@@ -134,7 +141,7 @@ export class TelegramService {
     return this.sendMessage(msg);
   }
 
-  // 4. Strict Structural Stop Loss Hit Alert
+  // 4. Strict Structural SL Hit Alert
   async sendScalpSlAlert(signal) {
     const cleanSymbol = signal.symbol.replace('_', '/');
     const pnl = signal.pnlPercent || 0;
@@ -193,7 +200,7 @@ export class TelegramService {
     return this.sendMessage(msg);
   }
 
-  // 7. Missed Entry Alert (Runaway to TP)
+  // 7. Missed Entry Alert
   async sendMissedEntryAlert(signal) {
     const cleanSymbol = signal.symbol.replace('_', '/');
 
