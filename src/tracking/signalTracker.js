@@ -545,8 +545,35 @@ export class SignalTracker {
   }
 
   // =========================================================================
-  // STEP 7 & ADDITIONAL UTILITIES
+  // STEP 7: getWebExport (The Missing Method) & Final Lifecycle
   // =========================================================================
+  getWebExport() {
+    const summary = this.getSummary();
+    const active = this.loadArraySafely(this.activeSignalsFile);
+    const history = this.loadArraySafely(this.historySignalsFile);
+
+    return {
+      updatedAt: Date.now(),
+      lastUpdated: Date.now(),
+      timeFa: this.getPersianDateTime(),
+      activeSignals: active,
+      historySignals: history,
+      active: active,
+      history: history,
+      stats: summary,
+      summary: summary,
+      kpis: summary
+    };
+  }
+
+  exportForWeb() {
+    return this.getWebExport();
+  }
+
+  getDashboardData() {
+    return this.getWebExport();
+  }
+
   hasActiveSignal(symbol) {
     return this.activeSignals.some(
       s => s.symbol === symbol && ['PENDING_ENTRY', 'ACTIVE', 'SUSPENDED'].includes(s.status)
@@ -585,6 +612,14 @@ export class SignalTracker {
 
   persist() {
     return this.saveState();
+  }
+
+  cleanup() {
+    return true;
+  }
+
+  finish() {
+    return true;
   }
 
   getSummary() {
