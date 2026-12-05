@@ -24,6 +24,9 @@ export class SignalTracker {
     this.historySignals = this.loadArraySafely(this.historySignalsFile);
     this.statusMessagesQueue = [];
     this.pendingAlerts = [];
+
+    // Initialize performance & stats objects
+    this.refreshStats();
   }
 
   ensureDirectoryExists(dir) {
@@ -213,30 +216,10 @@ export class SignalTracker {
         return null;
       }
 
-      const history = this.loadArraySafely(this.historySignalsFile);
-      const tpTrades = history.filter(s => s.status === 'CLOSED_TP');
-      const slTrades = history.filter(s => s.status === 'CLOSED_SL');
-      const timeoutTrades = history.filter(s => s.status === 'CLOSED_TIMEOUT');
-      const missedTrades = history.filter(s => s.status === 'MISSED_ENTRY');
-      const decided = tpTrades.length + slTrades.length;
-      const winRate = decided > 0 ? Math.round((tpTrades.length / decided) * 100) : 0;
-      const avgGain = tpTrades.length > 0
-        ? (tpTrades.reduce((acc, c) => acc + (c.leveragedGain || 0), 0) / tpTrades.length).toFixed(1)
-        : '0.0';
-
-      const report = {
-        date: todayStr,
-        generatedAt: Date.now(),
-        timeFa: this.getPersianDateTime(),
-        activeCount: this.activeSignals.length,
-        totalTrades: history.length,
-        tpCount: tpTrades.length,
-        slCount: slTrades.length,
-        timeoutCount: timeoutTrades.length,
-        missedCount: missedTrades.length,
-        winRate,
-        avgGainLev10x: avgGain
-      };
+      const report = this.refreshStats();
+      report.date = todayStr;
+      report.generatedAt = Date.now();
+      report.timeFa = this.getPersianDateTime();
 
       fs.writeFileSync(this.dailyReportFile, JSON.stringify(report, null, 2), 'utf-8');
       console.log(`[Tracker] Daily report generated for ${todayStr}.`);
@@ -292,6 +275,7 @@ export class SignalTracker {
     activeSignals.push(newSignal);
     this.saveArraySafely(this.activeSignalsFile, activeSignals);
     this.activeSignals = activeSignals;
+    this.refreshStats();
     console.log(`[Tracker] New scalp setup registered: ${newSignal.symbol} (${newSignal.type})`);
     return true;
   }
@@ -304,6 +288,7 @@ export class SignalTracker {
     if (activeSignals.length === 0) {
       console.log('[Tracker] No active scalp signals in tracking queue.');
       this.activeSignals = [];
+      this.refreshStats();
       return [];
     }
 
@@ -539,16 +524,58 @@ export class SignalTracker {
     this.historySignals = historySignals;
     this.saveArraySafely(this.activeSignalsFile, updatedActiveList);
     this.saveArraySafely(this.historySignalsFile, historySignals.slice(0, 150));
+    this.refreshStats();
     console.log(`[Tracker] Cycle finished. ${updatedActiveList.length} signals remain active.`);
 
     return updatedActiveList;
   }
 
   // =========================================================================
-  // STEP 7: getWebExport (The Missing Method) & Final Lifecycle
+  // STEP 7: Performance Engine & Web Export
   // =========================================================================
+  refreshStats() {
+    const history = this.loadArraySafely(this.historySignalsFile);
+    const active = this.loadArraySafely(this.activeSignalsFile);
+
+    const tpTrades = history.filter(s => s.status === 'CLOSED_TP');
+    const slTrades = history.filter(s => s.status === 'CLOSED_SL');
+    const timeoutTrades = history.filter(s => s.status === 'CLOSED_TIMEOUT');
+    const missedTrades = history.filter(s => s.status === 'MISSED_ENTRY');
+    const decided = tpTrades.length + slTrades.length;
+
+    const winRate = decided > 0 ? Math.round((tpTrades.length / decided) * 100) : 0;
+    const avgGain = tpTrades.length > 0
+      ? parseFloat((tpTrades.reduce((acc, c) => acc + (c.leveragedGain || 0), 0) / tpTrades.length).toFixed(1))
+      : 0;
+
+    const statsObj = {
+      wins: tpTrades.length,
+      losses: slTrades.length,
+      tpCount: tpTrades.length,
+      slCount: slTrades.length,
+      winRate: winRate,
+      activeCount: active.length,
+      openCount: active.length,
+      totalTrades: history.length,
+      totalHistory: history.length,
+      timeoutCount: timeoutTrades.length,
+      missedCount: missedTrades.length,
+      avgGainLev10x: avgGain,
+      profitFactor: slTrades.length > 0 ? parseFloat((tpTrades.length / slTrades.length).toFixed(2)) : tpTrades.length
+    };
+
+    // Attach to instance everywhere index.js might read
+    this.stats = statsObj;
+    this.performance = statsObj;
+    this.performanceStats = statsObj;
+    this.summary = statsObj;
+    this.metrics = statsObj;
+
+    return statsObj;
+  }
+
   getWebExport() {
-    const summary = this.getSummary();
+    const statsObj = this.refreshStats();
     const active = this.loadArraySafely(this.activeSignalsFile);
     const history = this.loadArraySafely(this.historySignalsFile);
 
@@ -560,9 +587,14 @@ export class SignalTracker {
       historySignals: history,
       active: active,
       history: history,
-      stats: summary,
-      summary: summary,
-      kpis: summary
+      stats: statsObj,
+      performance: statsObj,
+      performanceStats: statsObj,
+      summary: statsObj,
+      metrics: statsObj,
+      kpis: statsObj,
+      wins: statsObj.wins,
+      losses: statsObj.losses
     };
   }
 
@@ -572,6 +604,26 @@ export class SignalTracker {
 
   getDashboardData() {
     return this.getWebExport();
+  }
+
+  getPerformance() {
+    return this.refreshStats();
+  }
+
+  getPerformanceStats() {
+    return this.refreshStats();
+  }
+
+  getStats() {
+    return this.refreshStats();
+  }
+
+  getSummary() {
+    return this.refreshStats();
+  }
+
+  getMetrics() {
+    return this.refreshStats();
   }
 
   hasActiveSignal(symbol) {
@@ -620,24 +672,6 @@ export class SignalTracker {
 
   finish() {
     return true;
-  }
-
-  getSummary() {
-    const history = this.historySignals;
-    const tpCount = history.filter(s => s.status === 'CLOSED_TP').length;
-    const slCount = history.filter(s => s.status === 'CLOSED_SL').length;
-    const decided = tpCount + slCount;
-    return {
-      activeCount: this.activeSignals.length,
-      totalHistory: history.length,
-      tpCount,
-      slCount,
-      winRate: decided > 0 ? Math.round((tpCount / decided) * 100) : 0
-    };
-  }
-
-  getStats() {
-    return this.getSummary();
   }
 }
 
