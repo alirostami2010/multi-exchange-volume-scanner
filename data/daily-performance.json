@@ -1,12 +1,12 @@
 [
   {
     "date": "2026-12-05",
-    "wins": 12,
-    "losses": 26,
+    "wins": 13,
+    "losses": 27,
     "neutral": 0,
     "missedRuns": 0,
-    "totalR": -20,
-    "winRate": 32,
+    "totalR": -20.5,
+    "winRate": 33,
     "reportedToTelegram": true,
     "trades": [
       {
@@ -2174,6 +2174,120 @@
         "exitPrice": 710.51,
         "realizedR": 0.5,
         "closedAt": 1796435938837
+      },
+      {
+        "id": "ANT_USDT_1796433324597",
+        "symbol": "ANT_USDT",
+        "direction": "SHORT",
+        "status": "CLOSED",
+        "entryPrice": 126.26,
+        "currentStopLoss": 128.531071,
+        "initialStopLoss": 128.531071,
+        "tp1": 106.9,
+        "tp2": 105.5,
+        "tp3": 114.904645,
+        "riskRewardRatio": 8.52,
+        "confidence": 87,
+        "setupType": "BULL_TRAP_DISTRIBUTION",
+        "whaleTrap": "به دام انداختن خریداران هیجانی بالای سقف 127.67 و تخلیه اردرها",
+        "evidence": [
+          "نقدینگی بالای سطح 127.67 در شدوی $128.2 فعال و پس‌زده شد",
+          "شتاب خروج پول نسبت به بیت‌کوین منفی است (-1.9587%)",
+          "ناتوانی خریداران خرد در تثبیت بالای مقاومت"
+        ],
+        "synchrony": {
+          "correlation": 0.182,
+          "beta": 0.187,
+          "relativeStrength": 25.55,
+          "relativeVelocity": 0.9064,
+          "relativeAcceleration": -1.9587,
+          "whaleDivergence": {
+            "detected": false,
+            "type": null,
+            "strength": 0,
+            "description": "همگام با مومنتوم خنثی",
+            "evidence": []
+          },
+          "holdingFloorWhileBtcDumps": false,
+          "readyForPump": false,
+          "syncScore": 60
+        },
+        "lastPrice": 127.6,
+        "pnlPercent": -1.06,
+        "maxProfitR": 1.15,
+        "tp1Hit": false,
+        "tp2Hit": false,
+        "tp3Hit": false,
+        "missedEntry": false,
+        "createdAt": 1796433324597,
+        "lastStatusSentAt": 1796435285630,
+        "btcAtSignal": {
+          "price": 44452.1,
+          "trend": "RANGE_UNCLEAR",
+          "change6h": -8.85,
+          "fuelDirection": "NEUTRAL"
+        },
+        "exitReason": "STOP_LOSS",
+        "exitPrice": 128.531071,
+        "realizedR": -1,
+        "closedAt": 1796436007409
+      },
+      {
+        "id": "MU_USDT_1796435942171",
+        "symbol": "MU_USDT",
+        "direction": "LONG",
+        "status": "CLOSED",
+        "entryPrice": 710.71,
+        "currentStopLoss": 710.71,
+        "initialStopLoss": 705.378571,
+        "tp1": 719.71,
+        "tp2": 760.97,
+        "tp3": 737.367145,
+        "riskRewardRatio": 1.69,
+        "confidence": 87,
+        "setupType": "DESPAIR_PURGE_ACCUMULATION",
+        "whaleTrap": "شکار فروشندگان در کف 707.26؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح",
+        "evidence": [
+          "استاپ‌های خرد زیر کف 707.26 در شدوی $706.87 بلعیده شد",
+          "شتاب چرخش نسبت به بیت‌کوین مثبت است (+1.576%)",
+          "همگام با مومنتوم خنثی"
+        ],
+        "synchrony": {
+          "correlation": 0.375,
+          "beta": 0.186,
+          "relativeStrength": 16.21,
+          "relativeVelocity": 0.3681,
+          "relativeAcceleration": 1.576,
+          "whaleDivergence": {
+            "detected": false,
+            "type": null,
+            "strength": 0,
+            "description": "همگام با مومنتوم خنثی",
+            "evidence": []
+          },
+          "holdingFloorWhileBtcDumps": false,
+          "readyForPump": false,
+          "syncScore": 70
+        },
+        "lastPrice": 710.64,
+        "pnlPercent": -0.01,
+        "maxProfitR": 3.11,
+        "tp1Hit": true,
+        "tp2Hit": false,
+        "tp3Hit": false,
+        "missedEntry": false,
+        "createdAt": 1796435942171,
+        "lastStatusSentAt": 0,
+        "btcAtSignal": {
+          "price": 43404,
+          "trend": "RANGE_UNCLEAR",
+          "change6h": -11,
+          "fuelDirection": "NEUTRAL"
+        },
+        "exitReason": "RISK_FREE_BE_EXIT",
+        "exitPrice": 710.71,
+        "realizedR": 0.5,
+        "closedAt": 1796436008041
       }
     ]
   },
