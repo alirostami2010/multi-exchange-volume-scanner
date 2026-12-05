@@ -2,6 +2,7 @@
  * src/tracking/signalTracker.js
  * --------------------------------------------------------------------------------
  * 15m/5m Scalp Sniper Tracker (ESM + Native Fetch)
+ * Fully compatible with src/index.js pipeline
  * --------------------------------------------------------------------------------
  */
 
@@ -20,6 +21,8 @@ export class SignalTracker {
 
     this.activeSignals = this.loadArraySafely(this.activeSignalsFile);
     this.historySignals = this.loadArraySafely(this.historySignalsFile);
+    this.statusMessagesQueue = [];
+    this.pendingAlerts = [];
   }
 
   ensureDirectoryExists(dir) {
@@ -160,14 +163,35 @@ export class SignalTracker {
     }
   }
 
-  // ===================== PUBLIC METHODS =====================
+  // =========================================================================
+  // Methods required by src/index.js
+  // =========================================================================
 
-  // ✅ THIS MUST RETURN AN ARRAY because index.js iterates over the result
+  /**
+   * Called by index.js in Step 2:
+   * const liveUpdates = await tracker.updateLiveSignals();
+   * for (const update of liveUpdates) { ... }
+   */
   async updateLiveSignals() {
-    return await this.trackActiveSignals();
+    this.pendingAlerts = [];
+    await this.trackActiveSignals();
+    return this.pendingAlerts;
   }
 
-  // ✅ THIS MUST RETURN AN ARRAY
+  /**
+   * Called by index.js in Step 3:
+   * const statusMessages = tracker.consumeStatusMessages();
+   */
+  consumeStatusMessages() {
+    const messages = [...this.statusMessagesQueue];
+    this.statusMessagesQueue = [];
+    return messages;
+  }
+
+  addStatusMessage(msg) {
+    if (msg) this.statusMessagesQueue.push(msg);
+  }
+
   async trackActiveSignals() {
     const activeSignals = this.loadArraySafely(this.activeSignalsFile);
     if (activeSignals.length === 0) {
@@ -197,7 +221,7 @@ export class SignalTracker {
       const isLong = signal.type === 'LONG';
       const ageMinutes = Math.round((now - (signal.createdAt || now)) / 60000);
 
-      // STATE: PENDING_ENTRY
+      // STATE 1: PENDING_ENTRY
       if (signal.status === 'PENDING_ENTRY') {
         const enteredZone = isLong
           ? (currentPrice <= signal.entryMax && currentPrice >= signal.sl)
@@ -211,11 +235,18 @@ export class SignalTracker {
           signal.status = 'MISSED_ENTRY';
           signal.closedAt = now;
           signal.closedTimeFa = this.getPersianDateTime();
-          this.addTimelineEvent(signal, 'MISSED_ENTRY',
+          const evt = this.addTimelineEvent(signal, 'MISSED_ENTRY',
             'فرار قیمت به تارگت بدون ورود',
-            `قیمت بدون پولبک به ${signal.entryMin}-${signal.entryMax}، مستقیماً به تارگت رسید.`,
+            `قیمت بدون پولبک به ${signal.entryMin}-${signal.entryMax} مستقیماً به تارگت رسید.`,
             { triggerPrice: currentPrice });
-          if (this.telegramService?.sendMissedEntryAlert) await this.telegramService.sendMissedEntryAlert(signal);
+
+          this.pendingAlerts.push({
+            symbol: signal.symbol,
+            type: 'MISSED_ENTRY',
+            signal,
+            event: evt
+          });
+
           historySignals.unshift(signal);
           continue;
         }
@@ -226,10 +257,18 @@ export class SignalTracker {
           signal.fillPrice = currentPrice;
           signal.filledAt = now;
           signal.filledTimeFa = this.getPersianDateTime();
-          this.addTimelineEvent(signal, 'ENTRY_FILLED',
+          const evt = this.addTimelineEvent(signal, 'ENTRY_FILLED',
             'فعال‌سازی شکارچی در باکس ورود',
-            `اوردر در نرخ ${currentPrice} فعال شد.`, { fillPrice: currentPrice });
-          if (this.telegramService?.sendScalpEntryAlert) await this.telegramService.sendScalpEntryAlert(signal);
+            `اوردر در نرخ ${currentPrice} فعال شد.`,
+            { fillPrice: currentPrice });
+
+          this.pendingAlerts.push({
+            symbol: signal.symbol,
+            type: 'ENTRY_FILLED',
+            signal,
+            event: evt
+          });
+
           updatedActiveList.push(signal);
           continue;
         }
@@ -241,7 +280,7 @@ export class SignalTracker {
           signal.closedTimeFa = this.getPersianDateTime();
           this.addTimelineEvent(signal, 'PRE_ENTRY_INVALIDATED',
             'شکست زودهنگام کف/سقف ساختاری',
-            `قیمت ${currentPrice} حد ابطال ${signal.sl} را لمس کرد.`,
+            `قیمت ${currentPrice} حد ابطال ${signal.sl} را شکست.`,
             { triggerPrice: currentPrice });
           historySignals.unshift(signal);
           continue;
@@ -251,8 +290,7 @@ export class SignalTracker {
           signal.status = 'EXPIRED_ENTRY_TIMEOUT';
           signal.closedAt = now;
           signal.closedTimeFa = this.getPersianDateTime();
-          this.addTimelineEvent(signal, 'ENTRY_TIMEOUT',
-            'انقضای زمان ورود', 'پس از ۲ ساعت سیگنال منقضی شد.');
+          this.addTimelineEvent(signal, 'ENTRY_TIMEOUT', 'انقضای زمان ورود', 'پس از ۲ ساعت منقضی شد.');
           historySignals.unshift(signal);
           continue;
         }
@@ -261,7 +299,7 @@ export class SignalTracker {
         continue;
       }
 
-      // STATE: ACTIVE or SUSPENDED
+      // STATE 2: ACTIVE or SUSPENDED
       const fillPrice = signal.fillPrice || (isLong ? signal.entryMax : signal.entryMin);
       const rawPriceChange = isLong
         ? ((currentPrice - fillPrice) / fillPrice) * 100
@@ -270,7 +308,7 @@ export class SignalTracker {
       const pnlPercent = parseFloat(rawPriceChange.toFixed(2));
       const leveragedGain10x = parseFloat((pnlPercent * 10).toFixed(1));
 
-      // TP HIT
+      // A) TP HIT
       const isTpHit = isLong ? currentPrice >= signal.singleTp : currentPrice <= signal.singleTp;
       if (isTpHit) {
         signal.status = 'CLOSED_TP';
@@ -279,16 +317,24 @@ export class SignalTracker {
         signal.exitPrice = currentPrice;
         signal.pnlPercent = pnlPercent;
         signal.leveragedGain = leveragedGain10x;
-        this.addTimelineEvent(signal, 'TARGET_REACHED',
+
+        const evt = this.addTimelineEvent(signal, 'TARGET_REACHED',
           'اصابت تارگت و خروج ۱۰۰٪ نقدینگی',
           `تارگت ${currentPrice} لمس شد (+${pnlPercent}% اسپات، +${leveragedGain10x}% با 10x).`,
           { exitPrice: currentPrice, pnlPercent });
-        if (this.telegramService?.sendScalpTpAlert) await this.telegramService.sendScalpTpAlert(signal);
+
+        this.pendingAlerts.push({
+          symbol: signal.symbol,
+          type: 'CLOSED_TP',
+          signal,
+          event: evt
+        });
+
         historySignals.unshift(signal);
         continue;
       }
 
-      // SL HIT
+      // B) SL HIT
       const isSlHit = isLong ? currentPrice <= signal.sl : currentPrice >= signal.sl;
       if (isSlHit) {
         signal.status = 'CLOSED_SL';
@@ -297,40 +343,62 @@ export class SignalTracker {
         signal.exitPrice = currentPrice;
         signal.pnlPercent = pnlPercent;
         signal.leveragedGain = leveragedGain10x;
-        this.addTimelineEvent(signal, 'STRUCTURAL_STOP_HIT',
+
+        const evt = this.addTimelineEvent(signal, 'STRUCTURAL_STOP_HIT',
           'حد ضرر ساختاری فعال شد',
           `ساختار ۵ دقیقه در ${currentPrice} شکسته شد (${pnlPercent}%).`,
           { exitPrice: currentPrice, pnlPercent });
-        if (this.telegramService?.sendScalpSlAlert) await this.telegramService.sendScalpSlAlert(signal);
+
+        this.pendingAlerts.push({
+          symbol: signal.symbol,
+          type: 'CLOSED_SL',
+          signal,
+          event: evt
+        });
+
         historySignals.unshift(signal);
         continue;
       }
 
-      // BTC SUSPENSION
+      // C) BTC SUSPENSION
       const isBtcAdverse = isLong ? btc5mState.isDrop : btc5mState.isPump;
       if (isBtcAdverse && !signal.suspensionWarned) {
         signal.status = 'SUSPENDED';
         signal.suspensionWarned = true;
-        this.addTimelineEvent(signal, 'BTC_ADVERSE_SUSPENSION',
+        const evt = this.addTimelineEvent(signal, 'BTC_ADVERSE_SUSPENSION',
           'هشدار تعلیق: حرکت مخالف بیت‌کوین',
-          `بیت‌کوین ${btc5mState.changePercent}% حرکت مخالف. استاپ را به Break-Even منتقل کنید.`,
+          `بیت‌کوین ${btc5mState.changePercent}% مخالف. استاپ را به Break-Even منتقل کنید.`,
           { btcChange: btc5mState.changePercent, currentPrice });
-        if (this.telegramService?.sendBtcSuspensionAlert) await this.telegramService.sendBtcSuspensionAlert(signal, btc5mState);
+
+        this.pendingAlerts.push({
+          symbol: signal.symbol,
+          type: 'BTC_ADVERSE_SUSPENSION',
+          signal,
+          btcState: btc5mState,
+          event: evt
+        });
       }
 
-      // WHALE POWER
+      // D) WHALE POWER
       const isBtcWeakOrFlat = isLong ? (btc5mState.changePercent <= -0.12) : (btc5mState.changePercent >= 0.12);
       const isCoinHoldingFirm = pnlPercent >= 0.25;
       if (isBtcWeakOrFlat && isCoinHoldingFirm && !signal.powerConfirmed) {
         signal.powerConfirmed = true;
-        this.addTimelineEvent(signal, 'WHALE_POWER_CONFIRMED',
+        const evt = this.addTimelineEvent(signal, 'WHALE_POWER_CONFIRMED',
           'تایید قدرت نهنگ',
-          `با وجود فشار BTC (${btc5mState.changePercent}%)، ارز +${pnlPercent}% سود دارد.`,
+          `با وجود فشار BTC (${btc5mState.changePercent}%)، نماد +${pnlPercent}% سود دارد.`,
           { btcChange: btc5mState.changePercent, currentPnl: pnlPercent });
-        if (this.telegramService?.sendWhalePowerAlert) await this.telegramService.sendWhalePowerAlert(signal, btc5mState);
+
+        this.pendingAlerts.push({
+          symbol: signal.symbol,
+          type: 'WHALE_POWER_CONFIRMED',
+          signal,
+          btcState: btc5mState,
+          event: evt
+        });
       }
 
-      // TIMEOUT
+      // E) TIMEOUT (180 min)
       if (ageMinutes >= 180) {
         signal.status = 'CLOSED_TIMEOUT';
         signal.closedAt = now;
@@ -338,11 +406,19 @@ export class SignalTracker {
         signal.exitPrice = currentPrice;
         signal.pnlPercent = pnlPercent;
         signal.leveragedGain = leveragedGain10x;
-        this.addTimelineEvent(signal, 'SCALP_TIME_LIMIT',
+
+        const evt = this.addTimelineEvent(signal, 'SCALP_TIME_LIMIT',
           'پایان سقف زمانی اسکالپ (۳ ساعت)',
-          `موقعیت در ${currentPrice} (${pnlPercent > 0 ? '+' : ''}${pnlPercent}%) بسته شد.`,
+          `موقعیت در ${currentPrice} بسته شد.`,
           { exitPrice: currentPrice, pnlPercent });
-        if (this.telegramService?.sendScalpTimeoutAlert) await this.telegramService.sendScalpTimeoutAlert(signal);
+
+        this.pendingAlerts.push({
+          symbol: signal.symbol,
+          type: 'CLOSED_TIMEOUT',
+          signal,
+          event: evt
+        });
+
         historySignals.unshift(signal);
         continue;
       }
@@ -358,13 +434,7 @@ export class SignalTracker {
     this.saveArraySafely(this.historySignalsFile, historySignals.slice(0, 150));
     console.log(`[Tracker] Cycle finished. ${updatedActiveList.length} signals remain active.`);
 
-    // ✅ RETURN the array so index.js can iterate over it
     return updatedActiveList;
-  }
-
-  // Add new signal aliases
-  async addSignal(signalData) {
-    return this.addNewSignal(signalData);
   }
 
   async addNewSignal(newSignal) {
@@ -381,6 +451,10 @@ export class SignalTracker {
     this.activeSignals = activeSignals;
     console.log(`[Tracker] New signal added: ${newSignal.symbol} (${newSignal.type})`);
     return true;
+  }
+
+  async addSignal(signalData) {
+    return this.addNewSignal(signalData);
   }
 
   async registerSignal(signalData) {
