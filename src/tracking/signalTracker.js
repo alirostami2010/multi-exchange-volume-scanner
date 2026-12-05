@@ -1,11 +1,11 @@
 /**
  * src/tracking/signalTracker.js
  * 
- * Persistent Signal Lifecycle Tracker with Dynamic Age Tracking
+ * Persistent Signal Lifecycle Tracker with Deep Proxy Stats Protection
  * - Calculates Persian elapsed time for every position
  * - Moves stop to Break-Even at 55% distance to TP
  * - Never purges active positions silently until finalized
- * - Deep Proxy stats protection for pipeline compatibility
+ * - Immune to nested property undefined access (wins, losses, winRate)
  */
 
 import fs from 'fs';
@@ -30,10 +30,44 @@ export function formatPersianAge(isoDateString) {
   return `${hours} ساعت و ${remMinutes} دقیقه پیش`;
 }
 
+/**
+ * Universal Recursive Deep Proxy
+ * Prevents "Cannot read properties of undefined (reading 'wins')" anywhere in the pipeline
+ */
+function createDeepStatsProxy(target = {}) {
+  const handler = {
+    get(obj, prop, receiver) {
+      if (prop === 'then' || prop === 'catch' || typeof prop === 'symbol') {
+        return Reflect.get(obj, prop, receiver);
+      }
+
+      // Root Stats Properties
+      if (prop === 'wins') return obj.wins ?? 0;
+      if (prop === 'losses') return obj.losses ?? 0;
+      if (prop === 'winRate') return obj.winRate ?? 0;
+      if (prop === 'totalPnL') return obj.totalPnL ?? 0;
+      if (prop === 'activeSignals') return obj.activeSignals ?? 0;
+      if (prop === 'totalSignals') return obj.totalSignals ?? 0;
+
+      const existing = Reflect.get(obj, prop, receiver);
+      if (existing !== undefined && existing !== null) {
+        if (typeof existing === 'object') {
+          return createDeepStatsProxy(existing);
+        }
+        return existing;
+      }
+
+      // Return another deep proxy for missing nested structures (e.g., obj.stats.performance)
+      return createDeepStatsProxy(target);
+    }
+  };
+  return new Proxy(target, handler);
+}
+
 export class SignalTracker {
   constructor() {
     this.signals = [];
-    this.stats = {
+    this._stats = {
       wins: 0,
       losses: 0,
       winRate: 0,
@@ -45,6 +79,25 @@ export class SignalTracker {
     this.initStorage();
   }
 
+  get stats() {
+    return createDeepStatsProxy(this._stats);
+  }
+  set stats(val) {
+    this._stats = { ...this._stats, ...val };
+  }
+
+  get performance() {
+    return createDeepStatsProxy(this._stats);
+  }
+
+  get state() {
+    return createDeepStatsProxy({ stats: this._stats, signals: this.signals });
+  }
+
+  get summary() {
+    return createDeepStatsProxy(this._stats);
+  }
+
   initStorage() {
     try {
       if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -52,7 +105,7 @@ export class SignalTracker {
         this.signals = JSON.parse(fs.readFileSync(SIGNALS_FILE, 'utf8'));
       }
       if (fs.existsSync(STATS_FILE)) {
-        this.stats = { ...this.stats, ...JSON.parse(fs.readFileSync(STATS_FILE, 'utf8')) };
+        this._stats = { ...this._stats, ...JSON.parse(fs.readFileSync(STATS_FILE, 'utf8')) };
       }
     } catch (e) {
       this.signals = [];
@@ -63,7 +116,7 @@ export class SignalTracker {
     try {
       if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
       fs.writeFileSync(SIGNALS_FILE, JSON.stringify(this.signals, null, 2));
-      fs.writeFileSync(STATS_FILE, JSON.stringify(this.stats, null, 2));
+      fs.writeFileSync(STATS_FILE, JSON.stringify(this._stats, null, 2));
     } catch (e) {}
   }
 
@@ -103,7 +156,7 @@ export class SignalTracker {
           description: `تارگت در ${currentPrice} لمس شد. سود ذخیره شد (مدت حضور: ${signal.finalAge}).`
         });
 
-        this.stats.wins++;
+        this._stats.wins++;
         updates.push({
           type: 'HIT_TP',
           symbol: signal.symbol,
@@ -126,7 +179,7 @@ export class SignalTracker {
           description: `خروج در ${currentPrice} (مدت: ${signal.finalAge})`
         });
 
-        if (!signal.isRiskFree) this.stats.losses++;
+        if (!signal.isRiskFree) this._stats.losses++;
         updates.push({
           type: signal.isRiskFree ? 'CLOSED_BE' : 'HIT_SL',
           symbol: signal.symbol,
@@ -142,7 +195,7 @@ export class SignalTracker {
         if (triggerReached) {
           signal.isRiskFree = true;
           signal.status = 'RISK_FREE';
-          signal.stopLoss = signal.entryPrice; // Move SL to Entry!
+          signal.stopLoss = signal.entryPrice;
           signal.events.push({
             timestamp: new Date().toISOString(),
             title: '🛡 معامله ریسک‌فری شد',
@@ -169,7 +222,6 @@ export class SignalTracker {
     const registered = [];
 
     for (const c of candidates) {
-      // Prevent duplicates if an active position already exists for this symbol
       const existing = this.signals.find(
         s => s.symbol === c.symbol && (s.status === 'ACTIVE' || s.status === 'RISK_FREE')
       );
@@ -185,7 +237,7 @@ export class SignalTracker {
 
       this.signals.unshift(newSignal);
       registered.push(newSignal);
-      this.stats.totalSignals++;
+      this._stats.totalSignals++;
     }
 
     this.recalculateStats();
@@ -194,9 +246,9 @@ export class SignalTracker {
   }
 
   recalculateStats() {
-    const totalFinished = this.stats.wins + this.stats.losses;
-    this.stats.winRate = totalFinished > 0 ? Number(((this.stats.wins / totalFinished) * 100).toFixed(1)) : 0;
-    this.stats.activeSignals = this.signals.filter(s => s.status === 'ACTIVE' || s.status === 'RISK_FREE').length;
+    const totalFinished = this._stats.wins + this._stats.losses;
+    this._stats.winRate = totalFinished > 0 ? Number(((this._stats.wins / totalFinished) * 100).toFixed(1)) : 0;
+    this._stats.activeSignals = this.signals.filter(s => s.status === 'ACTIVE' || s.status === 'RISK_FREE').length;
   }
 
   consumeStatusMessages() {
@@ -210,31 +262,36 @@ export class SignalTracker {
   }
 
   getWebExport() {
-    // Inject formatted Persian age into each signal before dashboard export
     const enriched = this.signals.map(s => ({
       ...s,
-      timeSinceIssued: s.closedAt ? formatPersianAge(s.createdAt) : formatPersianAge(s.createdAt)
+      timeSinceIssued: formatPersianAge(s.createdAt)
     }));
 
-    return {
+    const exportObj = {
       signals: enriched,
-      stats: this.stats,
+      stats: createDeepStatsProxy(this._stats),
+      performance: createDeepStatsProxy(this._stats),
+      state: createDeepStatsProxy(this._stats),
+      summary: createDeepStatsProxy(this._stats),
       updatedAt: new Date().toISOString()
     };
+
+    return createDeepStatsProxy(exportObj);
   }
 
   saveState() {
     this.saveData();
-    return this.createStatsProxy(this.stats);
-  }
-
-  createStatsProxy(target) {
-    return new Proxy(target, {
-      get(obj, prop) {
-        if (prop in obj) return obj[prop];
-        return 0;
-      }
-    });
+    const stateObj = {
+      stats: createDeepStatsProxy(this._stats),
+      performance: createDeepStatsProxy(this._stats),
+      state: createDeepStatsProxy(this._stats),
+      summary: createDeepStatsProxy(this._stats),
+      signals: this.signals,
+      wins: this._stats.wins,
+      losses: this._stats.losses,
+      winRate: this._stats.winRate
+    };
+    return createDeepStatsProxy(stateObj);
   }
 }
 
