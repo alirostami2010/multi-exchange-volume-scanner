@@ -248,14 +248,14 @@ export class SignalTracker {
   }
 
   // =========================================================================
-  // STEP 6: registerSignals (Plural) & registerSignal (Singular)
+  // STEP 6: registerSignals (Synchronous -> Guarantees Iterable Array)
   // =========================================================================
-  async registerSignals(signals = []) {
+  registerSignals(signals = []) {
     const list = Array.isArray(signals) ? signals : (signals ? [signals] : []);
     const newlyRegistered = [];
 
     for (const signal of list) {
-      const added = await this.addNewSignal(signal);
+      const added = this.addNewSignal(signal);
       if (added) {
         newlyRegistered.push(signal);
       }
@@ -265,19 +265,19 @@ export class SignalTracker {
     return newlyRegistered;
   }
 
-  async registerSignal(signalData) {
+  registerSignal(signalData) {
     return this.addNewSignal(signalData);
   }
 
-  async addSignals(signals = []) {
+  addSignals(signals = []) {
     return this.registerSignals(signals);
   }
 
-  async addSignal(signalData) {
+  addSignal(signalData) {
     return this.addNewSignal(signalData);
   }
 
-  async addNewSignal(newSignal) {
+  addNewSignal(newSignal) {
     if (!newSignal || !newSignal.symbol) return false;
 
     const activeSignals = this.loadArraySafely(this.activeSignalsFile);
