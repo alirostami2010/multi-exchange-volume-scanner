@@ -1,18 +1,19 @@
 /**
  * src/scanner/marketScanner.js
  * 
- * Scalp Sniper Engine v3.5 - Full Market Coverage
- * - Scans ALL liquid USDT futures (No arbitrary coin caps)
- * - Candle Synthesizer: Derives 15m structure directly from 5m candles (50% fewer API calls)
- * - Rate-limit safe queue (Scans 100+ pairs in seconds without drops)
- * - Dynamic structural Sweep & Reclaim detection + 5m MSS
- * - Front-running 75% target and structural trailing stop
+ * Scalp Sniper Engine v3.6 - Full Market Coverage
+ * - Exports scanMarket and getBtcRegime directly for src/index.js compatibility
+ * - Scans ALL liquid USDT futures contracts (No arbitrary 30-coin caps)
+ * - Candle Synthesizer: Builds 15m structure directly from 5m candles (50% fewer requests)
+ * - ICT Sweep & Reclaim detection + 5m MSS confirmation
+ * - Single TP Front-running at 75% distance to opposing liquidity
+ * - Pure Node.js native fetch with AbortController (Zero Axios)
  */
 
 const GATE_BASE_URL = 'https://api.gateio.ws/api/v4';
 const REQUEST_TIMEOUT_MS = 6500;
 const CONCURRENT_WORKERS = 6;       // Safe concurrency for Gate.io public endpoints
-const MIN_24H_VOLUME_USD = 800_000; // Only filter out illiquid/dead contracts (spread protection)
+const MIN_24H_VOLUME_USD = 800_000; // Liquid futures only (spread protection)
 
 export class MarketScanner {
   constructor() {
@@ -41,6 +42,7 @@ export class MarketScanner {
 
   /**
    * Parse raw candlestick data into normalized OHLCV objects
+   * Handles both Gate.io array responses and object responses
    */
   parseCandles(rawCandles) {
     if (!Array.isArray(rawCandles)) return [];
@@ -66,13 +68,12 @@ export class MarketScanner {
       };
     })
     .filter(c => c.close > 0 && !isNaN(c.close))
-    .sort((a, b) => a.time - b.time); // Ensure chronological ascending order
+    .sort((a, b) => a.time - b.time); // Ascending order (oldest to newest)
   }
 
   /**
-   * Synthesize 15m candles from 5m candles
-   * Groups 3 consecutive 5m candles into one 15m candle.
-   * This cuts network requests by 50% and allows scanning the entire market rapidly.
+   * Synthesize 15m candles from 5m candles in RAM
+   * Cuts network calls by 50% and protects rate limits
    */
   aggregate5mTo15m(candles5m) {
     if (!candles5m || candles5m.length < 3) return [];
@@ -80,8 +81,9 @@ export class MarketScanner {
     const grouped = new Map();
 
     for (const c of candles5m) {
-      // Align to 15m bucket (900 seconds)
-      const bucketTime = Math.floor(c.time / 900) * 900;
+      // Normalize timestamp to seconds if in milliseconds
+      const rawTime = c.time > 1e11 ? Math.floor(c.time / 1000) : c.time;
+      const bucketTime = Math.floor(rawTime / 900) * 900;
       if (!grouped.has(bucketTime)) {
         grouped.set(bucketTime, []);
       }
@@ -125,11 +127,10 @@ export class MarketScanner {
   }
 
   /**
-   * Fetch all tradable USDT futures tickers (Entire Gate.io catalog)
-   * Only filters out dead contracts and stablecoins
+   * Fetch all tradable USDT futures tickers across the market
    */
   async fetchTickers() {
-    console.log('[SCANNER] 🌐 Fetching complete USDT futures market from Gate.io...');
+    console.log('[SCANNER] 🌐 Fetching complete USDT futures catalog from Gate.io...');
     try {
       const url = `${GATE_BASE_URL}/futures/usdt/tickers`;
       const data = await this.safeFetch(url);
@@ -138,12 +139,12 @@ export class MarketScanner {
         return [];
       }
 
-      // Filter pairs dynamically by tradeability and real liquidity
+      // Filter active and liquid pairs
       const validTickers = data
         .filter(t => {
           const contract = t.contract || '';
           if (!contract.endsWith('_USDT')) return false;
-          // Filter out stablecoins and wrapped assets
+          // Ignore stablecoin pairs
           if (
             contract.startsWith('USDC_') || 
             contract.startsWith('FDUSD_') || 
@@ -156,14 +157,14 @@ export class MarketScanner {
         })
         .map(t => ({
           contract: t.contract,
+          symbol: t.contract,
           lastPrice: Number(t.last),
           change24h: Number(t.change_percentage || 0),
           volume24hUsd: Number(t.volume_24h_usd || t.volume_24h_quote || t.volume_24h || 0)
         }))
-        // Sort from most liquid to least liquid
         .sort((a, b) => b.volume24hUsd - a.volume24hUsd);
 
-      console.log(`[SCANNER] 🎯 Identified ${validTickers.length} active USDT pairs across the entire market (Volume > $${(this.minVolumeUsd / 1_000).toFixed(0)}k). No arbitrary cutoffs.`);
+      console.log(`[SCANNER] 🎯 Selected ${validTickers.length} active USDT pairs across the entire market (Vol > $${(this.minVolumeUsd / 1_000).toFixed(0)}k).`);
       return validTickers;
     } catch (err) {
       console.error(`[SCANNER] ❌ Failed to fetch market tickers: ${err.message}`);
@@ -172,7 +173,7 @@ export class MarketScanner {
   }
 
   /**
-   * Determine Bitcoin's broader regime to prevent trading against violent market macro shifts
+   * Determine Bitcoin's broader regime
    */
   async getBtcRegime() {
     try {
@@ -181,7 +182,7 @@ export class MarketScanner {
       const candles5m = this.parseCandles(raw);
 
       if (candles5m.length < 12) {
-        return { regime: 'RANGING', trend: 'NEUTRAL', price: 0, diffPct: 0 };
+        return { regime: 'RANGING', trend: 'NEUTRAL', price: 0, diffPct: 0, change24h: 0 };
       }
 
       const latest = candles5m[candles5m.length - 1];
@@ -200,24 +201,28 @@ export class MarketScanner {
       }
 
       console.log(`[BTC REGIME] Price: $${latest.close.toFixed(1)} | 1h Move: ${diffPct.toFixed(2)}% | Status: ${regime}`);
-      return { regime, trend, price: latest.close, diffPct };
+      return { regime, trend, price: latest.close, diffPct, change24h: diffPct };
     } catch (err) {
-      console.warn(`[BTC REGIME] ⚠️ BTC regime check fallback to NEUTRAL: ${err.message}`);
-      return { regime: 'RANGING', trend: 'NEUTRAL', price: 0, diffPct: 0 };
+      console.warn(`[BTC REGIME] ⚠️ BTC regime fallback to NEUTRAL: ${err.message}`);
+      return { regime: 'RANGING', trend: 'NEUTRAL', price: 0, diffPct: 0, change24h: 0 };
     }
   }
 
   /**
-   * Fetch 5m Candlesticks for a pair
+   * Fetch 5m Candlesticks safely
    */
   async fetchCandles5m(contract, limit = 72) {
-    const url = `${GATE_BASE_URL}/futures/usdt/candlesticks?contract=${contract}&interval=5m&limit=${limit}`;
-    const raw = await this.safeFetch(url);
-    return this.parseCandles(raw);
+    try {
+      const url = `${GATE_BASE_URL}/futures/usdt/candlesticks?contract=${contract}&interval=5m&limit=${limit}`;
+      const raw = await this.safeFetch(url);
+      return this.parseCandles(raw);
+    } catch (err) {
+      return [];
+    }
   }
 
   /**
-   * Core 15m/5m Structural Scalp Evaluator
+   * Evaluate 15m/5m Structure for High-Probability Scalps
    */
   evaluatePairStructure(contract, candles15m, candles5m) {
     if (candles15m.length < 16 || candles5m.length < 20) {
@@ -229,7 +234,7 @@ export class MarketScanner {
     const c5_curr = candles5m[candles5m.length - 1];
     const currentPrice = c5_curr.close;
 
-    // Swing pivots on 15m (past 20 candles = past 5 hours)
+    // Swing levels on 15m (past 20 candles = 5 hours)
     const lookback15m = candles15m.slice(-20, -1);
     const swingHigh15m = Math.max(...lookback15m.map(c => c.high));
     const swingLow15m = Math.min(...lookback15m.map(c => c.low));
@@ -243,46 +248,40 @@ export class MarketScanner {
     let isBearishSweep = false;
     let sweepHighPrice = swingHigh15m;
 
-    // Bullish Sweep: Price pierced below swing low, then closed back above it (Bear Trap)
+    // Bullish Sweep: Price swept below swing low, then reclaimed back above it
     for (const c of recent15m) {
       if (c.low < swingLow15m && c.close >= swingLow15m) {
         isBullishSweep = true;
         sweepLowPrice = Math.min(sweepLowPrice, c.low);
       } else if (c.low < swingLow15m && (c.close - c.low) > (c.high - c.low) * 0.45) {
-        // Strong rejection pinbar below the key low
         isBullishSweep = true;
         sweepLowPrice = Math.min(sweepLowPrice, c.low);
       }
     }
 
-    // Bearish Sweep: Price pierced above swing high, then closed back below it (Bull Trap)
+    // Bearish Sweep: Price swept above swing high, then dropped back below it
     for (const c of recent15m) {
       if (c.high > swingHigh15m && c.close <= swingHigh15m) {
         isBearishSweep = true;
         sweepHighPrice = Math.max(sweepHighPrice, c.high);
       } else if (c.high > swingHigh15m && (c.high - c.close) > (c.high - c.low) * 0.45) {
-        // Strong rejection pinbar above the key high
         isBearishSweep = true;
         sweepHighPrice = Math.max(sweepHighPrice, c.high);
       }
     }
 
-    // Isolate 5m Local Structure (past 12 candles = past 1 hour)
+    // 5m Local Structure (past 12 candles = 1 hour)
     const recent5m = candles5m.slice(-12);
     const localHigh5m = Math.max(...recent5m.slice(0, -1).map(c => c.high));
     const localLow5m = Math.min(...recent5m.slice(0, -1).map(c => c.low));
 
     // ----------------------------------------------------
-    // Scenario 1: LONG SCALP SETUP
+    // Scenario 1: LONG SCALP
     // ----------------------------------------------------
     if (isBullishSweep) {
-      // 5m confirmation: breaking minor local high or bullish momentum candle
       const mssTrigger = currentPrice >= localHigh5m || (c5_curr.close > c5_curr.open && c5_curr.close > (c5_curr.high + c5_curr.low) / 2);
       if (mssTrigger) {
-        // Structural Stop placed behind the sweep wick with ATR buffer
         const stopLoss = sweepLowPrice - (atr15m * 0.20);
-        
-        // Front-run target: 75% distance to the opposing 15m swing high
         const fullDistance = swingHigh15m - currentPrice;
         const targetPrice = currentPrice + (fullDistance * 0.75);
 
@@ -290,7 +289,7 @@ export class MarketScanner {
         const reward = targetPrice - currentPrice;
         const rrRatio = risk > 0 ? reward / risk : 0;
 
-        if (stopLoss < currentPrice && targetPrice > currentPrice && rrRatio >= 1.20 && rrRatio <= 4.5) {
+        if (stopLoss < currentPrice && targetPrice > currentPrice && rrRatio >= 1.15 && rrRatio <= 5.0) {
           const breakEvenTrigger = currentPrice + (reward * 0.60);
           return {
             id: `${contract}_LONG_${Date.now()}`,
@@ -304,7 +303,7 @@ export class MarketScanner {
             rrRatio: Number(rrRatio.toFixed(2)),
             timeframe: '15m/5m',
             strategy: 'ICT Liquidity Sweep & 5m Reclaim',
-            reason: `جاروب نقدینگی کف ۱۵ دقیقه در ${sweepLowPrice.toFixed(4)} و تأیید بازگشت ساختار ۵ دقیقه`,
+            reason: `جاروب نقدینگی کف ۱۵ دقیقه در ${sweepLowPrice.toFixed(4)} و بازپس‌گیری ساختار در ۵ دقیقه`,
             status: 'ACTIVE',
             createdAt: new Date().toISOString(),
             events: [
@@ -320,16 +319,12 @@ export class MarketScanner {
     }
 
     // ----------------------------------------------------
-    // Scenario 2: SHORT SCALP SETUP
+    // Scenario 2: SHORT SCALP
     // ----------------------------------------------------
     if (isBearishSweep) {
-      // 5m confirmation: breaking minor local low or bearish momentum candle
       const mssTrigger = currentPrice <= localLow5m || (c5_curr.close < c5_curr.open && c5_curr.close < (c5_curr.high + c5_curr.low) / 2);
       if (mssTrigger) {
-        // Structural Stop placed safely above the sweep wick with ATR buffer
         const stopLoss = sweepHighPrice + (atr15m * 0.20);
-        
-        // Front-run target: 75% distance to the opposing 15m swing low
         const fullDistance = currentPrice - swingLow15m;
         const targetPrice = currentPrice - (fullDistance * 0.75);
 
@@ -337,7 +332,7 @@ export class MarketScanner {
         const reward = currentPrice - targetPrice;
         const rrRatio = risk > 0 ? reward / risk : 0;
 
-        if (stopLoss > currentPrice && targetPrice < currentPrice && rrRatio >= 1.20 && rrRatio <= 4.5) {
+        if (stopLoss > currentPrice && targetPrice < currentPrice && rrRatio >= 1.15 && rrRatio <= 5.0) {
           const breakEvenTrigger = currentPrice - (reward * 0.60);
           return {
             id: `${contract}_SHORT_${Date.now()}`,
@@ -377,7 +372,7 @@ export class MarketScanner {
     console.log('🚀 [SCANNER] Starting Full Market Scalp Sniper Scan');
     console.log('======================================================');
 
-    const tickers = (providedTickers && providedTickers.length > 0)
+    const tickers = (providedTickers && Array.isArray(providedTickers) && providedTickers.length > 0)
       ? providedTickers
       : await this.fetchTickers();
 
@@ -388,12 +383,11 @@ export class MarketScanner {
       return [];
     }
 
-    console.log(`[SCANNER] ⚡ Scanning ${tickers.length} pairs across the entire market using 5m->15m Candle Synthesis...`);
+    console.log(`[SCANNER] ⚡ Scanning ${tickers.length} pairs across the entire market (5m->15m Synthesis)...`);
 
     const candidateSignals = [];
     let scannedCount = 0;
 
-    // Concurrent pool processing
     for (let i = 0; i < tickers.length; i += CONCURRENT_WORKERS) {
       const batch = tickers.slice(i, i + CONCURRENT_WORKERS);
 
@@ -402,13 +396,10 @@ export class MarketScanner {
         if (!contract) return;
 
         try {
-          // 1 Single fetch for 5m candles (72 candles = past 6 hours)
           const candles5m = await this.fetchCandles5m(contract, 72);
           if (candles5m.length < 24) return;
 
-          // Synthesize 15m candles directly from 5m in RAM
           const candles15m = this.aggregate5mTo15m(candles5m);
-
           scannedCount++;
 
           const signal = this.evaluatePairStructure(contract, candles15m, candles5m);
@@ -422,16 +413,15 @@ export class MarketScanner {
         }
       }));
 
-      // Small 100ms pause between batches to protect Gate.io public rate limits
       if (i + CONCURRENT_WORKERS < tickers.length) {
         await new Promise(res => setTimeout(res, 100));
       }
     }
 
     console.log(`\n[SCANNER] 🏁 Finished scanning ${scannedCount} liquid futures pairs.`);
-    console.log(`[SCANNER] 📊 Total high-probability setups identified: ${candidateSignals.length}`);
+    console.log(`[SCANNER] 📊 Total setups identified: ${candidateSignals.length}`);
 
-    // Return the top 2 highest quality setups by R:R
+    // Select top 2 setups by Risk-to-Reward
     const topPicks = candidateSignals
       .sort((a, b) => b.rrRatio - a.rrRatio)
       .slice(0, 2);
@@ -447,6 +437,32 @@ export class MarketScanner {
   }
 }
 
-// Named and Default exports
+// Instance initialization
 export const marketScanner = new MarketScanner();
+
+// Named functions matching index.js imports directly
+export async function getBtcRegime(...args) {
+  return marketScanner.getBtcRegime(...args);
+}
+
+export async function scanMarket(...args) {
+  let tickers = null;
+  let btcRegime = null;
+
+  if (Array.isArray(args[0])) {
+    tickers = args[0];
+    btcRegime = args[1];
+  } else if (args[0] && typeof args[0] === 'object' && args[0].regime) {
+    btcRegime = args[0];
+    tickers = Array.isArray(args[1]) ? args[1] : null;
+  }
+
+  return marketScanner.scanMarket(tickers, btcRegime);
+}
+
+export async function fetchTickers(...args) {
+  return marketScanner.fetchTickers(...args);
+}
+
+// Export default
 export default marketScanner;
