@@ -3,787 +3,348 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>داشبورد شکار نقدینگی و اسکالپ اسنایپر | ۱۵ و ۵ دقیقه</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+  <title>رادار نقدینگی و اسکالپ اسنایپر ۱۵ و ۵ دقیقه</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Vazirmatn Persian Font -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'sans-serif'],
+            mono: ['Courier New', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    :root {
-      --bg-main: #090d16;
-      --bg-card: #111827;
-      --bg-card-hover: #162032;
-      --border-color: #1f293d;
-      --text-main: #f1f5f9;
-      --text-muted: #94a3b8;
-      --color-long: #10b981;
-      --color-long-bg: rgba(16, 185, 129, 0.12);
-      --color-short: #ef4444;
-      --color-short-bg: rgba(239, 68, 68, 0.12);
-      --color-warning: #f59e0b;
-      --color-warning-bg: rgba(245, 158, 11, 0.12);
-      --color-info: #3b82f6;
-      --color-purple: #8b5cf6;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-
     body {
-      background-color: var(--bg-main);
-      color: var(--text-main);
-      padding: 24px;
-      min-height: 100vh;
-      line-height: 1.6;
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      font-family: 'Vazirmatn', sans-serif;
     }
-
-    .container {
-      max-width: 1380px;
-      margin: 0 auto;
+    .glass-card {
+      background: rgba(17, 24, 39, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
-
-    /* Header */
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 16px;
-      padding-bottom: 24px;
-      border-bottom: 1px solid var(--border-color);
-      margin-bottom: 28px;
-    }
-
-    .brand-title {
-      font-size: 24px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: linear-gradient(135deg, #10b981, #3b82f6);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .brand-subtitle {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-top: 4px;
-    }
-
-    .header-controls {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .refresh-badge {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 12px;
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--color-long);
-      box-shadow: 0 0 10px var(--color-long);
-      animation: pulse 2s infinite;
-    }
-
-    @keyframes pulse {
-      0% { opacity: 0.4; }
-      50% { opacity: 1; }
-      100% { opacity: 0.4; }
-    }
-
-    /* KPI Metrics Grid */
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-      margin-bottom: 32px;
-    }
-
-    .metric-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 18px 20px;
-      transition: transform 0.2s, border-color 0.2s;
-    }
-
-    .metric-card:hover {
-      border-color: #334155;
-      transform: translateY(-2px);
-    }
-
-    .metric-label {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .metric-value {
-      font-size: 26px;
-      font-weight: 800;
-      color: var(--text-main);
-    }
-
-    .metric-sub {
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-top: 4px;
-    }
-
-    /* Section Titles */
-    .section-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 18px;
-    }
-
-    .section-title {
-      font-size: 18px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .counter-tag {
-      background: rgba(59, 130, 246, 0.15);
-      color: var(--color-info);
-      padding: 2px 10px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    /* Active Signals Cards Grid */
-    .signals-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-      gap: 20px;
-      margin-bottom: 40px;
-    }
-
-    .signal-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 14px;
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      position: relative;
-      overflow: hidden;
-      transition: all 0.2s ease;
-    }
-
-    .signal-card:hover {
-      background: var(--bg-card-hover);
-      border-color: #334155;
-    }
-
-    .signal-card.long {
-      border-top: 4px solid var(--color-long);
-    }
-
-    .signal-card.short {
-      border-top: 4px solid var(--color-short);
-    }
-
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 16px;
-    }
-
-    .symbol-box {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .symbol-name {
-      font-size: 20px;
-      font-weight: 900;
-      letter-spacing: 0.5px;
-    }
-
-    .direction-badge {
-      font-size: 12px;
-      font-weight: 800;
-      padding: 4px 10px;
-      border-radius: 6px;
-    }
-
     .badge-long {
-      background: var(--color-long-bg);
-      color: var(--color-long);
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
       border: 1px solid rgba(16, 185, 129, 0.3);
     }
-
     .badge-short {
-      background: var(--color-short-bg);
-      color: var(--color-short);
-      border: 1px solid rgba(239, 68, 68, 0.3);
+      background: rgba(244, 63, 94, 0.15);
+      color: #f43f5e;
+      border: 1px solid rgba(244, 63, 94, 0.3);
     }
-
-    /* Live BTC Correlation Badge */
-    .btc-shield-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      margin-bottom: 14px;
-      font-weight: 600;
+    .pulse-dot {
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 1.8s infinite;
     }
-
-    .btc-shield-normal {
-      background: rgba(59, 130, 246, 0.1);
-      color: #60a5fa;
-      border: 1px solid rgba(59, 130, 246, 0.25);
-    }
-
-    .btc-shield-warning {
-      background: var(--color-warning-bg);
-      color: var(--color-warning);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      animation: alertPulse 1.5s infinite;
-    }
-
-    .btc-shield-power {
-      background: rgba(139, 92, 246, 0.12);
-      color: #a78bfa;
-      border: 1px solid rgba(139, 92, 246, 0.35);
-    }
-
-    @keyframes alertPulse {
-      0% { opacity: 0.7; }
-      50% { opacity: 1; }
-      100% { opacity: 0.7; }
-    }
-
-    .trade-levels {
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 16px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .level-item {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .level-title {
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-bottom: 2px;
-    }
-
-    .level-value {
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .target-highlight {
-      grid-column: span 2;
-      background: rgba(16, 185, 129, 0.08);
-      border: 1px solid rgba(16, 185, 129, 0.2);
-      border-radius: 8px;
-      padding: 10px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .sl-highlight {
-      grid-column: span 2;
-      background: rgba(239, 68, 68, 0.08);
-      border: 1px solid rgba(239, 68, 68, 0.2);
-      border-radius: 8px;
-      padding: 10px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .card-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: auto;
-      padding-top: 12px;
-      border-top: 1px solid var(--border-color);
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .btn-timeline {
-      background: #1e293b;
-      border: 1px solid #334155;
-      color: var(--text-main);
-      padding: 6px 14px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: 600;
-      transition: background 0.2s;
-    }
-
-    .btn-timeline:hover {
-      background: #334155;
-    }
-
-    /* History Table */
-    .history-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 14px;
-      overflow: hidden;
-    }
-
-    .table-container {
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: right;
-      font-size: 13px;
-    }
-
-    th {
-      background: rgba(15, 23, 42, 0.8);
-      color: var(--text-muted);
-      padding: 14px 18px;
-      font-weight: 600;
-      border-bottom: 1px solid var(--border-color);
-      white-space: nowrap;
-    }
-
-    td {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border-color);
-      white-space: nowrap;
-    }
-
-    tr:hover td {
-      background: var(--bg-card-hover);
-    }
-
-    .status-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 6px;
-      display: inline-block;
-    }
-
-    .status-tp {
-      background: var(--color-long-bg);
-      color: var(--color-long);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-    }
-
-    .status-sl {
-      background: var(--color-short-bg);
-      color: var(--color-short);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-    }
-
-    .status-missed {
-      background: rgba(148, 163, 184, 0.1);
-      color: var(--text-muted);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-    }
-
-    /* Timeline Modal */
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.75);
-      backdrop-filter: blur(4px);
-      z-index: 1000;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .modal-backdrop.active {
-      display: flex;
-    }
-
-    .modal-box {
-      background: var(--bg-card);
-      border: 1px solid #334155;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 650px;
-      max-height: 85vh;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-    }
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 18px 24px;
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    .modal-title {
-      font-size: 16px;
-      font-weight: 800;
-    }
-
-    .btn-close {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      font-size: 22px;
-      cursor: pointer;
-      line-height: 1;
-    }
-
-    .modal-body {
-      padding: 24px;
-      overflow-y: auto;
-    }
-
-    /* Timeline list inside modal */
-    .timeline-stream {
-      position: relative;
-      padding-right: 24px;
-      border-right: 2px solid #1e293b;
-      display: flex;
-      flex-direction: column;
-      gap: 22px;
-    }
-
-    .timeline-node {
-      position: relative;
-    }
-
-    .timeline-node::before {
-      content: '';
-      position: absolute;
-      right: -31px;
-      top: 4px;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: #3b82f6;
-      border: 3px solid var(--bg-card);
-    }
-
-    .timeline-node.tp::before { background: var(--color-long); }
-    .timeline-node.sl::before { background: var(--color-short); }
-    .timeline-node.warning::before { background: var(--color-warning); }
-
-    .node-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 4px;
-    }
-
-    .node-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-
-    .node-time {
-      font-size: 11px;
-      color: var(--text-muted);
-      direction: ltr;
-    }
-
-    .node-desc {
-      font-size: 12px;
-      color: #cbd5e1;
-      line-height: 1.5;
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 40px 20px;
-      color: var(--text-muted);
-      font-size: 14px;
+    @keyframes pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
   </style>
 </head>
-<body>
+<body class="min-h-screen p-4 md:p-8">
 
-  <div class="container">
-    <!-- Header -->
-    <header>
+  <div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- هدر داشبورد -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 glass-card rounded-2xl border-t-2 border-t-emerald-500">
       <div>
-        <div class="brand-title">
-          <span>⚡️ رادار شکار نقدینگی و اسکالپ اسنایپر</span>
+        <div class="flex items-center gap-3">
+          <span class="text-3xl">⚡️</span>
+          <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">رادار شکار نقدینگی و اسکالپ اسنایپر</h1>
         </div>
-        <div class="brand-subtitle">استراتژی اختصاصی ۱۵ و ۵ دقیقه | اهرم ۱۰x-۲۰x | خروج ۱۰۰٪ نقدینگی در تارگت فرانت‌ران</div>
+        <p class="text-slate-400 text-sm mt-1.5">استراتژی اختصاصی ۱۵ و ۵ دقیقه | اهرم ۱۰x-۲۰x | خروج ۱۰۰٪ نقدینگی در تارگت فرانت‌ران</p>
       </div>
-      <div class="header-controls">
-        <div class="refresh-badge">
-          <div class="pulse-dot"></div>
-          <span>پایش خودکار لایو (هر ۳۰ ثانیه)</span>
-        </div>
+
+      <div class="flex items-center gap-3 self-start md:self-auto bg-slate-900/80 px-4 py-2.5 rounded-xl border border-slate-700/60 text-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 pulse-dot"></span>
+        <span class="text-slate-300">پایش خودکار لایو (هر ۳۰ ثانیه)</span>
+        <span id="last-update" class="font-mono text-emerald-400 mr-2">در حال بارگذاری...</span>
       </div>
     </header>
 
-    <!-- KPI Summary Cards -->
-    <div class="metrics-grid">
-      <div class="metric-card">
-        <div class="metric-label">
-          <span>موقعیت‌های فعال در کمین</span>
-          <span>🎯</span>
+    <!-- کارت‌های خلاصه آمار -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="glass-card p-5 rounded-2xl relative overflow-hidden">
+        <div class="text-xs text-slate-400 font-medium">موقعیت‌های فعال در کمین</div>
+        <div class="flex items-baseline justify-between mt-2">
+          <div id="stat-active" class="text-3xl font-black font-mono text-white">0</div>
+          <span class="text-2xl">🎯</span>
         </div>
-        <div class="metric-value" id="kpi-active-count">۰</div>
-        <div class="metric-sub">در انتظار ورود یا اصابت تارگت</div>
+        <div class="text-[11px] text-slate-500 mt-1">در انتظار ورود یا اصابت تارگت</div>
       </div>
 
-      <div class="metric-card">
-        <div class="metric-label">
-          <span>نرخ برد کل اسکالپ‌ها</span>
-          <span>🏆</span>
+      <div class="glass-card p-5 rounded-2xl relative overflow-hidden">
+        <div class="text-xs text-slate-400 font-medium">نرخ برد کل اسکالپ‌ها</div>
+        <div class="flex items-baseline justify-between mt-2">
+          <div id="stat-winrate" class="text-3xl font-black font-mono text-emerald-400">0%</div>
+          <span class="text-2xl">🏆</span>
         </div>
-        <div class="metric-value" id="kpi-winrate">۰%</div>
-        <div class="metric-sub" id="kpi-tp-sl-count">۰ تارگت / ۰ استاپ</div>
+        <div id="stat-winloss-desc" class="text-[11px] text-slate-500 mt-1">0 تارگت / 0 استاپ</div>
       </div>
 
-      <div class="metric-card">
-        <div class="metric-label">
-          <span>میانگین سود اهرم ۱۰x</span>
-          <span>🔥</span>
+      <div class="glass-card p-5 rounded-2xl relative overflow-hidden">
+        <div class="text-xs text-slate-400 font-medium">میانگین سود اهرم ۱۰x</div>
+        <div class="flex items-baseline justify-between mt-2">
+          <div id="stat-avggain" class="text-3xl font-black font-mono text-cyan-400">+۰.۰%</div>
+          <span class="text-2xl">🔥</span>
         </div>
-        <div class="metric-value" id="kpi-avg-gain">+۰.۰%</div>
-        <div class="metric-sub">به ازای هر ستاپ برنده</div>
+        <div class="text-[11px] text-slate-500 mt-1">به ازای هر ستاپ برنده</div>
       </div>
 
-      <div class="metric-card">
-        <div class="metric-label">
-          <span>پایش همبستگی زنده BTC</span>
-          <span>🛡</span>
+      <div class="glass-card p-5 rounded-2xl relative overflow-hidden">
+        <div class="text-xs text-slate-400 font-medium">پایش همبستگی زنده BTC</div>
+        <div class="flex items-baseline justify-between mt-2">
+          <div id="stat-btcshield" class="text-xl font-bold font-mono text-emerald-400">فعال</div>
+          <span class="text-2xl">🛡</span>
         </div>
-        <div class="metric-value" style="font-size: 20px; color: #60a5fa;">فعال</div>
-        <div class="metric-sub">شیلد ۵ دقیقه‌ای ضد نوسان ناگهانی</div>
+        <div class="text-[11px] text-slate-500 mt-1">شیلد ۵ دقیقه‌ای ضد نوسان ناگهانی</div>
       </div>
     </div>
 
-    <!-- Active Scalp Signals Section -->
-    <div class="section-header">
-      <div class="section-title">
-        <span>موقعیت‌های جاری اسکالپ</span>
-        <span class="counter-tag" id="active-tag-count">۰ پوزیشن</span>
+    <!-- بخش سیگنال‌های زنده و جاری -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+          <span>موقعیت‌های جاری اسکالپ</span>
+          <span id="active-badge" class="bg-emerald-500/20 text-emerald-400 text-xs px-2.5 py-0.5 rounded-full border border-emerald-500/30">۰ پوزیشن</span>
+        </h2>
       </div>
-    </div>
 
-    <div class="signals-grid" id="active-signals-container">
-      <div class="empty-state" style="grid-column: 1 / -1;">در حال فراخوانی داده‌های بازار...</div>
-    </div>
+      <div id="active-cards-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- کارت‌های سیگنال به صورت داینامیک رندر می‌شوند -->
+      </div>
+    </section>
 
-    <!-- Signal History Section -->
-    <div class="section-header" style="margin-top: 40px;">
-      <div class="section-title">
+    <!-- تاریخچه معاملات بسته شده -->
+    <section class="glass-card rounded-2xl p-5 overflow-hidden">
+      <h2 class="text-lg font-bold text-white mb-4 flex items-center justify-between">
         <span>تاریخچه معاملات بسته شده</span>
-        <span class="counter-tag" style="background: rgba(148, 163, 184, 0.15); color: #cbd5e1;" id="history-tag-count">۰ معامله</span>
-      </div>
-    </div>
+        <span id="history-badge" class="text-xs font-normal text-slate-400">۰ معامله</span>
+      </h2>
 
-    <div class="history-card">
-      <div class="table-container">
-        <table>
-          <thead>
+      <div class="overflow-x-auto">
+        <table class="w-full text-right text-xs">
+          <thead class="bg-slate-900/60 text-slate-400 border-b border-slate-800">
             <tr>
-              <th>نماد</th>
-              <th>جهت</th>
-              <th>محدوده ورود</th>
-              <th>نرخ خروج</th>
-              <th>تارگت هدف</th>
-              <th>حرکت اسپات</th>
-              <th>سود اهرم ۱۰x</th>
-              <th>نتیجه معامله</th>
-              <th>زمان خروج</th>
-              <th>وقایع‌نگاری</th>
+              <th class="p-3">نماد</th>
+              <th class="p-3">جهت</th>
+              <th class="p-3">محدوده ورود</th>
+              <th class="p-3">نرخ خروج</th>
+              <th class="p-3">تارگت هدف</th>
+              <th class="p-3">حرکت اسپات</th>
+              <th class="p-3">سود اهرم ۱۰x</th>
+              <th class="p-3">نتیجه معامله</th>
+              <th class="p-3">زمان خروج</th>
+              <th class="p-3 text-center">وقایع‌نگاری</th>
             </tr>
           </thead>
-          <tbody id="history-table-body">
-            <tr>
-              <td colspan="10" class="empty-state">درحال بارگذاری تاریخچه...</td>
-            </tr>
+          <tbody id="history-tbody" class="divide-y divide-slate-800/60">
+            <!-- ردیف‌های جدول تاریخچه -->
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
+
   </div>
 
-  <!-- Timeline Modal -->
-  <div class="modal-backdrop" id="timeline-modal">
-    <div class="modal-box">
-      <div class="modal-header">
-        <div class="modal-title" id="modal-signal-title">تایم‌لاین ترتیبی وقایع معامله</div>
-        <button class="btn-close" onclick="closeTimelineModal()">&times;</button>
+  <!-- مودال تایم‌لاین وقایع معاملاتی -->
+  <div id="timeline-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-lg w-full rounded-2xl p-6 border border-slate-700 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 id="modal-title" class="text-base font-bold text-white flex items-center gap-2">
+          <span>📋 تایم‌لاین رویدادهای ستاپ</span>
+        </h3>
+        <button onclick="closeTimelineModal()" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
       </div>
-      <div class="modal-body">
-        <div class="timeline-stream" id="modal-timeline-stream">
-          <!-- Populated by JS -->
-        </div>
+
+      <div id="modal-timeline-list" class="space-y-4 text-xs pr-2">
+        <!-- آیتم‌های تایم‌لاین با خط زمانی -->
       </div>
     </div>
   </div>
 
   <script>
-    let currentSignalsCache = [];
+    let globalActiveSignals = [];
+    let globalHistory = [];
 
-    async function fetchData() {
+    // فرمت‌دهی امن قیمت
+    function formatPrice(val) {
+      if (val === undefined || val === null || val === '' || isNaN(Number(val))) return '---';
+      const num = Number(val);
+      if (num === 0) return '0.00';
+      if (num < 0.0001) return num.toFixed(6);
+      if (num < 1) return num.toFixed(4);
+      if (num < 100) return num.toFixed(3);
+      return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // فرمت‌دهی امن درصد
+    function formatPct(val, withSign = true) {
+      if (val === undefined || val === null || val === '' || isNaN(Number(val))) return '۰.۰%';
+      const num = Number(val);
+      const sign = (withSign && num > 0) ? '+' : '';
+      return `${sign}${num.toFixed(1)}%`;
+    }
+
+    async function loadDashboardData() {
       try {
-        const [activeRes, historyRes] = await Promise.all([
-          fetch('./data/active-signals.json?t=' + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []),
-          fetch('./data/signal-history.json?t=' + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])
-        ]);
+        let data = null;
+        const endpoints = ['./data/dashboard.json', './data/active-signals.json'];
+        
+        try {
+          const res = await fetch('./data/dashboard.json?t=' + Date.now());
+          if (res.ok) data = await res.json();
+        } catch {}
 
-        const activeSignals = Array.isArray(activeRes) ? activeRes : [];
-        const historySignals = Array.isArray(historyRes) ? historyRes : [];
+        if (!data) {
+          try {
+            const res = await fetch('./data/active-signals.json?t=' + Date.now());
+            if (res.ok) {
+              const active = await res.json();
+              data = { activeSignals: active, history: [] };
+            }
+          } catch {}
+        }
 
-        currentSignalsCache = [...activeSignals, ...historySignals];
+        if (!data) return;
 
-        renderKPIs(activeSignals, historySignals);
-        renderActiveSignals(activeSignals);
-        renderHistoryTable(historySignals);
+        globalActiveSignals = Array.isArray(data.activeSignals) ? data.activeSignals : [];
+        globalHistory = Array.isArray(data.history) ? data.history : [];
+
+        renderHeader(data);
+        renderStats(data);
+        renderActiveCards(globalActiveSignals);
+        renderHistoryTable(globalHistory);
+
       } catch (err) {
-        console.error('Error fetching dashboard data:', err);
+        console.error('Data load error:', err);
       }
     }
 
-    function renderKPIs(active, history) {
-      document.getElementById('kpi-active-count').textContent = active.length;
-      document.getElementById('active-tag-count').textContent = `${active.length} پوزیشن`;
-      document.getElementById('history-tag-count').textContent = `${history.length} معامله`;
-
-      const tpTrades = history.filter(s => s.status === 'CLOSED_TP');
-      const slTrades = history.filter(s => s.status === 'CLOSED_SL');
-      const totalDecided = tpTrades.length + slTrades.length;
-
-      const winRate = totalDecided > 0 ? Math.round((tpTrades.length / totalDecided) * 100) : 0;
-      document.getElementById('kpi-winrate').textContent = `${winRate}%`;
-      document.getElementById('kpi-tp-sl-count').textContent = `${tpTrades.length} تارگت / ${slTrades.length} استاپ`;
-
-      if (tpTrades.length > 0) {
-        const sumGain = tpTrades.reduce((acc, curr) => acc + (curr.leveragedGain || ((curr.pnlPercent || 0) * 10)), 0);
-        const avgGain = (sumGain / tpTrades.length).toFixed(1);
-        document.getElementById('kpi-avg-gain').textContent = `+${avgGain}%`;
-      } else {
-        document.getElementById('kpi-avg-gain').textContent = '+۰.۰%';
+    function renderHeader(data) {
+      const el = document.getElementById('last-update');
+      if (el) {
+        el.innerText = data.updatedAtPersian || new Date().toLocaleTimeString('fa-IR');
       }
     }
 
-    function renderActiveSignals(signals) {
-      const container = document.getElementById('active-signals-container');
-      if (signals.length === 0) {
-        container.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">در حال حاضر هیچ معامله فعالی در جریان نیست. اسکنر هر ۳ دقیقه در جستجوی ستاپ‌های جدید است.</div>`;
+    function renderStats(data) {
+      const activeCount = globalActiveSignals.length;
+      document.getElementById('stat-active').innerText = activeCount;
+      document.getElementById('active-badge').innerText = `${activeCount} پوزیشن`;
+
+      const wins = globalHistory.filter(h => h.status === 'CLOSED_TP').length;
+      const losses = globalHistory.filter(h => h.status === 'CLOSED_SL').length;
+      const total = wins + losses;
+      const winRate = total > 0 ? Math.round((wins / total) * 100) : (data.stats?.winRate || 0);
+
+      document.getElementById('stat-winrate').innerText = `${winRate}%`;
+      document.getElementById('stat-winloss-desc').innerText = `${wins} تارگت / ${losses} استاپ`;
+
+      const wonGains = globalHistory.filter(h => h.status === 'CLOSED_TP' && Number(h.gainLev10x) > 0).map(h => Number(h.gainLev10x));
+      const avgGain = wonGains.length > 0 
+        ? (wonGains.reduce((a, b) => a + b, 0) / wonGains.length).toFixed(1)
+        : (data.stats?.avgGainLev10x || '۰.۰');
+      
+      document.getElementById('stat-avggain').innerText = `+${avgGain}%`;
+      document.getElementById('history-badge').innerText = `${globalHistory.length} معامله`;
+    }
+
+    function renderActiveCards(signals) {
+      const container = document.getElementById('active-cards-container');
+      if (!signals || signals.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full glass-card rounded-2xl p-8 text-center text-slate-400">
+            <span class="text-3xl block mb-2">🔭</span>
+            <p>در حال حاضر هیچ پوزیشن فعالی وجود ندارد. اسکنر ۱۵ و ۵ دقیقه در کمین ستاپ پرقدرت بعدی است.</p>
+          </div>
+        `;
         return;
       }
 
-      container.innerHTML = signals.map(s => {
-        const isLong = s.type === 'LONG';
-        const cleanSymbol = s.symbol.replace('_', '/');
+      container.innerHTML = signals.map(sig => {
+        const isLong = sig.direction === 'LONG';
         const badgeClass = isLong ? 'badge-long' : 'badge-short';
-        const badgeText = isLong ? 'خرید (LONG)' : 'فروش (SHORT)';
-        const cardClass = isLong ? 'long' : 'short';
+        const dirText = isLong ? 'خرید (LONG)' : 'فروش (SHORT)';
 
-        // BTC Shield Badge calculation
-        let btcBadge = `<div class="btc-shield-badge btc-shield-normal">🛡 وضعیت بیت‌کوین: نرمال و باثبات</div>`;
-        if (s.status === 'SUSPENDED' || s.suspensionWarned) {
-          btcBadge = `<div class="btc-shield-badge btc-shield-warning">⚠️ تعلیق اضطراری: نوسان مخالف بیت‌کوین</div>`;
-        } else if (s.powerConfirmed) {
-          btcBadge = `<div class="btc-shield-badge btc-shield-power">💪 تایید قدرت نهنگ: مقاوم در برابر BTC</div>`;
+        const min = sig.entryMin ?? sig.entryZone?.[0] ?? sig.entryPrice ?? 0;
+        const max = sig.entryMax ?? sig.entryZone?.[1] ?? sig.entryPrice ?? 0;
+        const entryStr = (min && max && min !== max) ? `${formatPrice(min)} - ${formatPrice(max)}` : formatPrice(min || max);
+
+        const targetStr = formatPrice(sig.singleTp ?? sig.target ?? sig.tp1 ?? 0);
+        const stopStr = formatPrice(sig.structuralStop ?? sig.stopLoss ?? 0);
+        const rr = sig.rrRatio || (min && targetStr !== '---' && stopStr !== '---' ? (Math.abs(sig.singleTp - min) / Math.abs(min - sig.structuralStop)).toFixed(1) : '1.8');
+
+        const gain10 = Number(sig.expectedProfitLev10x) || (min && sig.singleTp ? Math.abs((sig.singleTp - min)/min * 1000).toFixed(1) : '15.0');
+        const gain20 = Number(sig.expectedProfitLev20x) || (Number(gain10) * 2).toFixed(1);
+        const slDist = Number(sig.slDistancePct) || (min && sig.structuralStop ? Math.abs((min - sig.structuralStop)/min * 100).toFixed(2) : '0.65');
+
+        let btcAlertBanner = '';
+        if (sig.btcCorrelationStatus === 'BTC_ADVERSE_SUSPENSION') {
+          btcAlertBanner = `
+            <div class="bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs p-2.5 rounded-xl flex items-center gap-2">
+              <span>⚠️</span>
+              <span>تعلیق اضطراری: نوسان مخالف بیت‌کوین | توصیه به ریسک‌فری یا خروج سریع</span>
+            </div>
+          `;
         }
 
-        const isFilled = s.isFilled || s.status === 'ACTIVE' || s.status === 'SUSPENDED';
-        const currentStatusText = isFilled ? 'فعال و در جریان' : 'در کمین فعال‌سازی اوردر';
-
         return `
-          <div class="signal-card ${cardClass}">
-            <div class="card-top">
-              <div class="symbol-box">
-                <span class="symbol-name">${cleanSymbol}</span>
-                <span class="direction-badge ${badgeClass}">${badgeText}</span>
+          <div class="glass-card rounded-2xl p-5 space-y-4 border-l-4 ${isLong ? 'border-l-emerald-500' : 'border-l-rose-500'}">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="text-base font-black text-white font-mono">${sig.symbol}</span>
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold ${badgeClass}">${dirText}</span>
               </div>
-              <span style="font-size: 11px; color: ${isFilled ? '#10b981' : '#f59e0b'}; font-weight: 700;">
-                ● ${currentStatusText}
-              </span>
-            </div>
-
-            ${btcBadge}
-
-            <div class="trade-levels">
-              <div class="level-item">
-                <span class="level-title">باکس ورود دقیق</span>
-                <span class="level-value">${s.entryMin} - ${s.entryMax}</span>
-              </div>
-              <div class="level-item">
-                <span class="level-title">ریسک به ریوارد (R/R)</span>
-                <span class="level-value" style="color: #60a5fa;">1 : ${s.rrRatio}</span>
-              </div>
-
-              <div class="target-highlight">
-                <div>
-                  <div style="font-size: 11px; color: #10b981; font-weight: 700;">🏁 تارگت فرانت‌ران (۱۰۰٪ خروج)</div>
-                  <div style="font-size: 16px; font-weight: 900; color: #10b981;">${s.singleTp}</div>
-                </div>
-                <div style="text-align: left;">
-                  <div style="font-size: 11px; color: var(--text-muted);">سود اهرم ۱۰x / ۲۰x</div>
-                  <div style="font-size: 13px; font-weight: 800; color: #10b981;">+${(s.targetGainPercent * 10).toFixed(1)}% / +${(s.targetGainPercent * 20).toFixed(1)}%</div>
-                </div>
-              </div>
-
-              <div class="sl-highlight">
-                <div>
-                  <div style="font-size: 11px; color: #ef4444; font-weight: 700;">🛑 حد ضرر ساختاری (ابطال ۵دقیقه)</div>
-                  <div style="font-size: 15px; font-weight: 800; color: #ef4444;">${s.sl}</div>
-                </div>
-                <div style="text-align: left;">
-                  <div style="font-size: 11px; color: var(--text-muted);">افت سرمایه</div>
-                  <div style="font-size: 13px; font-weight: 800; color: #ef4444;">-${s.slPercent}%</div>
-                </div>
+              <div class="flex items-center gap-1.5 text-xs text-emerald-400">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
+                <span>فعال و در جریان</span>
               </div>
             </div>
 
-            <div class="card-footer">
-              <span>⏰ صدور: ${s.timeFa || '---'}</span>
-              <button class="btn-timeline" onclick="openTimelineModal('${s.id}')">📋 تایم‌لاین وقایع</button>
+            ${btcAlertBanner}
+
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                <div class="text-slate-400 text-[11px]">باکس ورود دقیق</div>
+                <div class="font-mono text-white font-bold mt-1">${entryStr}</div>
+              </div>
+
+              <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                <div class="text-slate-400 text-[11px]">ریسک به ریوارد (R/R)</div>
+                <div class="font-mono text-cyan-400 font-bold mt-1">1 : ${rr}</div>
+              </div>
+
+              <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                <div class="text-slate-400 text-[11px]">🏁 تارگت فرانت‌ران (۱۰۰٪ خروج)</div>
+                <div class="font-mono text-emerald-400 font-bold mt-1">${targetStr}</div>
+                <div class="text-[10px] text-emerald-500 mt-0.5">سود ۱۰x / ۲۰x: +${gain10}% / +${gain20}%</div>
+              </div>
+
+              <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                <div class="text-slate-400 text-[11px]">🛑 حد ضرر ساختاری (ابطال ۵دقیقه)</div>
+                <div class="font-mono text-rose-400 font-bold mt-1">${stopStr}</div>
+                <div class="text-[10px] text-rose-500 mt-0.5">فاصله تا ابطال: -${slDist}%</div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs text-slate-400">
+              <div>⏰ صدور: <span class="font-mono text-slate-300">${sig.timePersian || 'به‌تازگی'}</span></div>
+              <button onclick="openTimelineModal('${sig.id}')" class="text-cyan-400 hover:text-cyan-300 flex items-center gap-1">
+                <span>📋</span>
+                <span>تایم‌لاین وقایع</span>
+              </button>
             </div>
           </div>
         `;
@@ -791,92 +352,92 @@
     }
 
     function renderHistoryTable(history) {
-      const tbody = document.getElementById('history-table-body');
-      if (history.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" class="empty-state">تاکنون معامله بسته‌شده‌ای ثبت نشده است.</td></tr>`;
+      const tbody = document.getElementById('history-tbody');
+      if (!history || history.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-500">تاریخچه‌ای ثبت نشده است.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = history.slice(0, 40).map(s => {
-        const isLong = s.type === 'LONG';
-        const cleanSymbol = s.symbol.replace('_', '/');
-        const dirBadge = isLong ? '<span style="color: #10b981; font-weight:700;">خرید</span>' : '<span style="color: #ef4444; font-weight:700;">فروش</span>';
+      tbody.innerHTML = history.map(item => {
+        const isLong = item.direction === 'LONG';
+        const dirBadge = isLong
+          ? '<span class="text-emerald-400 font-bold">خرید</span>'
+          : '<span class="text-rose-400 font-bold">فروش</span>';
 
-        let statusPill = '<span class="status-pill status-missed">لغو / منقضی</span>';
-        if (s.status === 'CLOSED_TP') {
-          statusPill = '<span class="status-pill status-tp">🏁 اصابت تارگت (۱۰۰٪ نقد)</span>';
-        } else if (s.status === 'CLOSED_SL') {
-          statusPill = '<span class="status-pill status-sl">🛑 حد ضرر ساختاری</span>';
-        } else if (s.status === 'MISSED_ENTRY') {
-          statusPill = '<span class="status-pill status-missed">فرار قیمت به تارگت</span>';
+        let resBadge = '';
+        if (item.status === 'CLOSED_TP') {
+          resBadge = '<span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded text-[11px]">برد تارگت</span>';
+        } else if (item.status === 'CLOSED_SL') {
+          resBadge = '<span class="bg-rose-500/15 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded text-[11px]">استاپ ساختاری</span>';
+        } else {
+          resBadge = '<span class="bg-slate-700/30 text-slate-400 border border-slate-700 px-2 py-0.5 rounded text-[11px]">خروج فرسایشی</span>';
         }
 
-        const pnl = s.pnlPercent || 0;
-        const pnlColor = pnl >= 0 ? '#10b981' : '#ef4444';
-        const pnlSign = pnl > 0 ? '+' : '';
-        const lev10x = s.leveragedGain !== undefined ? s.leveragedGain : (pnl * 10).toFixed(1);
+        const entryVal = item.entryMin && item.entryMax && item.entryMin !== item.entryMax 
+          ? `${formatPrice(item.entryMin)} - ${formatPrice(item.entryMax)}`
+          : formatPrice(item.entryPrice || item.entry || '---');
+
+        const gain10 = Number(item.gainLev10x || 0);
+        const gain10Color = gain10 > 0 ? 'text-emerald-400' : (gain10 < 0 ? 'text-rose-400' : 'text-slate-400');
 
         return `
-          <tr>
-            <td style="font-weight: 800;">${cleanSymbol}</td>
-            <td>${dirBadge}</td>
-            <td>${s.fillPrice || s.entryMin}</td>
-            <td style="font-weight: 700;">${s.exitPrice || '---'}</td>
-            <td>${s.singleTp}</td>
-            <td style="color: ${pnlColor}; font-weight: 800;">${pnlSign}${pnl}%</td>
-            <td style="color: ${pnlColor}; font-weight: 800;">${pnlSign}${lev10x}%</td>
-            <td>${statusPill}</td>
-            <td style="color: var(--text-muted); font-size: 11px;">${s.closedTimeFa || s.timeFa || '---'}</td>
-            <td>
-              <button class="btn-timeline" onclick="openTimelineModal('${s.id}')">مشاهده</button>
+          <tr class="hover:bg-slate-900/40">
+            <td class="p-3 font-mono font-bold text-white">${item.symbol}</td>
+            <td class="p-3">${dirBadge}</td>
+            <td class="p-3 font-mono text-slate-300">${entryVal}</td>
+            <td class="p-3 font-mono text-white">${formatPrice(item.exitPrice)}</td>
+            <td class="p-3 font-mono text-emerald-400/90">${formatPrice(item.singleTp || item.target)}</td>
+            <td class="p-3 font-mono">${formatPct(item.spotGainPct)}</td>
+            <td class="p-3 font-mono font-bold ${gain10Color}">${formatPct(gain10)}</td>
+            <td class="p-3">${resBadge}</td>
+            <td class="p-3 font-mono text-slate-400">${item.closedAtPersian || item.timePersian || '---'}</td>
+            <td class="p-3 text-center">
+              <button onclick="openTimelineModal('${item.id}', true)" class="text-cyan-400 hover:underline">مشاهده</button>
             </td>
           </tr>
         `;
       }).join('');
     }
 
-    function openTimelineModal(signalId) {
-      const signal = currentSignalsCache.find(s => s.id === signalId);
-      if (!signal) return;
+    function openTimelineModal(sigId, fromHistory = false) {
+      const list = fromHistory ? globalHistory : globalActiveSignals;
+      const sig = list.find(s => s.id === sigId);
+      if (!sig) return;
 
-      const titleEl = document.getElementById('modal-signal-title');
-      const cleanSymbol = signal.symbol.replace('_', '/');
-      titleEl.textContent = `تایم‌لاین ترتیبی وقایع #${cleanSymbol} (${signal.type})`;
+      document.getElementById('modal-title').innerText = `📋 وقایع‌نگاری زنده: ${sig.symbol} (${sig.direction})`;
+      const container = document.getElementById('modal-timeline-list');
 
-      const streamEl = document.getElementById('modal-timeline-stream');
-      const timeline = Array.isArray(signal.timeline) ? signal.timeline : [];
+      const timeline = Array.isArray(sig.timeline) && sig.timeline.length > 0
+        ? sig.timeline
+        : [
+            {
+              timePersian: sig.timePersian || '---',
+              titlePersian: 'شکار نقدینگی و صدور سیگنال',
+              desc: `ستاپ در محدوده ورود با تارگت فرانت‌ران ${formatPrice(sig.singleTp)} صادر شد.`
+            }
+          ];
 
-      if (timeline.length === 0) {
-        streamEl.innerHTML = `<div class="empty-state">هیچ رویدادی برای این ستاپ ثبت نشده است.</div>`;
-      } else {
-        streamEl.innerHTML = timeline.map(evt => {
-          let nodeClass = '';
-          if (evt.type === 'TARGET_REACHED') nodeClass = 'tp';
-          else if (evt.type === 'STRUCTURAL_STOP_HIT') nodeClass = 'sl';
-          else if (evt.type === 'BTC_ADVERSE_SUSPENSION') nodeClass = 'warning';
+      container.innerHTML = timeline.map((ev, idx) => `
+        <div class="relative pl-6 border-r-2 border-slate-700 space-y-1">
+          <div class="absolute -right-[7px] top-1 w-3 h-3 rounded-full bg-cyan-500"></div>
+          <div class="flex items-center justify-between text-slate-400 text-[11px]">
+            <span class="font-bold text-white text-xs">${ev.titlePersian || 'رویداد معاملاتی'}</span>
+            <span class="font-mono">${ev.timePersian || ''}</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">${ev.desc || ''}</p>
+        </div>
+      `).join('');
 
-          return `
-            <div class="timeline-node ${nodeClass}">
-              <div class="node-header">
-                <span class="node-title">${evt.title}</span>
-                <span class="node-time">${evt.timeFa}</span>
-              </div>
-              <div class="node-desc">${evt.description}</div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      document.getElementById('timeline-modal').classList.add('active');
+      document.getElementById('timeline-modal').classList.remove('hidden');
     }
 
     function closeTimelineModal() {
-      document.getElementById('timeline-modal').classList.remove('active');
+      document.getElementById('timeline-modal').classList.add('hidden');
     }
 
-    // Auto Refresh Loop every 30 seconds
-    fetchData();
-    setInterval(fetchData, 30000);
+    // لود اولیه و تکرار هر ۳۰ ثانیه
+    loadDashboardData();
+    setInterval(loadDashboardData, 30000);
   </script>
 </body>
 </html>
