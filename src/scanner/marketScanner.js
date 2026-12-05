@@ -1,80 +1,35 @@
 /**
  * src/scanner/marketScanner.js
  * 
- * موتور عملیاتی کشف ردپای نهنگ و استخرهای نقدینگی
- * مبتنی بر روانشناسی ناامیدی، همگامی/واگرایی با بیت‌کوین و تله‌های تکراری بازارگردان
+ * 🎯 گام اول: موتور اسکنر اسکالپ تک‌تارگت (Scalp Sniper Engine)
+ * - نقشه راه: ساختار ۱۵ دقیقه (شناسایی شکنجه‌ها و مقاومت‌های نقدینگی)
+ * - میکروسکوپ و ماشه: تایم‌فریم ۵ دقیقه (جرقه ورود و استاپ ساختاری تنگ)
+ * - خروج هوشمند: تک‌تارگت روی ۷۵٪ مسیر (خروج قبل از کلک‌های مقاومت)
  */
 
 import { fetchCandles, fetchTickers } from '../services/gate.js';
-import { analyzeBtcCommander } from '../analysis/btcCommander.js';
-import { analyzeSynchrony } from '../analysis/synchronyMap.js';
 
 const BTC_SYMBOL = 'BTC_USDT';
 
 /**
- * دریافت وضعیت ساختاری و اتاق فرمان بیت‌کوین
+ * محاسبه میانگین دامنه نوسان واقعی (ATR) برای اعتبارسنجی فاصله استاپ
  */
-export async function getBtcRegime() {
-  try {
-    const [c1h, c15m, c5m] = await Promise.all([
-      fetchCandles(BTC_SYMBOL, '1h', 100),
-      fetchCandles(BTC_SYMBOL, '15m', 100),
-      fetchCandles(BTC_SYMBOL, '5m', 100)
-    ]);
-
-    const commander = await analyzeBtcCommander(c1h, c15m, c5m);
-
-    let change6h = 0;
-    if (c1h && c1h.length >= 7) {
-      const pStart = c1h[c1h.length - 7].close;
-      const pEnd = c1h[c1h.length - 1].close;
-      if (pStart > 0) {
-        change6h = Number((((pEnd - pStart) / pStart) * 100).toFixed(2));
-      }
-    }
-
-    const currentPrice = c15m && c15m.length > 0 ? c15m[c15m.length - 1].close : 0;
-
-    // فیلتر هوشمند صدور مجوز لانگ/شورت بر اساس جهت سوخت نقدینگی نهنگ در BTC
-    let safeForLong = true;
-    let safeForShort = true;
-
-    if (commander.fuelDirection === 'SEEK_DOWN_LIQUIDITY' && commander.confidence >= 70) {
-      safeForLong = false;
-    }
-    if (commander.fuelDirection === 'SEEK_UP_LIQUIDITY' && commander.confidence >= 70) {
-      safeForShort = false;
-    }
-
-    return {
-      symbol: BTC_SYMBOL,
-      price: currentPrice,
-      trend: commander.phase || 'RANGE',
-      change6h,
-      safeForLong,
-      safeForShort,
-      commander,
-      rawCandles: { c1h, c15m }
-    };
-  } catch (err) {
-    console.error('Error computing BTC regime:', err.message);
-    return {
-      symbol: BTC_SYMBOL,
-      price: 0,
-      trend: 'RANGE',
-      change6h: 0,
-      safeForLong: true,
-      safeForShort: true,
-      commander: null,
-      rawCandles: { c1h: [], c15m: [] }
-    };
+function calculateAtr(candles, period = 14) {
+  if (!candles || candles.length < period + 1) return 0;
+  let sum = 0;
+  for (let i = candles.length - period; i < candles.length; i++) {
+    const h = candles[i].high;
+    const l = candles[i].low;
+    const prevC = candles[i - 1].close;
+    sum += Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC));
   }
+  return sum / period;
 }
 
 /**
- * یافتن سطوح کلیدی (پیوت‌های سووینگ ماژور)
+ * یافتن پیوت‌های ماژور (سقف‌ها و کف‌های ساختار)
  */
-function findPivots(candles, wing = 3) {
+function findPivots(candles, wing = 2) {
   const highs = [];
   const lows = [];
 
@@ -91,194 +46,265 @@ function findPivots(candles, wing = 3) {
       if (candles[j].low <= cLow) isLow = false;
     }
 
-    if (isHigh) highs.push({ index: i, price: cHigh, candle: candles[i] });
-    if (isLow) lows.push({ index: i, price: cLow, candle: candles[i] });
+    if (isHigh) highs.push({ index: i, price: cHigh, time: candles[i].time });
+    if (isLow) lows.push({ index: i, price: cLow, time: candles[i].time });
   }
 
   return { highs, lows };
 }
 
 /**
- * محاسبه ATR ساختاری
+ * ۱. ارزیابی رژیم و نبض ۵ دقیقه‌ای بیت‌کوین (BTC Scalp Shield)
  */
-function calculateAtr(candles, period = 14) {
-  if (!candles || candles.length < period + 1) return 0;
-  let sum = 0;
-  for (let i = candles.length - period; i < candles.length; i++) {
-    const h = candles[i].high;
-    const l = candles[i].low;
-    const prevC = candles[i - 1].close;
-    sum += Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC));
+export async function getBtcRegime() {
+  try {
+    const [c15m, c5m] = await Promise.all([
+      fetchCandles(BTC_SYMBOL, '15m', 60),
+      fetchCandles(BTC_SYMBOL, '5m', 40)
+    ]);
+
+    if (!c15m.length || !c5m.length) {
+      throw new Error('BTC candle data unavailable');
+    }
+
+    const currentPrice = c5m[c5m.length - 1].close;
+    const last5m = c5m[c5m.length - 1];
+    const prev5m = c5m[c5m.length - 2];
+
+    // بررسی مومنتوم فوق‌سریع ۵ دقیقه
+    const body5m = Math.abs(last5m.close - last5m.open);
+    const avgBody5m = c5m.slice(-15, -1).reduce((s, c) => s + Math.abs(c.close - c.open), 0) / 14;
+    const isViolent5mDrop = (last5m.close < last5m.open) && (body5m > avgBody5m * 1.8);
+    const isViolent5mPump = (last5m.close > last5m.open) && (body5m > avgBody5m * 1.8);
+
+    // محاسبه تغییرات ۶ ساعته
+    let change6h = 0;
+    if (c15m.length >= 25) {
+      const pStart = c15m[c15m.length - 25].close;
+      change6h = Number((((currentPrice - pStart) / pStart) * 100).toFixed(2));
+    }
+
+    // مجوز اسکالپ: اگر در ۵ دقیقه اخیر دامپ خشن نداریم، لانگ مجاز است
+    const safeForLong = !isViolent5mDrop;
+    const safeForShort = !isViolent5mPump;
+
+    // روند کلی ساختار
+    let trend = 'RANGE';
+    if (change6h > 1.0 && !isViolent5mDrop) trend = 'BULLISH';
+    else if (change6h < -1.0 && !isViolent5mPump) trend = 'BEARISH';
+
+    return {
+      symbol: BTC_SYMBOL,
+      price: currentPrice,
+      trend,
+      change6h,
+      safeForLong,
+      safeForShort,
+      isViolent5mDrop,
+      isViolent5mPump,
+      rawCandles: { c15m, c5m }
+    };
+  } catch (err) {
+    console.warn('BTC Regime fallback triggered:', err.message);
+    return {
+      symbol: BTC_SYMBOL,
+      price: 0,
+      trend: 'RANGE',
+      change6h: 0,
+      safeForLong: true,
+      safeForShort: true,
+      isViolent5mDrop: false,
+      isViolent5mPump: false,
+      rawCandles: { c15m: [], c5m: [] }
+    };
   }
-  return sum / period;
 }
 
 /**
- * کالبدشکافی رفتار یک جفت‌ارز و کشف تله‌های بازارگردان
+ * ۲. غربالگری یک نماد برای شکار موقعیت تک‌تارگت (Single TP)
  */
-async function evaluateSymbol(symbol, btcRegime) {
+async function evaluateScalpSymbol(symbol, btcRegime) {
   try {
-    const [c15m, c1h] = await Promise.all([
-      fetchCandles(symbol, '15m', 90),
-      fetchCandles(symbol, '1h', 70)
+    const [c15m, c5m] = await Promise.all([
+      fetchCandles(symbol, '15m', 60),
+      fetchCandles(symbol, '5m', 50)
     ]);
 
-    if (!c15m || c15m.length < 45 || !c1h || c1h.length < 25) {
+    if (!c15m || c15m.length < 35 || !c5m || c5m.length < 30) {
       return null;
     }
 
-    const currentPrice = c15m[c15m.length - 1].close;
-    const currentCandle = c15m[c15m.length - 1];
-    const atr = calculateAtr(c15m, 14);
+    const currentPrice = c5m[c5m.length - 1].close;
+    const last5m = c5m[c5m.length - 1];
+    const prev5m = c5m[c5m.length - 2];
+    const atr5m = calculateAtr(c5m, 14);
 
-    // ۱. بررسی همگامی و شتاب با بیت‌کوین
-    const btc15m = btcRegime?.rawCandles?.c15m || [];
-    const synchrony = analyzeSynchrony(c15m, btc15m, btcRegime?.commander);
-
-    // ۲. استخراج پیوت‌های ساختاری برای کشف نقدینگی استاپ‌ها
-    const pivots15m = findPivots(c15m.slice(0, -1), 3);
-    const pivots1h = findPivots(c1h.slice(0, -1), 2);
+    const pivots15m = findPivots(c15m.slice(0, -1), 2);
+    const pivots5m = findPivots(c5m.slice(0, -1), 2);
 
     let signal = null;
 
     // =========================================================================
-    // ستاپ ۱: شکار لانگ در نقطه اوج ناامیدی و انباشت مخفی نهنگ (Despair Purge & Reclaim)
+    // ستاپ اسکالپ لانگ (شکنجه کف در ۱۵ دقیقه + جرقه در ۵ دقیقه)
     // =========================================================================
-    const recentLows = pivots15m.lows.slice(-4);
-    if (recentLows.length >= 1 && btcRegime.safeForLong) {
-      const keyLow = recentLows.reduce((min, p) => p.price < min.price ? p : min, recentLows[0]);
+    if (btcRegime.safeForLong && pivots15m.lows.length >= 1) {
+      // ۱. یافتن کف ماژور ۱۵ دقیقه که محل تجمع استاپ‌ها بوده است
+      const recent15mLows = pivots15m.lows.slice(-3);
+      const keyLow15m = recent15mLows.reduce((min, p) => p.price < min.price ? p : min, recent15mLows[0]);
 
-      // بررسی فرکتال: آیا در ۱۰ کندل اخیر، کف کلیدی شکسته شده (استاپ‌ها زده شده) و قیمت مجدد بالای آن تثبیت شده؟
-      const scanWindow = c15m.slice(-10);
-      const lowestInWindow = Math.min(...scanWindow.map(c => c.low));
-      const hasSweptKeyLow = lowestInWindow < keyLow.price;
-      const isConsolidatingAbove = currentCandle.close >= keyLow.price && currentCandle.low >= keyLow.price * 0.995;
+      // آیا شکنجه رخ داده؟ (قیمت کف را در ۱۰ کندل اخیر لمس/شدوی کرده و بازپس گرفته است)
+      const last10Candles15m = c15m.slice(-10);
+      const lowestIn10 = Math.min(...last10Candles15m.map(c => c.low));
+      const hasSweptFloor = lowestIn10 <= keyLow15m.price * 1.002;
+      const isAboveFloor = currentPrice >= keyLow15m.price;
 
-      // شرط طلایی: بیت‌کوین ضعیف بوده ولی این ارز شتاب مثبت گرفته یا حاضر به ریزش بیشتر نشده
-      const whaleAbsorbing = synchrony.relativeAcceleration > 0 || synchrony.whaleDivergence?.type === 'BULLISH_ABSORPTION' || synchrony.holdingFloorWhileBtcDumps;
+      // ۲. یافتن هدف اصلی نقدینگی (نزدیک‌ترین مقاومت ۱۵ دقیقه بالای سر)
+      const validHighs15m = pivots15m.highs.filter(h => h.price > currentPrice * 1.006);
+      
+      if (hasSweptFloor && isAboveFloor && validHighs15m.length >= 1) {
+        const nextResistance15m = validHighs15m[0].price;
+        const totalDistancePct = ((nextResistance15m - currentPrice) / currentPrice) * 100;
 
-      if (hasSweptKeyLow && isConsolidatingAbove && whaleAbsorbing) {
-        // استاپ ساختاری: زیر کمترین شدوی هانت‌شده (نقطه ابطال تحلیل نهنگ) منهای مقداری بافر ATR
-        const structuralStop = Number((lowestInWindow - (atr * 0.3)).toFixed(6));
-        const risk = currentPrice - structuralStop;
+        // فاصله تا مقاومت باید بین ۱.۰٪ تا ۴.۵٪ باشد (محدوده ایده‌آل اسکالپ)
+        if (totalDistancePct >= 1.0 && totalDistancePct <= 4.5) {
+          
+          // ۳. ماشه ۵ دقیقه‌ای: آیا فشردگی شکسته شده و جرقه صعودی خورده؟
+          const last4Candles5m = c5m.slice(-5, -1);
+          const maxHighInBase5m = Math.max(...last4Candles5m.map(c => Math.max(c.open, c.close)));
+          const minLowInBase5m = Math.min(...last4Candles5m.map(c => c.low));
 
-        if (risk > 0 && (risk / currentPrice) <= 0.055 && (risk / currentPrice) >= 0.006) {
-          // تارگت‌ها بر مبنای استخرهای نقدینگی سقف (سقف‌های دست‌نخورده ۱ ساعته)
-          const targetPools = pivots1h.highs.filter(h => h.price > currentPrice).map(h => h.price);
-          const tp1 = targetPools.length > 0 ? targetPools[0] : Number((currentPrice + (risk * 2.0)).toFixed(6));
-          const tp2 = targetPools.length > 1 ? targetPools[1] : Number((currentPrice + (risk * 3.4)).toFixed(6));
-          const tp3 = Number((currentPrice + (risk * 5.0)).toFixed(6));
+          // جرقه: کندل ۵ دقیقه با بدنه خوب سقف بیس ۵ دقیقه‌ای را شکسته است
+          const isSparkUp = (last5m.close > maxHighInBase5m) && (last5m.close > last5m.open);
 
-          const rr = (tp1 - currentPrice) / risk;
+          if (isSparkUp) {
+            // ۴. استاپ ساختاری بی‌رحمانه: زیر کف بیس ۵ دقیقه‌ای (شکست این یعنی اشتباه کردیم و خروج)
+            const structuralStop = Number((minLowInBase5m - (atr5m * 0.25)).toFixed(6));
+            const stopDistancePct = Number((((currentPrice - structuralStop) / currentPrice) * 100).toFixed(2));
 
-          if (rr >= 1.5) {
-            signal = {
-              symbol,
-              direction: 'LONG',
-              entryPrice: currentPrice,
-              stopLoss: structuralStop,
-              tp1,
-              tp2,
-              tp3,
-              riskRewardRatio: Number(rr.toFixed(2)),
-              confidence: Math.min(96, Math.round(75 + (synchrony.relativeAcceleration > 0 ? 12 : 0) + (synchrony.whaleDivergence?.detected ? 8 : 0))),
-              setupType: 'DESPAIR_PURGE_ACCUMULATION',
-              whaleTrap: `شکار فروشندگان در کف ${keyLow.price}؛ جمع‌آوری استاپ‌ها و بازپس‌گیری پرقدرت سطح`,
-              evidence: [
-                `استاپ‌های خرد زیر کف ${keyLow.price} در شدوی $${lowestInWindow} بلعیده شد`,
-                `شتاب چرخش نسبت به بیت‌کوین مثبت است (+${synchrony.relativeAcceleration}%)`,
-                synchrony.whaleDivergence?.description || 'مقاومت مستقل در برابر لگ نزولی BTC'
-              ],
-              synchrony,
-              timestamp: Date.now()
-            };
+            // استاپ باید تنگ و حرفه‌ای باشد (بین ۰.۳۵٪ تا ۰.۸۵٪ برای لوریج ۱۰ تا ۲۰)
+            if (stopDistancePct >= 0.35 && stopDistancePct <= 0.85) {
+              
+              // ۵. تک‌تارگت هوشمند: روی ۷۵٪ مسیر (خروج کامل قبل از مقاومت و کلک‌های سقف)
+              const frontRunDistance = (nextResistance15m - currentPrice) * 0.75;
+              const singleTp = Number((currentPrice + frontRunDistance).toFixed(6));
+              const targetGainPct = Number((((singleTp - currentPrice) / currentPrice) * 100).toFixed(2));
+
+              const rr = Number((targetGainPct / stopDistancePct).toFixed(2));
+
+              // نسبت سود به زیان حداقل ۱.۵ به ۱
+              if (rr >= 1.5 && targetGainPct >= 0.75) {
+                const nowTimeStr = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+
+                signal = {
+                  symbol,
+                  direction: 'LONG',
+                  entryPrice: currentPrice,
+                  stopLoss: structuralStop,
+                  tp1: singleTp, // تک‌تارگت (TP1 تنها هدف ماست)
+                  tp2: null,
+                  tp3: null,
+                  singleTp: true,
+                  targetGainPct,
+                  stopDistancePct,
+                  riskRewardRatio: rr,
+                  confidence: 90,
+                  setupType: 'SCALP_SHAKEOUT_SPARK',
+                  whaleTrap: `شکنجه کف ${keyLow15m.price} پایان یافت؛ جرقه ۵ دقیقه‌ای صادر شد`,
+                  resistancePrice: nextResistance15m,
+                  evidence: [
+                    `کف حمایتی ۱۵ دقیقه پاکسازی شد و استاپ‌های خرد جمع‌آوری گردید`,
+                    `خروج روی ۷۵٪ مسیر قبل از مقاومت ${nextResistance15m} جهت فرار از کلک سقف`,
+                    `استاپ ساختاری بسیار تنگ در فاصله ${stopDistancePct}% (مناسب لوریج ۱۰ تا ۲۰)`
+                  ],
+                  timeline: [
+                    {
+                      timestamp: Date.now(),
+                      timeFa: nowTimeStr,
+                      event: 'SIGNAL_ISSUED',
+                      text: `🎯 سیگنال اسکالپ صادر شد | ورود: ${currentPrice} | تک‌تارگت: ${singleTp} (+${targetGainPct}%) | استاپ: ${structuralStop}`
+                    }
+                  ],
+                  timestamp: Date.now()
+                };
+              }
+            }
           }
         }
       }
     }
 
     // =========================================================================
-    // ستاپ ۲: پرواز چراغ‌خاموش در رکود بازار (Decoupled Stealth Mark-up)
+    // ستاپ اسکالپ شورت (شکنجه سقف در ۱۵ دقیقه + جرقه ریزش در ۵ دقیقه)
     // =========================================================================
-    if (!signal && btcRegime.safeForLong && synchrony.whaleDivergence?.type === 'DECOUPLED_IGNITION') {
-      const structuralStop = Number((currentCandle.low - (atr * 0.5)).toFixed(6));
-      const risk = currentPrice - structuralStop;
+    if (!signal && btcRegime.safeForShort && pivots15m.highs.length >= 1) {
+      const recent15mHighs = pivots15m.highs.slice(-3);
+      const keyHigh15m = recent15mHighs.reduce((max, p) => p.price > max.price ? p : max, recent15mHighs[0]);
 
-      if (risk > 0 && (risk / currentPrice) <= 0.045) {
-        const tp1 = Number((currentPrice + (risk * 2.2)).toFixed(6));
-        const tp2 = Number((currentPrice + (risk * 3.6)).toFixed(6));
-        const tp3 = Number((currentPrice + (risk * 5.2)).toFixed(6));
+      const last10Candles15m = c15m.slice(-10);
+      const highestIn10 = Math.max(...last10Candles15m.map(c => c.high));
+      const hasSweptCeiling = highestIn10 >= keyHigh15m.price * 0.998;
+      const isBelowCeiling = currentPrice <= keyHigh15m.price;
 
-        signal = {
-          symbol,
-          direction: 'LONG',
-          entryPrice: currentPrice,
-          stopLoss: structuralStop,
-          tp1,
-          tp2,
-          tp3,
-          riskRewardRatio: 2.2,
-          confidence: 88,
-          setupType: 'DECOUPLED_STEALTH',
-          whaleTrap: 'حرکت تکی چراغ‌خاموش؛ انباشت در سکوت کامل و جدا شدن مسیر از بازار عمومی',
-          evidence: [
-            'بیت‌کوین در رکود به سر می‌برد اما این ارز شتاب حجم و سرعت مستقل گرفته است',
-            `سرعت نسبی: +${synchrony.relativeVelocity}% | شتاب: +${synchrony.relativeAcceleration}%`,
-            'ورود به دور از هیاهو و تعقیب نقدینگی سقف‌ها'
-          ],
-          synchrony,
-          timestamp: Date.now()
-        };
-      }
-    }
+      const validLows15m = pivots15m.lows.filter(l => l.price < currentPrice * 0.994);
 
-    // =========================================================================
-    // ستاپ ۳: شکار شورت در تله گاوی سقف و اوج طمع (Bull Trap & Distribution)
-    // =========================================================================
-    const recentHighs = pivots15m.highs.slice(-4);
-    if (!signal && recentHighs.length >= 1 && btcRegime.safeForShort) {
-      const keyHigh = recentHighs.reduce((max, p) => p.price > max.price ? p : max, recentHighs[0]);
+      if (hasSweptCeiling && isBelowCeiling && validLows15m.length >= 1) {
+        const nextSupport15m = validLows15m[0].price;
+        const totalDistancePct = ((currentPrice - nextSupport15m) / currentPrice) * 100;
 
-      const scanWindow = c15m.slice(-10);
-      const highestInWindow = Math.max(...scanWindow.map(c => c.high));
-      const hasSweptKeyHigh = highestInWindow > keyHigh.price;
-      const isRejectingBelow = currentCandle.close <= keyHigh.price;
+        if (totalDistancePct >= 1.0 && totalDistancePct <= 4.5) {
+          const last4Candles5m = c5m.slice(-5, -1);
+          const minLowInBase5m = Math.min(...last4Candles5m.map(c => Math.min(c.open, c.close)));
+          const maxHighInBase5m = Math.max(...last4Candles5m.map(c => c.high));
 
-      const whaleDistributing = synchrony.relativeAcceleration < 0 || synchrony.whaleDivergence?.type === 'BEARISH_DISTRIBUTION';
+          const isSparkDown = (last5m.close < minLowInBase5m) && (last5m.close < last5m.open);
 
-      if (hasSweptKeyHigh && isRejectingBelow && whaleDistributing) {
-        const structuralStop = Number((highestInWindow + (atr * 0.3)).toFixed(6));
-        const risk = structuralStop - currentPrice;
+          if (isSparkDown) {
+            const structuralStop = Number((maxHighInBase5m + (atr5m * 0.25)).toFixed(6));
+            const stopDistancePct = Number((((structuralStop - currentPrice) / currentPrice) * 100).toFixed(2));
 
-        if (risk > 0 && (risk / currentPrice) <= 0.055 && (risk / currentPrice) >= 0.006) {
-          const targetPools = pivots1h.lows.filter(l => l.price < currentPrice).map(l => l.price);
-          const tp1 = targetPools.length > 0 ? targetPools[0] : Number((currentPrice - (risk * 2.0)).toFixed(6));
-          const tp2 = targetPools.length > 1 ? targetPools[1] : Number((currentPrice - (risk * 3.4)).toFixed(6));
-          const tp3 = Number((currentPrice - (risk * 5.0)).toFixed(6));
+            if (stopDistancePct >= 0.35 && stopDistancePct <= 0.85) {
+              const frontRunDistance = (currentPrice - nextSupport15m) * 0.75;
+              const singleTp = Number((currentPrice - frontRunDistance).toFixed(6));
+              const targetGainPct = Number((((currentPrice - singleTp) / currentPrice) * 100).toFixed(2));
 
-          const rr = (currentPrice - tp1) / risk;
+              const rr = Number((targetGainPct / stopDistancePct).toFixed(2));
 
-          if (rr >= 1.5) {
-            signal = {
-              symbol,
-              direction: 'SHORT',
-              entryPrice: currentPrice,
-              stopLoss: structuralStop,
-              tp1,
-              tp2,
-              tp3,
-              riskRewardRatio: Number(rr.toFixed(2)),
-              confidence: Math.min(95, Math.round(75 + (synchrony.relativeAcceleration < 0 ? 12 : 0))),
-              setupType: 'BULL_TRAP_DISTRIBUTION',
-              whaleTrap: `به دام انداختن خریداران هیجانی بالای سقف ${keyHigh.price} و تخلیه اردرها`,
-              evidence: [
-                `نقدینگی بالای سطح ${keyHigh.price} در شدوی $${highestInWindow} فعال و پس‌زده شد`,
-                `شتاب خروج پول نسبت به بیت‌کوین منفی است (${synchrony.relativeAcceleration}%)`,
-                'ناتوانی خریداران خرد در تثبیت بالای مقاومت'
-              ],
-              synchrony,
-              timestamp: Date.now()
-            };
+              if (rr >= 1.5 && targetGainPct >= 0.75) {
+                const nowTimeStr = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+
+                signal = {
+                  symbol,
+                  direction: 'SHORT',
+                  entryPrice: currentPrice,
+                  stopLoss: structuralStop,
+                  tp1: singleTp,
+                  tp2: null,
+                  tp3: null,
+                  singleTp: true,
+                  targetGainPct,
+                  stopDistancePct,
+                  riskRewardRatio: rr,
+                  confidence: 90,
+                  setupType: 'SCALP_CEILING_TRAP',
+                  whaleTrap: `تله سقف ${keyHigh15m.price} زده شد؛ جرقه ۵ دقیقه‌ای ریزش فعال گردید`,
+                  supportPrice: nextSupport15m,
+                  evidence: [
+                    `نقدینگی بالای سقف ۱۵ دقیقه برداشته شد و خریداران خرد به دام افتادند`,
+                    `خروج روی ۷۵٪ مسیر قبل از حمایت ${nextSupport15m} جهت تسویه مطمئن`,
+                    `استاپ ساختاری بسیار تنگ در فاصله ${stopDistancePct}% (مناسب لوریج ۱۰ تا ۲۰)`
+                  ],
+                  timeline: [
+                    {
+                      timestamp: Date.now(),
+                      timeFa: nowTimeStr,
+                      event: 'SIGNAL_ISSUED',
+                      text: `🎯 سیگنال اسکالپ صادر شد | ورود: ${currentPrice} | تک‌تارگت: ${singleTp} (+${targetGainPct}%) | استاپ: ${structuralStop}`
+                    }
+                  ],
+                  timestamp: Date.now()
+                };
+              }
+            }
           }
         }
       }
@@ -291,11 +317,11 @@ async function evaluateSymbol(symbol, btcRegime) {
 }
 
 /**
- * اسکن عمیق بازار فیوچرز Gate.io
+ * ۳. اسکن بازار فیوچرز Gate.io برای کشف فرصت‌های تک‌تارگت
  */
 export async function scanMarket(btcRegime) {
   const startTime = Date.now();
-  console.log('Fetching tickers and active contracts from Gate.io...');
+  console.log('Fetching liquid tickers from Gate.io for Scalp Sniper...');
 
   let tickers = [];
   try {
@@ -319,11 +345,11 @@ export async function scanMarket(btcRegime) {
       return { ...t, symbol: sym, volumeUsd: vol };
     })
     .filter(t => t.symbol && t.symbol.endsWith('_USDT') && t.symbol !== BTC_SYMBOL)
-    .filter(t => t.volumeUsd >= 1000000)
+    .filter(t => t.volumeUsd >= 1500000) // حداقل ۱.۵ میلیون دلار حجم برای فرار از اسلیپیج
     .sort((a, b) => b.volumeUsd - a.volumeUsd)
-    .slice(0, 50);
+    .slice(0, 45);
 
-  console.log(`Analyzing ${filteredTickers.length} liquid pairs for whale accumulation / traps...`);
+  console.log(`Analyzing ${filteredTickers.length} candidate pairs on 15m/5m frames...`);
 
   const signals = [];
   const batchSize = 5;
@@ -331,7 +357,7 @@ export async function scanMarket(btcRegime) {
   for (let i = 0; i < filteredTickers.length; i += batchSize) {
     const batch = filteredTickers.slice(i, i + batchSize);
     const results = await Promise.all(
-      batch.map(item => evaluateSymbol(item.symbol, btcRegime))
+      batch.map(item => evaluateScalpSymbol(item.symbol, btcRegime))
     );
 
     for (const res of results) {
@@ -339,21 +365,23 @@ export async function scanMarket(btcRegime) {
     }
   }
 
-  signals.sort((a, b) => (b.confidence * b.riskRewardRatio) - (a.confidence * a.riskRewardRatio));
+  // اولویت‌بندی بر اساس بهترین نسبت سود به ریسک (R:R)
+  signals.sort((a, b) => b.riskRewardRatio - a.riskRewardRatio);
 
   return {
     timestamp: new Date().toISOString(),
     executionDurationMs: Date.now() - startTime,
     btcRegime: {
       price: btcRegime.price,
-      phase: btcRegime.trend,
+      trend: btcRegime.trend,
       change6h: btcRegime.change6h,
-      fuelDirection: btcRegime.commander ? btcRegime.commander.fuelDirection : 'NEUTRAL'
+      safeForLong: btcRegime.safeForLong,
+      safeForShort: btcRegime.safeForShort
     },
     universeCount: tickers.length,
     scannedCount: filteredTickers.length,
     signalsCount: signals.length,
     signals,
-    topOpportunities: signals.slice(0, 5)
+    topOpportunities: signals.slice(0, 3)
   };
 }
