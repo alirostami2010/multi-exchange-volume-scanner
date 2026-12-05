@@ -1,13 +1,13 @@
 /**
  * src/tracking/signalTracker.js
  * 
- * 🎯 موتور پایش و مدیریت فعال موقعیت‌ها با منطق انسانی
+ * 🎯 موتور پایش و مدیریت فعال موقعیت‌های اسکالپ
  * 
- * 🧠 تصمیمات انسانی حین پایش:
- * ۱. ریسک‌فری به موقع (Move SL to Break-Even): اگر قیمت ۶۰٪ تارگت را دید، استاپ روی ورود قفل می‌شود.
- * ۲. خروج فرسایشی (Stagnation Scratch): بستن معاملات بی‌حرکت و خوابیده جهت حفظ انرژی و اصل سرمایه.
- * ۳. خروج ۱۰۰٪ نقد در تارگت فرانت‌ران.
- * ۴. خروج بدون معطلی و بدون احساسات در لحظه لمس حد ضرر ساختاری.
+ * 🧠 ویژگی‌ها:
+ * ۱. رفع کامل باگ مرگ زودهنگام سیگنال‌ها (سن دقیق از لحظه ثبت واقعی محاسبه می‌شود).
+ * ۲. سقف همزمان ۲ پوزیشن باز (تمرکز کامل روی موقعیت‌های در حال معامله).
+ * ۳. ریسک‌فری خودکار روی ۶۰٪ مسیر تارگت (فقط یک‌بار ارسال هشدار).
+ * ۴. جلوگیری از انقضای زودهنگام: حداقل زمان ماندگاری تا ۱۲۰ دقیقه تعیین شده است.
  */
 
 import fs from 'fs';
@@ -30,9 +30,6 @@ function formatPersianDate(date = new Date()) {
   }
 }
 
-/**
- * پروکسی بازگشتی ضد تخریب و سازگار با رشته‌های متنی لاگ
- */
 function createSafeStatsProxy(target = {}) {
   return new Proxy(target, {
     get(obj, prop) {
@@ -122,7 +119,8 @@ function normalizeSignal(sig, isActive = false) {
   const slDist = entryPrice > 0 ? Math.abs(entryPrice - structuralStop) / entryPrice : 0.006;
   const rrCalc = slDist > 0 ? Number((tpDist / slDist).toFixed(1)) : 2.0;
 
-  const createdAt = sig.createdAt || new Date(Date.now() - 3600000).toISOString();
+  // حل ریشه‌ای باگ سن سیگنال: ثبت دقیق زمان بدون کم کردن ۱ ساعت ساختگی!
+  const createdAt = sig.createdAt || new Date().toISOString();
   const timePersian = sig.timePersian || formatPersianDate(new Date(createdAt));
 
   let spotGainPct = Number(sig.spotGainPct);
@@ -172,11 +170,12 @@ function normalizeSignal(sig, isActive = false) {
     structuralStop: structuralStop,
     stopLoss: structuralStop,
     isBreakEven: sig.isBreakEven || false,
+    breakEvenAlertSent: sig.breakEvenAlertSent || false,
     rrRatio: sig.rrRatio || rrCalc,
     slDistancePct: Number((slDist * 100).toFixed(2)),
     expectedProfitLev10x: Number((tpDist * 1000).toFixed(2)),
     expectedProfitLev20x: Number((tpDist * 2000).toFixed(2)),
-    holdingTimeExpected: sig.holdingTimeExpected || '۱۵ تا ۴۵ دقیقه',
+    holdingTimeExpected: sig.holdingTimeExpected || '۱۵ تا ۶۰ دقیقه',
     createdAt: createdAt,
     timePersian: timePersian,
     spotGainPct: spotGainPct,
@@ -234,7 +233,7 @@ export class SignalTracker {
       }
 
       const now = Date.now();
-      const MAX_SCALP_HOLD_MS = 90 * 60 * 1000; // سقف ۹۰ دقیقه‌ای معامله اسکلپ
+      const MAX_SCALP_HOLD_MS = 120 * 60 * 1000; // سقف عقلانی ۲ ساعته برای اسکالپ
 
       this.activeSignals = [];
 
@@ -244,18 +243,18 @@ export class SignalTracker {
 
         const ageMs = now - new Date(norm.createdAt).getTime();
 
-        // تصمیم انسانی: بستن معاملات طولانی و خوابیده
+        // فقط در صورتی پوزیشن بسته می‌شود که واقعاً بیش از ۲ ساعت مانده باشد
         if (ageMs > MAX_SCALP_HOLD_MS || !norm.entryPrice || !norm.singleTp) {
           norm.status = 'CLOSED_TIMEOUT';
           norm.exitPrice = norm.currentPrice || norm.entryPrice;
-          norm.closeReason = 'انقضای سقف زمانی اسکالپ (بیش از ۹۰ دقیقه) / خروج فرسایشی جهت حفظ اصل سرمایه';
+          norm.closeReason = 'انقضای سقف زمانی ۲ ساعته / خروج فرسایشی جهت حفظ اصل سرمایه';
           norm.closedAt = new Date().toISOString();
           norm.closedAtPersian = formatPersianDate(new Date());
           norm.timeline.push({
             timestamp: norm.closedAt,
             timePersian: norm.closedAtPersian,
             titlePersian: 'خروج فرسایشی با حفظ سرمایه',
-            desc: 'به دلیل کندی حرکت بازار و عدم اصابت سریع تارگت، پوزیشن نقد شد تا سرمایه آزاد باشد.'
+            desc: 'با گذشت ۲ ساعت و عدم تحرک پرشتاب، پوزیشن با حفظ اصل سرمایه نقد شد.'
           });
           rawHistory.unshift(norm);
         } else {
@@ -330,28 +329,31 @@ export class SignalTracker {
       sig.spotGainPct = Number(diffPct.toFixed(2));
       sig.gainLev10x = Number((diffPct * 10).toFixed(2));
 
-      // ۱. تصمیم انسانی: ریسک‌فری خودکار (Break-Even) پس از طی ۶۰٪ از مسیر تارگت
+      // ۱. ریسک‌فری خودکار: فقط در صورت پیشروی ۶۰٪ به سمت سود (و ارسال فقط یک‌بار هشدار)
       const totalTpDist = Math.abs(sig.singleTp - entryPrice);
       const currentProgressDist = Math.abs(curPrice - entryPrice);
       const isProfitableDirection = isLong ? (curPrice > entryPrice) : (curPrice < entryPrice);
 
       if (isProfitableDirection && !sig.isBreakEven && (currentProgressDist >= totalTpDist * 0.6)) {
         sig.isBreakEven = true;
-        sig.structuralStop = entryPrice; // انتقال استاپ به نقطه سر‌به‌سر
+        sig.structuralStop = entryPrice; // انتقال استاپ به نقطه ورود
         sig.timeline.push({
           timestamp: new Date().toISOString(),
           timePersian: nowPersian,
-          titlePersian: '🛡 ریسک‌فری خودکار (حفظ اصل سرمایه)',
-          desc: `قیمت بیش از ۶۰٪ مسیر تارگت را طی کرد؛ حد ضرر به نرخ ورود (${entryPrice}) منتقل شد تا ریسک معامله به صفر برسد.`
+          titlePersian: '🛡 ریسک‌فری خودکار (Break-Even)',
+          desc: `قیمت بیش از ۶۰٪ مسیر تارگت را دید؛ استاپ روی نقطه ورود (${entryPrice}) قفل شد.`
         });
 
-        updates.push({
-          signal: sig,
-          eventType: 'BREAK_EVEN',
-          price: entryPrice,
-          gainLev10x: sig.gainLev10x,
-          message: `🛡 پوزیشن ${sig.symbol} ریسک‌فری شد! حد ضرر به نقطه ورود (${entryPrice}) منتقل گردید.`
-        });
+        if (!sig.breakEvenAlertSent) {
+          sig.breakEvenAlertSent = true;
+          updates.push({
+            signal: sig,
+            eventType: 'BREAK_EVEN',
+            price: entryPrice,
+            gainLev10x: sig.gainLev10x,
+            message: `🛡 پوزیشن ${sig.symbol} ریسک‌فری شد! حد ضرر به نقطه ورود (${entryPrice}) منتقل گردید.`
+          });
+        }
       }
 
       // ۲. بررسی اصابت تارگت فرانت‌ران تک‌مرحله‌ای (خروج ۱۰۰٪ نقد)
@@ -399,10 +401,10 @@ export class SignalTracker {
         sig.timeline.push({
           timestamp: sig.closedAt,
           timePersian: nowPersian,
-          titlePersian: sig.isBreakEven ? '🛡 خروج در نقطه ورود' : '🛑 فعال‌سازی حد ضرر ساختاری',
+          titlePersian: sig.isBreakEven ? '🛡 خروج بدون ریسک در نقطه ورود' : '🛑 فعال‌سازی حد ضرر ساختاری',
           desc: sig.isBreakEven
-            ? 'قیمت به نقطه ورود برگشت و پوزیشن بدون هیچ ضرری بسته شد.'
-            : `سطح ابطال در نرخ ${sig.structuralStop} شکسته شد و معامله بلافاصله جهت حفاظت از اصل سرمایه نقد گردید.`
+            ? 'قیمت به نقطه ورود برگشت و معامله بدون هیچ ضرری نقد شد.'
+            : `سطح ابطال در نرخ ${sig.structuralStop} شکسته شد و معامله بلافاصله نقد گردید.`
         });
 
         updates.push({
@@ -411,8 +413,8 @@ export class SignalTracker {
           price: sig.structuralStop,
           gainLev10x: sig.gainLev10x,
           message: sig.isBreakEven
-            ? `🛡 معامله ${sig.symbol} در نقطه ورود با سود ۰٪ بدون ریسک بسته شد.`
-            : `🛑 حد ضرر ساختاری در ${sig.symbol} لمس شد. خروج در نرخ ${sig.structuralStop} انجام گرفت.`
+            ? `🛡 معامله ${sig.symbol} در نقطه ورود بدون ضرر بسته شد.`
+            : `🛑 حد ضرر ساختاری در ${sig.symbol} لمس شد. خروج در نرخ ${sig.structuralStop} صورت گرفت.`
         });
 
         this.history.unshift(sig);
@@ -436,9 +438,23 @@ export class SignalTracker {
     const now = new Date();
     const stats = this.getStats();
 
+    // ارسال گزارش روزانه فقط در ساعت 00:00 تا 00:15 بامداد
     if (now.getUTCHours() === 0 && now.getUTCMinutes() < 15) {
+      let lastReportDate = '';
+      try {
+        if (fs.existsSync(this.reportPath)) {
+          const raw = JSON.parse(fs.readFileSync(this.reportPath, 'utf8'));
+          lastReportDate = raw.date || '';
+        }
+      } catch {}
+
+      const todayStr = now.toISOString().split('T')[0];
+      if (lastReportDate === todayStr) {
+        return null; // گزارش امروز قبلاً ارسال شده است
+      }
+
       const report = createSafeStatsProxy({
-        date: now.toISOString().split('T')[0],
+        date: todayStr,
         datePersian: formatPersianDate(now),
         stats: stats,
         performance: stats,
@@ -461,8 +477,12 @@ export class SignalTracker {
     const registered = [];
     const nowPersian = formatPersianDate(new Date());
 
+    // سقف تمرکز انسانی: اگر ۲ معامله باز داریم، هیچ ستاپ جدیدی ثبت نکن تا این‌ها تعیین تکلیف شوند!
+    const MAX_CONCURRENT_POSITIONS = 2;
+
     for (const cand of candidates) {
       if (!cand || !cand.symbol) continue;
+      if (this.activeSignals.length >= MAX_CONCURRENT_POSITIONS) break;
 
       const alreadyExists = this.activeSignals.some(s => s.symbol === cand.symbol);
       if (alreadyExists) continue;
@@ -470,18 +490,9 @@ export class SignalTracker {
       const norm = normalizeSignal(cand, true);
       if (!norm) continue;
 
-      norm.timeline = [
-        {
-          timestamp: new Date().toISOString(),
-          timePersian: nowPersian,
-          titlePersian: '⚡️ شکار نقدینگی و صدور سیگنال اسکالپ',
-          desc: `تایید ستاپ ساختاری با تارگت فرانت‌ران در ${norm.singleTp} و استاپ ساختاری در ${norm.structuralStop}.`
-        }
-      ];
-
       this.activeSignals.push(norm);
       registered.push(norm);
-      this.statusMessages.push(`[Tracker] New Scalp Sniper signal added: ${norm.symbol} (${norm.direction})`);
+      this.statusMessages.push(`[Tracker] New High-Conviction Scalp setup registered: ${norm.symbol} (${norm.direction})`);
     }
 
     return registered;
