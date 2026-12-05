@@ -2,11 +2,6 @@
  * src/tracking/signalTracker.js
  * --------------------------------------------------------------------------------
  * 15m/5m Scalp Sniper Tracker (ESM + Native Fetch)
- * - Single TP execution (100% Cash out)
- * - Strict 5m Structural Invalidation Stop Loss
- * - Live 5m BTC Adverse/Strength Correlation Engine
- * - Persian Chronological Event Timeline Logging
- * - All method names compatible with src/index.js
  * --------------------------------------------------------------------------------
  */
 
@@ -165,18 +160,20 @@ export class SignalTracker {
     }
   }
 
-  // ===================== PUBLIC METHODS (ALL ALIASES) =====================
+  // ===================== PUBLIC METHODS =====================
 
-  // Main tracking method - called by index.js
+  // ✅ THIS MUST RETURN AN ARRAY because index.js iterates over the result
   async updateLiveSignals() {
-    return this.trackActiveSignals();
+    return await this.trackActiveSignals();
   }
 
+  // ✅ THIS MUST RETURN AN ARRAY
   async trackActiveSignals() {
     const activeSignals = this.loadArraySafely(this.activeSignalsFile);
     if (activeSignals.length === 0) {
       console.log('[Tracker] No active scalp signals in tracking queue.');
-      return;
+      this.activeSignals = [];
+      return [];
     }
 
     console.log(`[Tracker] Evaluating ${activeSignals.length} active scalp sniper signals...`);
@@ -255,8 +252,7 @@ export class SignalTracker {
           signal.closedAt = now;
           signal.closedTimeFa = this.getPersianDateTime();
           this.addTimelineEvent(signal, 'ENTRY_TIMEOUT',
-            'انقضای زمان ورود',
-            'پس از ۲ ساعت سیگنال منقضی شد.');
+            'انقضای زمان ورود', 'پس از ۲ ساعت سیگنال منقضی شد.');
           historySignals.unshift(signal);
           continue;
         }
@@ -361,9 +357,12 @@ export class SignalTracker {
     this.saveArraySafely(this.activeSignalsFile, updatedActiveList);
     this.saveArraySafely(this.historySignalsFile, historySignals.slice(0, 150));
     console.log(`[Tracker] Cycle finished. ${updatedActiveList.length} signals remain active.`);
+
+    // ✅ RETURN the array so index.js can iterate over it
+    return updatedActiveList;
   }
 
-  // Add new signal - alias: addSignal / addNewSignal / registerSignal
+  // Add new signal aliases
   async addSignal(signalData) {
     return this.addNewSignal(signalData);
   }
@@ -384,22 +383,18 @@ export class SignalTracker {
     return true;
   }
 
-  // Register signal alias
   async registerSignal(signalData) {
     return this.addNewSignal(signalData);
   }
 
-  // Get active signals
   getActiveSignals() {
     return this.activeSignals;
   }
 
-  // Get history
   getHistory() {
     return this.historySignals;
   }
 
-  // Summary stats
   getSummary() {
     const history = this.historySignals;
     const tpCount = history.filter(s => s.status === 'CLOSED_TP').length;
