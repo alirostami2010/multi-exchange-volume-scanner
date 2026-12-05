@@ -1,6 +1,9 @@
 /**
  * src/services/telegram.js
- * Native Fetch Telegram Service with HTML Escaping, Rank Badging, and Signal Age
+ * Scalp Sniper Telegram Service
+ * - Handles sendNewSignalAlert and sendScanSummary for index.js pipeline
+ * - HTML Entity safe formatting
+ * - Deduplication cache to prevent repeated notifications
  */
 
 import fs from 'fs';
@@ -78,13 +81,13 @@ export class TelegramService {
     // Deduplicate within 2 hours
     const now = Date.now();
     if (this.sentCache[cacheKey] && (now - this.sentCache[cacheKey] < 7200000)) {
+      console.log(`[TELEGRAM] ⏭️ Signal for ${signal.symbol} recently sent. Skipping duplicate.`);
       return false;
     }
 
     const dirEmoji = signal.direction === 'LONG' ? '🟢 خرید (LONG)' : '🔴 فروش (SHORT)';
-    const cleanStrategy = escapeHtml(signal.strategy || 'ICT Scalp Sniper');
+    const cleanStrategy = escapeHtml(signal.strategy || 'ICT Scalp Sniper 15m');
     const cleanReason = escapeHtml(signal.reason || 'شکار نقدینگی و بازپس‌گیری ساختار');
-    
     const rankBadge = (signal.purityScore >= 80) ? '🥇 ستاپ الماس (درجه یک)' : '🥈 ستاپ استاندارد';
 
     const msg = [
@@ -92,14 +95,14 @@ export class TelegramService {
       `━━━━━━━━━━━━━━━━━━━━`,
       `💎 <b>کیفیت ستاپ:</b> ${rankBadge} (عیار: ${signal.purityScore || 75}/100)`,
       `🔹 <b>نماد:</b> #${escapeHtml(signal.symbol)}`,
-      `📊 <b>جهت:</b> ${dirEmoji}`,
-      `⏱️ <b>تایم‌فریم ساختار:</b> 15m (تک‌موج)`,
+      `📊 <b>جهت معامله:</b> ${dirEmoji}`,
+      `⏱️ <b>تایم‌فریم:</b> 15m (تک‌موج بدون دغدغه)`,
       `💰 <b>قیمت ورود:</b> <code>${signal.entryPrice}</code>`,
       `🛑 <b>حد ضرر ساختاری:</b> <code>${signal.stopLoss}</code>`,
       `🎯 <b>تارگت تک‌مرحله‌ای (نقد ۱۰۰٪):</b> <code>${signal.targetPrice || signal.singleTp}</code>`,
-      `⚖️ <b>نسبت سود به ریسک:</b> <code>${signal.rrRatio}</code>`,
+      `⚖️ <b>نسبت سود به ریسک (R:R):</b> <code>${signal.rrRatio}</code>`,
       `━━━━━━━━━━━━━━━━━━━━`,
-      `🛡 <b>سیستم خروج امن:</b> انتقال خودکار استاپ به ورود در ۵۵٪ مسیر`,
+      `🛡 <b>سیستم خروج امن:</b> انتقال استاپ به نقطه ورود در ۵۵٪ مسیر`,
       `📝 <b>دلیل ورود:</b> ${cleanReason}`,
       `⏱️ <b>زمان صدور:</b> ${new Date().toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran' })} (همین الان)`
     ].join('\n');
@@ -112,18 +115,45 @@ export class TelegramService {
     return success;
   }
 
+  // Alias to ensure src/index.js line compatibility
+  async sendNewSignalAlert(signal) {
+    return this.sendSignalAlert(signal);
+  }
+
+  async sendScanSummary(...args) {
+    const payload = args[0] || {};
+    const count = Array.isArray(payload) ? payload.length : (payload.count || payload.candidates?.length || payload.setups?.length || 0);
+    
+    // Only send summary if setups were found to keep channel quiet and free of noise
+    if (count === 0) return true;
+
+    const msg = [
+      `📊 <b>گزارش اسکن دوره‌ای نقدینگی Gate.io</b>`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `🎯 ستاپ‌های شناسایی‌شده با عیار بالا: <b>${count}</b>`,
+      `💡 تمام موقعیت‌ها با حد ضرر ساختاری و تارگت تک‌مرحله‌ای در ترکر ثبت شدند.`,
+      `⏱ زمان اسکن: ${new Date().toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran' })}`
+    ].join('\n');
+
+    return await this.sendMessage(msg);
+  }
+
   async sendTrackerUpdateAlert(update) {
     if (!update || !update.symbol) return false;
     const msg = [
-      `🔔 <b>به‌روزرسانی لحظه‌ای معامله</b>`,
+      `🔔 <b>به‌روزرسانی لحظه‌ای موقعیت</b>`,
       `━━━━━━━━━━━━━━━━━━━━`,
       `🔹 <b>نماد:</b> #${escapeHtml(update.symbol)}`,
       `📢 <b>رویداد:</b> ${escapeHtml(update.title || 'تغییر وضعیت')}`,
-      `📝 <b>گزارش:</b> ${escapeHtml(update.description || '')}`,
+      `📝 <b>جزئیات:</b> ${escapeHtml(update.description || '')}`,
       `⏱️ <b>زمان:</b> ${new Date().toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran' })}`
     ].join('\n');
 
     return await this.sendMessage(msg);
+  }
+
+  async maybeGenerateDailyReport() {
+    return null;
   }
 }
 
