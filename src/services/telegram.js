@@ -1,281 +1,200 @@
 /**
  * src/services/telegram.js
- * --------------------------------------------------------------------------------
- * Scalp Sniper Telegram Notification Engine (ESM + Native Fetch)
- * Fully compatible with src/index.js pipeline
- * --------------------------------------------------------------------------------
+ * 
+ * سرویس اطلاع‌رسانی تلگرام مجهز به کش ضد اسپم و سیستم بومی Node.js fetch
  */
 
-export class TelegramService {
-  constructor() {
-    this.botToken = process.env.TELEGRAM_BOT_TOKEN || '';
-    this.chatId = process.env.TELEGRAM_CHAT_ID || '';
-    this.apiBase = `https://api.telegram.org/bot${this.botToken}`;
-    this.enabled = Boolean(this.botToken && this.chatId);
+import fs from 'fs';
+import path from 'path';
 
-    if (!this.enabled) {
-      console.warn('[Telegram] Bot token or chat ID missing. Telegram notifications disabled.');
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+
+// مسیر فایل ثبت رویدادهای ارسال‌شده جهت جلوگیری از ارسال تکراری
+const CACHE_FILE = path.resolve(process.cwd(), 'data', 'telegram-sent-cache.json');
+
+function loadSentCache() {
+  try {
+    if (fs.existsSync(CACHE_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
+      if (typeof raw === 'object' && raw !== null) return raw;
+    }
+  } catch {}
+  return {};
+}
+
+function saveSentCache(cache) {
+  try {
+    const dir = path.dirname(CACHE_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2), 'utf8');
+  } catch {}
+}
+
+const sentCache = loadSentCache();
+
+/**
+ * بررسی عدم ارسال تکراری یک پیام ظرف ۶ ساعت اخیر
+ */
+function isDuplicateAlert(cacheKey) {
+  const now = Date.now();
+  const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+  if (sentCache[cacheKey]) {
+    const sentTime = sentCache[cacheKey];
+    if (now - sentTime < SIX_HOURS) {
+      return true; // پیام قبلاً ارسال شده
     }
   }
 
-  async sendMessage(htmlText) {
-    if (!this.enabled) {
-      console.log('[Telegram (Dry Run)]\n' + htmlText.replace(/<[^>]*>/g, ''));
+  sentCache[cacheKey] = now;
+  saveSentCache(sentCache);
+  return false;
+}
+
+export async function sendTelegramMessage(text, options = {}) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    console.log('[Telegram Mock Message]:\n', text);
+    return false;
+  }
+
+  const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+  const body = {
+    chat_id: TELEGRAM_CHAT_ID,
+    text: text,
+    parse_mode: options.parseMode || 'HTML',
+    disable_web_page_preview: true
+  };
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) {
+      const errTxt = await res.text();
+      console.error('[Telegram API Error]:', errTxt);
       return false;
     }
-
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
-
-      const res = await fetch(`${this.apiBase}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: this.chatId,
-          text: htmlText,
-          parse_mode: 'HTML',
-          disable_web_page_preview: true
-        }),
-        signal: controller.signal
-      });
-
-      clearTimeout(timer);
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        console.error(`[Telegram] API error: ${errData.description || res.statusText}`);
-        return false;
-      }
-      return true;
-    } catch (err) {
-      console.error(`[Telegram] Error sending alert: ${err.message}`);
-      return false;
-    }
-  }
-
-  /**
-   * CRITICAL METHOD called by src/index.js line 52:
-   * await telegram.sendTrackerUpdateAlert(update);
-   */
-  async sendTrackerUpdateAlert(update) {
-    if (!update) return false;
-
-    // Direct signal or wrapped update object
-    const sig = update.signal || update;
-    const type = update.type || sig.status;
-
-    switch (type) {
-      case 'CLOSED_TP':
-        return this.sendScalpTpAlert(sig);
-      case 'CLOSED_SL':
-        return this.sendScalpSlAlert(sig);
-      case 'ENTRY_FILLED':
-        return this.sendScalpEntryAlert(sig);
-      case 'BTC_ADVERSE_SUSPENSION':
-        return this.sendBtcSuspensionAlert(sig, update.btcState);
-      case 'WHALE_POWER_CONFIRMED':
-        return this.sendWhalePowerAlert(sig, update.btcState);
-      case 'MISSED_ENTRY':
-        return this.sendMissedEntryAlert(sig);
-      case 'CLOSED_TIMEOUT':
-        return this.sendScalpTimeoutAlert(sig);
-      default:
-        // Generic status update
-        if (update.title && update.description) {
-          const clean = (sig.symbol || '').replace('_', '/');
-          return this.sendMessage(`🔔 <b>#${clean}</b>: ${update.title}\n${update.description}`);
-        }
-        return false;
-    }
-  }
-
-  // 1. New Scalp Signal Alert
-  async sendScalpSignal(signal) {
-    const isLong = signal.type === 'LONG';
-    const directionIcon = isLong ? '🟢' : '🔴';
-    const directionTitle = isLong ? 'خرید (LONG)' : 'فروش (SHORT)';
-    const cleanSymbol = signal.symbol.replace('_', '/');
-
-    const msg = [
-      `⚡️ <b>شکار نقدینگی اسکالپ ۱۵/۵ دقیقه</b>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد:</b> #${cleanSymbol}`,
-      `🔹 <b>جهت:</b> ${directionIcon} <b>${directionTitle}</b>`,
-      `🔹 <b>تایم‌فریم تحلیل/ماشه:</b> ۱۵دقیقه / ۵دقیقه`,
-      `🔹 <b>اهرم پیشنهادی:</b> 10x الی 20x`,
-      ``,
-      `🎯 <b>باکس ورود دقیق:</b>`,
-      `<code>${signal.entryMin}</code> الی <code>${signal.entryMax}</code>`,
-      ``,
-      `🏁 <b>تارگت تک‌مرحله‌ای (خروج ۱۰۰٪ نقدینگی):</b>`,
-      `<code>${signal.singleTp}</code> (+${signal.targetGainPercent}% خالص)`,
-      `💰 <i>سود اهرمی معادل:</i> <b>+${(signal.targetGainPercent * 10).toFixed(1)}%</b> تا <b>+${(signal.targetGainPercent * 20).toFixed(1)}%</b>`,
-      `📌 <i>نکته: تارگت دقیقاً در ۷۵٪ مسیر مقاومت/حمایت جهت فرانت‌ران قرار گرفته است.</i>`,
-      ``,
-      `🛑 <b>حد ضرر ساختاری (ابطال قاطع):</b>`,
-      `<code>${signal.sl}</code> (-${signal.slPercent}%)`,
-      `⚠️ <i>شکست این قیمت یعنی ابطال ساختار ۵ دقیقه؛ بدون کوچک‌ترین امیدواهی خارج شوید.</i>`,
-      ``,
-      `⚖️ <b>نسبت R/R:</b> <code>${signal.rrRatio}</code>`,
-      `📊 <b>شاخص نقدینگی:</b> <code>${signal.whaleVolume}</code> USDT`,
-      `⏰ <b>زمان صدور:</b> ${signal.timeFa}`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🛡 <i>کندل‌های ۵ دقیقه بیت‌کوین به صورت زنده پایش می‌شوند.</i>`
-    ].join('\n');
-
-    return this.sendMessage(msg);
-  }
-
-  async sendSignal(signal) {
-    return this.sendScalpSignal(signal);
-  }
-
-  // 2. Scalp Entry Filled Alert
-  async sendScalpEntryAlert(signal) {
-    const isLong = signal.type === 'LONG';
-    const dirIcon = isLong ? '🟢' : '🔴';
-    const cleanSymbol = signal.symbol.replace('_', '/');
-
-    const msg = [
-      `🎯 <b>اوردر شکارچی فعال شد (Filled)</b>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد:</b> #${cleanSymbol} (${dirIcon} ${signal.type})`,
-      `🔹 <b>نرخ فعال‌سازی:</b> <code>${signal.fillPrice}</code>`,
-      `🔹 <b>تارگت خروج کامل:</b> <code>${signal.singleTp}</code>`,
-      `🔹 <b>استاپ ابطال ساختار:</b> <code>${signal.sl}</code>`,
-      `⏰ <b>زمان ورود:</b> ${signal.filledTimeFa || 'لحظاتی قبل'}`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `💡 <b>استراتژی خروج:</b> به محض لمس تارگت، ۱۰۰٪ معامله به تتر نقد می‌شود.`
-    ].join('\n');
-
-    return this.sendMessage(msg);
-  }
-
-  // 3. Scalp Single TP Hit Alert
-  async sendScalpTpAlert(signal) {
-    const cleanSymbol = signal.symbol.replace('_', '/');
-    const pnl = signal.pnlPercent || 0;
-    const lev10x = signal.leveragedGain || (pnl * 10).toFixed(1);
-    const lev20x = (pnl * 20).toFixed(1);
-
-    const msg = [
-      `🏁 <b>اصابت تارگت و خروج ۱۰۰٪ به تتر (Cash-Out)</b> 💰`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔹 <b>نرخ خروج نهایی:</b> <code>${signal.exitPrice}</code>`,
-      `📈 <b>حرکت خالص اسپات:</b> <b>+${pnl}%</b>`,
-      `🔥 <b>سود اهرم 10x:</b> <code>+${lev10x}%</code>`,
-      `🚀 <b>سود اهرم 20x:</b> <code>+${lev20x}%</code>`,
-      `⏰ <b>زمان خروج:</b> ${signal.closedTimeFa || 'لحظاتی قبل'}`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `✅ <i>پرونده این اسکالپ با موفقیت بسته شد. سود به طور کامل در کیف پول نقد شد.</i>`
-    ].join('\n');
-
-    return this.sendMessage(msg);
-  }
-
-  // 4. Strict Structural SL Hit Alert
-  async sendScalpSlAlert(signal) {
-    const cleanSymbol = signal.symbol.replace('_', '/');
-    const pnl = signal.pnlPercent || 0;
-    const lev10x = signal.leveragedGain || (pnl * 10).toFixed(1);
-
-    const msg = [
-      `🛑 <b>حد ضرر ساختاری فعال شد (ابطال تحلیل)</b>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔹 <b>نرخ خروج:</b> <code>${signal.exitPrice}</code>`,
-      `📉 <b>ضرر اسپات:</b> <code>${pnl}%</code>`,
-      `🔻 <b>افت اهرم 10x:</b> <code>${lev10x}%</code>`,
-      `⏰ <b>زمان ابطال:</b> ${signal.closedTimeFa || 'لحظاتی قبل'}`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🛡 <i>پایبندی به استاپ انضباطی، مانع از بین رفتن حساب شد. سرمایه برای شکار بعدی حفظ گردید.</i>`
-    ].join('\n');
-
-    return this.sendMessage(msg);
-  }
-
-  // 5. Live BTC Adverse Suspension Alert
-  async sendBtcSuspensionAlert(signal, btcState) {
-    const cleanSymbol = signal.symbol.replace('_', '/');
-    const btcChange = btcState?.changePercent || 0;
-
-    const msg = [
-      `⚠️ <b>هشدار تعلیق اسکالپ (حرکت تند مخالف در بیت‌کوین)</b>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔻 <b>تغییر ۵ دقیقه BTC:</b> <code>${btcChange}%</code>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🚨 <b>دستورالعمل اضطراری:</b>`,
-      `۱. استاپ را به نقطه ورود (<b>Break-Even</b>) منتقل کنید.`,
-      `۲. در صورت ضعف در تابلوی معاملات، با سود جزئی یا سر‌به‌سر نقد شوید.`
-    ].join('\n');
-
-    return this.sendMessage(msg);
-  }
-
-  // 6. Whale Power Confirmation Alert
-  async sendWhalePowerAlert(signal, btcState) {
-    const cleanSymbol = signal.symbol.replace('_', '/');
-    const btcChange = btcState?.changePercent || 0;
-
-    const msg = [
-      `💪 <b>تایید قدرت نهنگ (استقلال از بیت‌کوین)</b>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔹 <b>وضعیت BTC:</b> <code>${btcChange}%</code> (ضعیف / راکد)`,
-      `🔹 <b>ساختار نماد:</b> خریداران ۵ دقیقه با قدرت کف را نگه داشته‌اند.`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `💎 <i>احتمال اصابت مستقیم تارگت فرانت‌ران بالاست. با آرامش همراهی کنید.</i>`
-    ].join('\n');
-
-    return this.sendMessage(msg);
-  }
-
-  // 7. Missed Entry Alert
-  async sendMissedEntryAlert(signal) {
-    const cleanSymbol = signal.symbol.replace('_', '/');
-
-    const msg = [
-      `🚫 <b>فرار قیمت به تارگت بدون ورود (Missed Entry)</b>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔹 <b>باکس ورود:</b> <code>${signal.entryMin}</code> - <code>${signal.entryMax}</code>`,
-      `🔹 <b>تارگت:</b> <code>${signal.singleTp}</code>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `⛔️ <i>قیمت بدون پولبک مستقیماً به تارگت رسید. سیگنال لغو شد تا از ورود هیجانی جلوگیری شود.</i>`
-    ].join('\n');
-
-    return this.sendMessage(msg);
-  }
-
-  // 8. Scalp Timeout Alert
-  async sendScalpTimeoutAlert(signal) {
-    const cleanSymbol = signal.symbol.replace('_', '/');
-    const pnl = signal.pnlPercent || 0;
-
-    const msg = [
-      `⏳ <b>پایان مهلت زمانی اسکالپ (۳ ساعت رکود)</b>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `🔹 <b>نماد:</b> #${cleanSymbol} (${signal.type})`,
-      `🔹 <b>نرخ خروج:</b> <code>${signal.exitPrice}</code> (${pnl >= 0 ? '+' : ''}${pnl}%)`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `⏱ <i>معامله به دلیل رکود بسته شد تا مارجین آزاد شود.</i>`
-    ].join('\n');
-
-    return this.sendMessage(msg);
-  }
-
-  async sendDailyReport(report) {
-    if (!report) return false;
-    return this.sendMessage(`📊 <b>گزارش عملکرد دوره‌ای</b>\n${JSON.stringify(report, null, 2)}`);
-  }
-
-  async sendStatusMessage(msg) {
-    if (!msg) return false;
-    return this.sendMessage(`📡 <b>پیام سامانه:</b>\n${msg}`);
+    return true;
+  } catch (err) {
+    console.error('[Telegram Send Error]:', err.message);
+    return false;
   }
 }
 
-export default TelegramService;
+/**
+ * ارسال سیگنال جدید اسکالپ
+ */
+export async function sendSignalAlert(sig) {
+  const cacheKey = `SIGNAL_${sig.symbol}_${sig.direction}_${sig.createdAt}`;
+  if (isDuplicateAlert(cacheKey)) {
+    return false; // جلوگیری از ارسال تکراری
+  }
+
+  const isLong = sig.direction === 'LONG';
+  const icon = isLong ? '🟢 <b>خرید پرشتاب (LONG)</b>' : '🔴 <b>فروش پرشتاب (SHORT)</b>';
+  const targetGain = sig.targetGainPct || (sig.singleTp && sig.entryPrice ? (Math.abs(sig.singleTp - sig.entryPrice) / sig.entryPrice * 100).toFixed(2) : '1.5');
+  const stopDist = sig.stopDistancePct || (sig.structuralStop && sig.entryPrice ? (Math.abs(sig.entryPrice - sig.structuralStop) / sig.entryPrice * 100).toFixed(2) : '0.7');
+
+  const text = `
+⚡️ <b>شکار نقدینگی و صدور سیگنال اسکالپ</b>
+══════════════════════
+نماد: <b>#${sig.symbol.replace('/', '_')}</b>
+جهت: ${icon}
+قیمت ورود: <code>${sig.entryPrice}</code>
+باکس ورود: <code>${sig.entryMin} - ${sig.entryMax}</code>
+──────────────────────
+🏁 <b>تک‌تارگت فرانت‌ران (۱۰۰٪ خروج):</b> <code>${sig.singleTp}</code>
+🔥 <b>سود اهرم ۱۰x:</b> +${(targetGain * 10).toFixed(1)}% | <b>۲۰x:</b> +${(targetGain * 20).toFixed(1)}%
+🛑 <b>حد ضرر ساختاری (ابطال):</b> <code>${sig.structuralStop}</code> (-${stopDist}%)
+⚖️ <b>نسبت R/R:</b> 1 : ${sig.rrRatio}
+──────────────────────
+🐋 <b>ردپای نهنگ:</b> ${sig.whaleTrap || 'شکار نقدینگی ساختار ماژور'}
+⏰ <b>ساعت صدور:</b> ${sig.timePersian || new Date().toLocaleTimeString('fa-IR')}
+══════════════════════
+<i>استراتژی اختصاصی ۱۵ و ۵ دقیقه | خروج کامل در تارگت فرانت‌ران</i>
+`.trim();
+
+  return await sendTelegramMessage(text);
+}
+
+/**
+ * ارسال هشدارهای تغییر وضعیت پوزیشن (تارگت، استاپ، ریسک‌فری)
+ */
+export async function sendTrackerUpdateAlert(update) {
+  if (!update || !update.signal) return false;
+
+  const sig = update.signal;
+  const event = update.eventType;
+  const cacheKey = `UPDATE_${sig.symbol}_${event}_${sig.id}`;
+
+  if (isDuplicateAlert(cacheKey)) {
+    return false; // این هشدار قبلاً ارسال شده و تکرار نمی‌شود
+  }
+
+  let title = '';
+  let color = '⚪️';
+
+  if (event === 'TP_HIT') {
+    title = '🎯 <b>اصابت تارگت فرانت‌ران (تسویه ۱۰۰٪ نقد)</b>';
+    color = '🟢';
+  } else if (event === 'SL_HIT') {
+    title = '🛑 <b>فعال‌سازی حد ضرر ساختاری (خروج اضطراری)</b>';
+    color = '🔴';
+  } else if (event === 'BREAK_EVEN') {
+    title = '🛡 <b>ریسک‌فری خودکار (Break-Even)</b>';
+    color = '🟡';
+  } else {
+    title = 'ℹ️ <b>به‌روزرسانی موقعیت معاملاتی</b>';
+  }
+
+  const text = `
+${color} ${title}
+══════════════════════
+نماد: <b>#${sig.symbol.replace('/', '_')}</b> (${sig.direction})
+نرخ خروج/رویداد: <code>${update.price || sig.currentPrice}</code>
+سود اهرم ۱۰x: <b>${update.gainLev10x >= 0 ? '+' : ''}${update.gainLev10x}%</b>
+──────────────────────
+📝 <b>شرح وضعیت:</b> ${update.message || 'پوزیشن بر اساس قوانین اسکالپ به‌روزرسانی شد.'}
+⏰ <b>زمان رویداد:</b> ${new Date().toLocaleTimeString('fa-IR')}
+══════════════════════
+`.trim();
+
+  return await sendTelegramMessage(text);
+}
+
+export async function sendDailyReport(report) {
+  const cacheKey = `DAILY_REPORT_${report.date}`;
+  if (isDuplicateAlert(cacheKey)) {
+    return false;
+  }
+
+  const stats = report.stats || {};
+  const text = `
+📊 <b>گزارش عملکرد روزانه اسکالپ اسنایپر</b>
+══════════════════════
+📅 تاریخ: <b>${report.datePersian || report.date}</b>
+🏆 نرخ برد: <b>${stats.winRate || 0}%</b>
+🎯 تعداد تارگت موفق: <b>${stats.wins || 0}</b>
+🛑 تعداد استاپ: <b>${stats.losses || 0}</b>
+🔥 میانگین سود اهرم ۱۰x: <b>+${stats.avgGainLev10x || 0}%</b>
+══════════════════════
+`.trim();
+
+  return await sendTelegramMessage(text);
+}
+
+export default {
+  sendTelegramMessage,
+  sendSignalAlert,
+  sendTrackerUpdateAlert,
+  sendDailyReport
+};
