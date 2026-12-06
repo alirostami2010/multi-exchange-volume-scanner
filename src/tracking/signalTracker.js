@@ -153,11 +153,46 @@ function createDeepStatsProxy(target = {}) {
   return new Proxy(target, handler);
 }
 
+function toPlainObject(value) {
+  if (
+    value === null ||
+    value === undefined
+  ) {
+    return value ?? null;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(toPlainObject);
+  }
+
+  if (
+    value instanceof Date
+  ) {
+    return value.toISOString();
+  }
+
+  if (typeof value === 'object') {
+    const plain = {};
+
+    for (
+      const [key, item] of Object.entries(value)
+    ) {
+      plain[key] = toPlainObject(item);
+    }
+
+    return plain;
+  }
+
+  return value;
+}
+
 function atomicWriteJson(filePath, value) {
   const dir = path.dirname(filePath);
 
   if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, {
+      recursive: true
+    });
   }
 
   const tempPath = `${filePath}.tmp`;
@@ -168,7 +203,10 @@ function atomicWriteJson(filePath, value) {
     'utf8'
   );
 
-  fs.renameSync(tempPath, filePath);
+  fs.renameSync(
+    tempPath,
+    filePath
+  );
 }
 
 function safeNumber(value) {
@@ -453,7 +491,7 @@ export class SignalTracker {
 
       atomicWriteJson(
         STATS_FILE,
-        this._stats
+        toPlainObject(this._stats)
       );
 
       return true;
@@ -1450,29 +1488,22 @@ export class SignalTracker {
         this._stats.expectancyR
     };
 
+    const plainStats =
+      toPlainObject(this._stats);
+
     return {
       signals: enriched,
       activeSignals,
       history,
       totals,
-      stats:
-        createDeepStatsProxy(
-          this._stats
-        ),
-      performance:
-        createDeepStatsProxy(
-          this._stats
-        ),
-      state:
-        createDeepStatsProxy(
-          this._stats
-        ),
-      summary:
-        createDeepStatsProxy(
-          this._stats
-        ),
+      stats: plainStats,
+      performance: plainStats,
+      state: plainStats,
+      summary: plainStats,
       dailyReports:
-        this._stats.dailyReports,
+        toPlainObject(
+          this._stats.dailyReports
+        ),
       updatedAt:
         new Date().toISOString(),
       updatedAtPersian:
