@@ -23,6 +23,8 @@ const CLOSED_STATUSES = new Set([
   'CLOSED_SL',
   'CLOSED_BE',
   'CLOSED_MANUAL',
+  'CLOSED_INVALID',
+  'SUPERSEDED',
   'INVALIDATED',
   'EXPIRED'
 ]);
@@ -130,6 +132,9 @@ function createDeepStatsProxy(target = {}) {
       if (prop === 'wins') return obj.wins ?? 0;
       if (prop === 'losses') return obj.losses ?? 0;
       if (prop === 'breakeven') return obj.breakeven ?? 0;
+      if (prop === 'invalidated') return obj.invalidated ?? 0;
+      if (prop === 'superseded') return obj.superseded ?? 0;
+      if (prop === 'expired') return obj.expired ?? 0;
       if (prop === 'winRate') return obj.winRate ?? 0;
       if (prop === 'totalPnL') return obj.totalPnL ?? 0;
       if (prop === 'totalR') return obj.totalR ?? 0;
@@ -165,9 +170,7 @@ function toPlainObject(value) {
     return value.map(toPlainObject);
   }
 
-  if (
-    value instanceof Date
-  ) {
+  if (value instanceof Date) {
     return value.toISOString();
   }
 
@@ -303,6 +306,19 @@ function getSignalSetupKey(candidate) {
   ].join('::');
 }
 
+function isEngineMatch(
+  signal,
+  engineVersion
+) {
+  if (!engineVersion) {
+    return true;
+  }
+
+  return (
+    signal.engineVersion === engineVersion
+  );
+}
+
 export class SignalTracker {
   constructor() {
     this.signals = [];
@@ -314,6 +330,7 @@ export class SignalTracker {
       losses: 0,
       breakeven: 0,
       invalidated: 0,
+      superseded: 0,
       expired: 0,
       winRate: 0,
       totalSignals: 0,
@@ -324,7 +341,8 @@ export class SignalTracker {
       expectancyR: 0,
       averageWinR: 0,
       averageLossR: 0,
-      dailyReports: []
+      dailyReports: [],
+      dailyReportsSent: {}
     };
 
     this.initStorage();
@@ -473,6 +491,14 @@ export class SignalTracker {
           )
         ) {
           this._stats.dailyReports = [];
+        }
+
+        if (
+          !this._stats.dailyReportsSent ||
+          typeof this._stats.dailyReportsSent !==
+            'object'
+        ) {
+          this._stats.dailyReportsSent = {};
         }
       }
     } catch (error) {
@@ -906,6 +932,44 @@ export class SignalTracker {
 
       const now = new Date().toISOString();
 
+      const candidateEngineVersion =
+        candidate.engineVersion ??
+        engineVersion ??
+        'LEGACY';
+
+      for (
+        const existing of this.signals
+      ) {
+        if (
+          !isActiveSignal(existing) ||
+          existing.symbol !== candidate.symbol ||
+          existing.direction !== candidate.direction
+        ) {
+          continue;
+        }
+
+        if (
+          isEngineMatch(
+            existing,
+            candidateEngineVersion
+          )
+        ) {
+          continue;
+        }
+
+        this.closeSignal(existing, {
+          status: 'SUPERSEDED',
+          result: 'INVALID',
+          exitPrice:
+            existing.lastPrice ??
+            existing.entryPrice,
+          title:
+            '♻️ موقعیت قبلی با نسخه جدید موتور جایگزین شد',
+          description:
+            `موقعیت قدیمی با موتور ${existing.engineVersion ?? 'LEGACY'} پیش از ثبت ساختار جدید ${candidateEngineVersion} بسته شد.`
+        });
+      }
+
       const newSignal = {
         ...candidate,
         id:
@@ -917,9 +981,7 @@ export class SignalTracker {
           candidate.strategy ??
           'STRUCTURAL_SETUP',
         engineVersion:
-          candidate.engineVersion ??
-          engineVersion ??
-          'LEGACY',
+          candidateEngineVersion,
         detectedAt:
           candidate.detectedAt ??
           now,
@@ -984,6 +1046,13 @@ export class SignalTracker {
   }
 
   closeSignal(signal, closeData) {
+    if (
+      signal.status === 'SUPERSEDED' ||
+      isClosedSignal(signal)
+    ) {
+      return signal;
+    }
+
     const timestamp =
       new Date().toISOString();
 
@@ -1055,6 +1124,12 @@ export class SignalTracker {
       this._stats.expired++;
     }
 
+    if (
+      closeData.status === 'SUPERSEDED'
+    ) {
+      this._stats.superseded++;
+    }
+
     if (signal.rMultiple !== null) {
       this._stats.totalR = Number(
         (
@@ -1064,11 +1139,17 @@ export class SignalTracker {
       );
     }
 
-    this.symbolStats.recordTrade(
-      signal.symbol,
-      closeData.result,
-      signal.rMultiple ?? 0
-    );
+    if (
+      closeData.result === 'WIN' ||
+      closeData.result === 'LOSS' ||
+      closeData.result === 'BREAKEVEN'
+    ) {
+      this.symbolStats.recordTrade(
+        signal.symbol,
+        closeData.result,
+        signal.rMultiple ?? 0
+      );
+    }
 
     return signal;
   }
@@ -1218,12 +1299,6 @@ export class SignalTracker {
         report => report.date === todayKey
       );
 
-    const belongsToEngine =
-      signal =>
-        !engineVersion ||
-        signal.engineVersion ===
-          engineVersion;
-
     const issued = this.signals.filter(
       signal => {
         if (!signal.createdAt) {
@@ -1231,7 +1306,10 @@ export class SignalTracker {
         }
 
         return (
-          belongsToEngine(signal) &&
+          isEngineMatch(
+            signal,
+            engineVersion
+          ) &&
           getLocalDateKey(
             new Date(signal.createdAt)
           ) === todayKey
@@ -1246,7 +1324,10 @@ export class SignalTracker {
         }
 
         return (
-          belongsToEngine(signal) &&
+          isEngineMatch(
+            signal,
+            engineVersion
+          ) &&
           getLocalDateKey(
             new Date(signal.enteredAt)
           ) === todayKey
@@ -1261,7 +1342,10 @@ export class SignalTracker {
         }
 
         return (
-          belongsToEngine(signal) &&
+          isEngineMatch(
+            signal,
+            engineVersion
+          ) &&
           getLocalDateKey(
             new Date(signal.closedAt)
           ) === todayKey
@@ -1280,6 +1364,11 @@ export class SignalTracker {
     const breakeven = closed.filter(
       signal =>
         signal.result === 'BREAKEVEN'
+    );
+
+    const invalid = closed.filter(
+      signal =>
+        signal.result === 'INVALID'
     );
 
     const totalFinished =
@@ -1306,13 +1395,18 @@ export class SignalTracker {
       active:
         this.signals.filter(
           signal =>
-            belongsToEngine(signal) &&
+            isEngineMatch(
+              signal,
+              engineVersion
+            ) &&
             isActiveSignal(signal)
         ).length,
       wins: wins.length,
       losses: losses.length,
       breakeven:
         breakeven.length,
+      invalid:
+        invalid.length,
       winRate:
         totalFinished > 0
           ? Number(
@@ -1423,6 +1517,30 @@ export class SignalTracker {
     return report;
   }
 
+  shouldSendDailyReport(
+    report
+  ) {
+    if (!report) {
+      return false;
+    }
+
+    const key =
+      `${report.date}_${report.engineVersion}`;
+
+    if (
+      this._stats.dailyReportsSent[key]
+    ) {
+      return false;
+    }
+
+    this._stats.dailyReportsSent[key] =
+      new Date().toISOString();
+
+    this.saveData();
+
+    return true;
+  }
+
   getWebExport() {
     const enriched = this.signals.map(
       signal => ({
@@ -1481,6 +1599,11 @@ export class SignalTracker {
           signal =>
             signal.result === 'BREAKEVEN'
         ).length,
+      invalid:
+        history.filter(
+          signal =>
+            signal.result === 'INVALID'
+        ).length,
       totalPnL: this._stats.totalPnL,
       totalR: this._stats.totalR,
       winRate: this._stats.winRate,
@@ -1538,6 +1661,10 @@ export class SignalTracker {
       losses: this._stats.losses,
       breakeven:
         this._stats.breakeven,
+      invalidated:
+        this._stats.invalidated,
+      superseded:
+        this._stats.superseded,
       winRate: this._stats.winRate,
       totalR: this._stats.totalR
     };
