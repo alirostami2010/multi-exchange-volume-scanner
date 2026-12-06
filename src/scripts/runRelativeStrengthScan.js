@@ -1,9 +1,9 @@
 /**
  * src/scripts/runRelativeStrengthScan.js
  *
- * Fetches the complete tradable USDT futures market from Gate.io,
- * analyzes every eligible asset against BTC on 1h and 4h timeframes,
- * and writes the ranked relative-strength leaders.
+ * Fetches the complete eligible Gate USDT futures universe,
+ * analyzes every asset against BTC on 1h and 4h, and writes
+ * the strongest relative-strength leaders.
  */
 
 import fs from 'node:fs';
@@ -59,127 +59,52 @@ const EXCLUDED_PREFIXES = [
 ];
 
 const EXCLUDED_SYMBOLS = new Set([
-  'USDT',
-  'USDC',
-  'USDE',
-  'FDUSD',
-  'TUSD',
-  'DAI',
-  'FRAX',
-  'USDP',
-  'GUSD',
-  'PYUSD',
-  'BUSD',
-  'EUR',
-  'EURI',
-  'AEUR',
-  'XUSD',
+  'USDT', 'USDC', 'USDE', 'FDUSD', 'TUSD',
+  'DAI', 'FRAX', 'USDP', 'GUSD', 'PYUSD',
+  'BUSD', 'EUR', 'EURI', 'AEUR', 'XUSD',
   'USD',
 
-  'XAUT',
-  'PAXG',
-  'PAXG_USDT',
-  'XAG',
-  'PAX',
-  'GOLD',
-  'SILVER',
+  'XAUT', 'PAXG', 'PAXG_USDT', 'XAG',
+  'PAX', 'GOLD', 'SILVER',
 
-  'OIL',
-  'WTI',
-  'BRENT',
-  'CL',
-  'NG',
-  'XAU',
-  'XAG',
+  'OIL', 'WTI', 'BRENT', 'CL', 'NG',
+  'XAU', 'XAG',
 
-  'SPX',
-  'NDX',
-  'DJI',
-  'VIX',
+  'SPX', 'NDX', 'DJI', 'VIX',
 
-  'AAPL',
-  'TSLA',
-  'MSFT',
-  'AMZN',
-  'META',
-  'GOOGL',
-  'GOOG',
-  'NFLX',
-  'NVDA',
-  'COIN',
-  'MSTR',
-  'HOOD',
-  'AVGO',
-  'ORCL',
-  'QCOM',
-  'TSM',
-  'DELL',
-  'PLTR',
-  'AAOI',
-  'OPENAI',
-  'IREN',
-  'AXTI',
-  'ARM',
-  'AMD',
-  'INTC',
-  'CRM',
-  'UBER',
-  'LYFT',
-  'DIS',
-  'SBUX',
-  'WMT',
-  'BA',
-  'GE',
-  'GS',
-  'MS',
-  'JPM',
-  'V',
-  'MA',
-  'AXP',
-  'PYPL',
-  'SQ',
+  'AAPL', 'TSLA', 'MSFT', 'AMZN',
+  'META', 'GOOGL', 'GOOG', 'NFLX',
+  'NVDA', 'COIN', 'MSTR', 'HOOD',
+  'AVGO', 'ORCL', 'QCOM', 'TSM',
+  'DELL', 'PLTR', 'AAOI', 'OPENAI',
+  'IREN', 'AXTI', 'ARM', 'AMD',
+  'INTC', 'CRM', 'UBER', 'LYFT',
+  'DIS', 'SBUX', 'WMT', 'BA', 'GE',
+  'GS', 'MS', 'JPM', 'V', 'MA',
+  'AXP', 'PYPL', 'SQ',
 
+  'SPY', 'QQQ', 'DIA', 'IWM',
+  'TQQQ', 'SQQQ', 'SOXL', 'SOXS',
+  'SPXL', 'SPXS', 'QQQM', 'QQQS',
+
+  'GLD', 'SLV', 'SPG', 'TLT',
+  'IEF', 'SHY', 'HYG', 'LQD',
+  'ARKK', 'VXX',
+
+  'USO', 'UNG', 'KWEB', 'EEM',
+  'FXI', 'SMH', 'SOXX', 'XLK',
+  'XLF', 'XLE', 'XLV', 'XLP',
+  'XLY', 'XLI', 'XLB', 'XLU',
+  'XLRE',
+
+  'POWER',
+  'NVDL',
+  'NVD',
+  'SPYM',
+  'NVDX',
+  'NVDY',
   'SPY',
-  'QQQ',
-  'DIA',
-  'IWM',
-  'TQQQ',
-  'SQQQ',
-  'SOXL',
-  'SOXS',
-  'SPXL',
-  'SPXS',
-  'QQQM',
-  'QQQS',
-
-  'GLD',
-  'SLV',
-  'SPG',
-  'TLT',
-  'IEF',
-  'SHY',
-  'HYG',
-  'LQD',
-  'ARKK',
-  'VXX',
-
-  'USO',
-  'UNG',
-  'KWEB',
-  'EEM',
-  'FXI',
-  'SMH',
-  'SOXX',
-  'XLK',
-  'XLF',
-  'XLE',
-  'XLV',
-  'XLP',
-  'XLY',
-  'XLI',
-  'XLB',
-  'XLU',
-  'XLRE'
+  'QQQ'
 ]);
 
 const LEVERAGED_PATTERNS = [
@@ -207,7 +132,7 @@ const ASSET_EXCLUSION_PATTERNS = [
   /(?:^|_)3S(?:_|$)/i,
   /(?:^|_)5L(?:_|$)/i,
   /(?:^|_)5S(?:_|$)/i,
-  /(?:^|_)(?:GOLD|SILVER|OIL|WTI|BRENT|STOCK|STOCKS|INDEX|NDX|SPX)(?:_|$)/i
+  /(?:^|_)(?:POWER|NVDL|NVD|SPYM|GOLD|SILVER|OIL|WTI|BRENT|STOCK|STOCKS|INDEX|NDX|SPX)(?:_|$)/i
 ];
 
 function ensureDir(filePath) {
@@ -365,7 +290,7 @@ async function gateFetch(
             Accept: 'application/json',
             'Content-Type': 'application/json',
             'User-Agent':
-              'RelativeStrengthScanner/1.0'
+              'RelativeStrengthScanner/1.1'
           },
           signal: controller.signal
         }
@@ -400,7 +325,7 @@ async function gateFetch(
           );
 
         console.warn(
-          `[GATE] ${response.status} on ${endpoint}; retry ${attempt}/${retries - 1} in ${delay}ms`
+          `[GATE] ${response.status}; retry ${attempt}/${retries - 1} in ${delay}ms`
         );
 
         await sleep(delay);
@@ -522,6 +447,12 @@ function getBaseSymbol(contract) {
     .toUpperCase();
 }
 
+function hasNonLatinCharacters(value) {
+  return /[^\x00-\x7F]/u.test(
+    String(value ?? '')
+  );
+}
+
 function isExcludedAsset(contract) {
   const upperContract =
     String(contract ?? '')
@@ -529,6 +460,18 @@ function isExcludedAsset(contract) {
 
   const baseSymbol =
     getBaseSymbol(contract);
+
+  if (
+    hasNonLatinCharacters(
+      upperContract
+    )
+  ) {
+    return {
+      excluded: true,
+      reason:
+        'non_latin_symbol_name'
+    };
+  }
 
   if (
     EXCLUDED_SYMBOLS.has(
@@ -722,7 +665,6 @@ async function fetchUniverse() {
 }
 
 let activeCandleRequests = 0;
-
 const pendingResolvers = [];
 
 async function acquireSlot() {
@@ -826,119 +768,6 @@ async function fetchBtcCandles() {
   return results;
 }
 
-function getFallbackCandidate(
-  analysis,
-  direction,
-  excludedSymbols
-) {
-  const candidates =
-    analysis.skipped
-      .filter(item =>
-        item.reason ===
-          'mixed_relative_strength_direction'
-      )
-      .filter(item =>
-        !excludedSymbols.has(
-          item.symbol
-        )
-      )
-      .map(item => {
-        const oneHour =
-          item.directions?.['1h'];
-
-        const fourHour =
-          item.directions?.['4h'];
-
-        const agrees =
-          direction === 'LONG'
-            ? oneHour === 'LONG' ||
-              fourHour === 'LONG'
-            : oneHour === 'SHORT' ||
-              fourHour === 'SHORT';
-
-        const opposition =
-          direction === 'LONG'
-            ? oneHour === 'SHORT' ||
-              fourHour === 'SHORT'
-            : oneHour === 'LONG' ||
-              fourHour === 'LONG';
-
-        return {
-          symbol: item.symbol,
-          direction,
-          score: agrees
-            ? 45
-            : opposition
-              ? 20
-              : 5,
-          state:
-            agrees
-              ? 'PARTIAL'
-              : 'FALLBACK',
-          matchQuality:
-            agrees
-              ? 'PARTIAL'
-              : 'FALLBACK',
-          startedAt: null,
-          durationCandles: 0,
-          timeframes: {
-            '1h': {
-              direction: oneHour
-            },
-            '4h': {
-              direction: fourHour
-            }
-          }
-        };
-      });
-
-  candidates.sort(
-    (first, second) =>
-      second.score - first.score
-  );
-
-  return candidates;
-}
-
-function mergeLeaders(
-  confirmed,
-  fallback,
-  maxLeaders = 20
-) {
-  const merged = [
-    ...confirmed.map(item => ({
-      ...item,
-      matchQuality:
-        item.matchQuality ??
-        'CONFIRMED'
-    })),
-    ...fallback
-  ];
-
-  const unique = [];
-  const seen = new Set();
-
-  for (const item of merged) {
-    if (
-      seen.has(item.symbol)
-    ) {
-      continue;
-    }
-
-    seen.add(item.symbol);
-    unique.push(item);
-
-    if (
-      unique.length >=
-      maxLeaders
-    ) {
-      break;
-    }
-  }
-
-  return unique;
-}
-
 async function main() {
   const startedAt = Date.now();
 
@@ -984,7 +813,7 @@ async function main() {
   }
 
   console.log(
-    '[RS SCAN] Fetching 1h/4h candles for the complete eligible universe...'
+    '[RS SCAN] Fetching 1h/4h candles for every eligible asset...'
   );
 
   const assets = [];
@@ -1024,41 +853,6 @@ async function main() {
       }
     );
 
-  const excludedSymbols =
-    new Set(
-      universe.excluded.map(
-        item => item.symbol
-      )
-    );
-
-  const partialLong =
-    getFallbackCandidate(
-      analysis,
-      'LONG',
-      excludedSymbols
-    );
-
-  const partialShort =
-    getFallbackCandidate(
-      analysis,
-      'SHORT',
-      excludedSymbols
-    );
-
-  const longLeaders =
-    mergeLeaders(
-      analysis.longLeaders,
-      partialLong,
-      20
-    );
-
-  const shortLeaders =
-    mergeLeaders(
-      analysis.shortLeaders,
-      partialShort,
-      20
-    );
-
   const output = {
     generatedAt:
       new Date().toISOString(),
@@ -1076,7 +870,7 @@ async function main() {
       },
       exclusionPolicy: {
         description:
-          'Stablecoins, fiat pairs, leveraged/inverse products, metals, commodities, equity indices, stocks, ETFs and similar non-crypto structures are excluded before analysis.',
+          'Stablecoins, fiat pairs, leveraged/inverse products, metals, commodities, equity indices, stocks, ETFs, non-Latin names and similar non-crypto structures are excluded before analysis.',
         excludedCount:
           universe.excluded.length
       }
@@ -1097,14 +891,16 @@ async function main() {
       fetchedAssets:
         assets.length,
       longLeaders:
-        longLeaders.length,
+        analysis.longLeaders.length,
       shortLeaders:
-        shortLeaders.length,
+        analysis.shortLeaders.length,
       executionDurationMs:
         Date.now() - startedAt
     },
-    longLeaders,
-    shortLeaders,
+    longLeaders:
+      analysis.longLeaders,
+    shortLeaders:
+      analysis.shortLeaders,
     excludedAssets:
       universe.excluded,
     skipped:
@@ -1121,18 +917,20 @@ async function main() {
       JSON.stringify({
         btc: output.btc.candles,
         longLeaders:
-          longLeaders.map(item => [
+          output.longLeaders.map(item => [
             item.symbol,
             item.direction,
             item.score,
-            item.state
+            item.state,
+            item.matchQuality
           ]),
         shortLeaders:
-          shortLeaders.map(item => [
+          output.shortLeaders.map(item => [
             item.symbol,
             item.direction,
             item.score,
-            item.state
+            item.state,
+            item.matchQuality
           ])
       }),
     summary:
@@ -1158,7 +956,7 @@ async function main() {
     '\n[RS SCAN] Long leaders:'
   );
 
-  longLeaders.forEach(
+  output.longLeaders.forEach(
     (item, index) => {
       console.log(
         `${index + 1}. ${item.symbol} | ${item.direction} | Score: ${item.score} | State: ${item.state} | Quality: ${item.matchQuality}`
@@ -1170,7 +968,7 @@ async function main() {
     '\n[RS SCAN] Short leaders:'
   );
 
-  shortLeaders.forEach(
+  output.shortLeaders.forEach(
     (item, index) => {
       console.log(
         `${index + 1}. ${item.symbol} | ${item.direction} | Score: ${item.score} | State: ${item.state} | Quality: ${item.matchQuality}`
