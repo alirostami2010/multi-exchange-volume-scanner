@@ -1,132 +1,464 @@
-const GATE_BASE_URL = 'https://api.gateio.ws/api/v4';
-
 /**
- * ارسال درخواست HTTP به Gate.io با سیستم تلاش مجدد خودکار (Retry) و مدیریت خطا
+ * src/services/gate.js
+ *
+ * Gate.io Futures API service.
+ *
+ * Features:
+ * - Shared request throttling
+ * - Retry for temporary network, 429 and 5xx failures
+ * - Retry-After support
+ * - Bounded candle-request concurrency
+ * - Standardized OHLCV candle format
  */
-async function gateFetch(endpoint, params = {}, retries = 3, delayMs = 1500) {
-  const url = new URL(`${GATE_BASE_URL}${endpoint}`);
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) {
-      url.searchParams.append(key, String(value));
-    }
-  });
 
-  for (let attempt = 1; attempt <= retries; attempt++) {
+const GATE_BASE_URL =
+  'https://api.gateio.ws/api/v4';
+
+const REQUEST_TIMEOUT_MS = 20000;
+const MAX_RETRIES = 5;
+const BASE_RETRY_DELAY_MS = 1200;
+const MAX_RETRY_DELAY_MS = 15000;
+const CANDLE_CONCURRENCY = 3;
+const CANDLE_BATCH_DELAY_MS = 180;
+
+let requestQueue = Promise.resolve();
+let activeCandleRequests = 0;
+const pendingCandleResolvers = [];
+
+function sleep(ms) {
+  return new Promise(
+    resolve => setTimeout(resolve, ms)
+  );
+}
+
+function safeNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function getRetryAfterMs(response, attempt) {
+  const retryAfter = response?.headers?.get?.(
+    'retry-after'
+  );
+
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+
+    if (
+      Number.isFinite(seconds) &&
+      seconds >= 0
+    ) {
+      return Math.min(
+        seconds * 1000,
+        MAX_RETRY_DELAY_MS
+      );
+    }
+
+    const dateValue = Date.parse(retryAfter);
+
+    if (Number.isFinite(dateValue)) {
+      const delay =
+        dateValue - Date.now();
+
+      if (delay > 0) {
+        return Math.min(
+          delay,
+          MAX_RETRY_DELAY_MS
+        );
+      }
+    }
+  }
+
+  return Math.min(
+    BASE_RETRY_DELAY_MS * 2 ** (attempt - 1),
+    MAX_RETRY_DELAY_MS
+  );
+}
+
+async function runWithGlobalThrottle(task) {
+  const previous = requestQueue;
+  let releaseQueue;
+
+  requestQueue = new Promise(
+    resolve => {
+      releaseQueue = resolve;
+    }
+  );
+
+  await previous;
+
+  try {
+    return await task();
+  } finally {
+    releaseQueue();
+  }
+}
+
+async function acquireCandleSlot() {
+  if (
+    activeCandleRequests <
+    CANDLE_CONCURRENCY
+  ) {
+    activeCandleRequests++;
+    return;
+  }
+
+  await new Promise(
+    resolve =>
+      pendingCandleResolvers.push(
+        resolve
+      )
+  );
+
+  activeCandleRequests++;
+}
+
+function releaseCandleSlot() {
+  activeCandleRequests = Math.max(
+    0,
+    activeCandleRequests - 1
+  );
+
+  const nextResolver =
+    pendingCandleResolvers.shift();
+
+  if (nextResolver) {
+    nextResolver();
+  }
+}
+
+async function gateFetch(
+  endpoint,
+  params = {},
+  retries = MAX_RETRIES
+) {
+  const url = new URL(
+    `${GATE_BASE_URL}${endpoint}`
+  );
+
+  Object.entries(params).forEach(
+    ([key, value]) => {
+      if (
+        value !== undefined &&
+        value !== null
+      ) {
+        url.searchParams.append(
+          key,
+          String(value)
+        );
+      }
+    }
+  );
+
+  let lastError = null;
+
+  for (
+    let attempt = 1;
+    attempt <= retries;
+    attempt++
+  ) {
+    const controller =
+      new AbortController();
+
+    const timeout = setTimeout(
+      () => controller.abort(),
+      REQUEST_TIMEOUT_MS
+    );
+
     try {
-      const response = await fetch(url.toString(), {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'User-Agent': 'GateFuturesScanner/2.1'
-        },
-        signal: AbortSignal.timeout(20000)
-      });
+      const response = await fetch(
+        url.toString(),
+        {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'User-Agent':
+              'GateFuturesScanner/2.1'
+          },
+          signal: controller.signal
+        }
+      );
 
       if (!response.ok) {
-        throw new Error(`Gate API Error ${response.status}: ${response.statusText}`);
+        const error = new Error(
+          `Gate API Error ${response.status}: ${response.statusText}`
+        );
+
+        error.status = response.status;
+        error.response = response;
+        lastError = error;
+
+        const retryable =
+          response.status === 408 ||
+          response.status === 429 ||
+          response.status >= 500;
+
+        if (
+          !retryable ||
+          attempt >= retries
+        ) {
+          throw error;
+        }
+
+        const delay =
+          getRetryAfterMs(
+            response,
+            attempt
+          );
+
+        console.warn(
+          `[GATE] ${response.status} on ${endpoint}; retry ${attempt}/${retries - 1} in ${delay}ms`
+        );
+
+        await sleep(delay);
+        continue;
       }
 
       return await response.json();
     } catch (error) {
-      if (attempt === retries) {
+      lastError = error;
+
+      const isAbortError =
+        error?.name === 'AbortError';
+
+      const status =
+        error?.status ?? null;
+
+      const retryable =
+        isAbortError ||
+        status === 408 ||
+        status === 429 ||
+        status >= 500;
+
+      if (
+        !retryable ||
+        attempt >= retries
+      ) {
         throw error;
       }
-      await new Promise(resolve => setTimeout(resolve, delayMs * attempt));
+
+      const delay = Math.min(
+        BASE_RETRY_DELAY_MS *
+          2 ** (attempt - 1),
+        MAX_RETRY_DELAY_MS
+      );
+
+      console.warn(
+        `[GATE] ${error.message}; retry ${attempt}/${retries - 1} in ${delay}ms`
+      );
+
+      await sleep(delay);
+    } finally {
+      clearTimeout(timeout);
     }
   }
+
+  throw (
+    lastError ??
+    new Error(
+      `Gate API request failed: ${endpoint}`
+    )
+  );
 }
 
-/**
- * دریافت لیست قراردادهای فعال بخش فیوچرز USDT
- */
+function normalizeCandle(candle) {
+  if (Array.isArray(candle)) {
+    const rawTime = safeNumber(
+      candle[0],
+      0
+    );
+
+    return {
+      time:
+        rawTime < 1e12
+          ? rawTime * 1000
+          : rawTime,
+      volume: safeNumber(candle[1]),
+      close: safeNumber(candle[2]),
+      high: safeNumber(candle[3]),
+      low: safeNumber(candle[4]),
+      open: safeNumber(candle[5])
+    };
+  }
+
+  const rawTime = safeNumber(
+    candle?.t ??
+    candle?.time ??
+    0
+  );
+
+  return {
+    time:
+      rawTime < 1e12
+        ? rawTime * 1000
+        : rawTime,
+    volume: safeNumber(
+      candle?.v ??
+      candle?.volume ??
+      0
+    ),
+    close: safeNumber(
+      candle?.c ??
+      candle?.close ??
+      0
+    ),
+    high: safeNumber(
+      candle?.h ??
+      candle?.high ??
+      0
+    ),
+    low: safeNumber(
+      candle?.l ??
+      candle?.low ??
+      0
+    ),
+    open: safeNumber(
+      candle?.o ??
+      candle?.open ??
+      0
+    )
+  };
+}
+
 export async function fetchContracts() {
   try {
-    const contracts = await gateFetch('/futures/usdt/contracts');
-    if (!Array.isArray(contracts)) return [];
-    return contracts.map(c => ({
-      name: c.name,
-      type: c.type,
-      markPrice: parseFloat(c.mark_price || '0'),
-      in_delisting: Boolean(c.in_delisting),
-      orderSizeMin: parseFloat(c.order_size_min || '1'),
-      multiplier: parseFloat(c.multiplier || '1')
+    const contracts =
+      await runWithGlobalThrottle(
+        () =>
+          gateFetch(
+            '/futures/usdt/contracts'
+          )
+      );
+
+    if (!Array.isArray(contracts)) {
+      return [];
+    }
+
+    return contracts.map(contract => ({
+      name: contract.name,
+      type: contract.type,
+      markPrice: safeNumber(
+        contract.mark_price
+      ),
+      in_delisting: Boolean(
+        contract.in_delisting
+      ),
+      orderSizeMin: safeNumber(
+        contract.order_size_min,
+        1
+      ),
+      multiplier: safeNumber(
+        contract.multiplier,
+        1
+      )
     }));
-  } catch (err) {
-    console.error('Error fetching Gate contracts:', err.message);
+  } catch (error) {
+    console.error(
+      `Error fetching Gate contracts: ${error.message}`
+    );
+
     return [];
   }
 }
 
-/**
- * دریافت آمار لحظه‌ای تیکرها و حجم ۲۴ ساعته
- */
 export async function fetchTickers() {
   try {
-    const tickers = await gateFetch('/futures/usdt/tickers');
-    if (!Array.isArray(tickers)) return [];
-    return tickers.map(t => ({
-      contract: t.contract,
-      last: parseFloat(t.last || '0'),
-      low_24h: parseFloat(t.low_24h || '0'),
-      high_24h: parseFloat(t.high_24h || '0'),
-      volume_24h: parseFloat(t.volume_24h || '0'),
-      volume_24h_quote: parseFloat(t.volume_24h_quote || t.volume_24h_settle || '0'),
-      change_percentage: parseFloat(t.change_percentage || '0')
+    const tickers =
+      await runWithGlobalThrottle(
+        () =>
+          gateFetch(
+            '/futures/usdt/tickers'
+          )
+      );
+
+    if (!Array.isArray(tickers)) {
+      return [];
+    }
+
+    return tickers.map(ticker => ({
+      contract: ticker.contract,
+      last: safeNumber(ticker.last),
+      low_24h: safeNumber(ticker.low_24h),
+      high_24h: safeNumber(ticker.high_24h),
+      volume_24h: safeNumber(
+        ticker.volume_24h
+      ),
+      volume_24h_quote: safeNumber(
+        ticker.volume_24h_quote ??
+        ticker.volume_24h_settle
+      ),
+      change_percentage: safeNumber(
+        ticker.change_percentage
+      ),
+      in_delisting: Boolean(
+        ticker.in_delisting
+      )
     }));
-  } catch (err) {
-    console.error('Error fetching Gate tickers:', err.message);
+  } catch (error) {
+    console.error(
+      `Error fetching Gate tickers: ${error.message}`
+    );
+
     return [];
   }
 }
 
-/**
- * دریافت کندل‌استیک‌های فیوچرز با مرتب‌سازی صعودی زمانی
- * @param {string} contract - نام جفت‌ارز (مثال: 'BTC_USDT')
- * @param {string} interval - تایم‌فریم ('1m', '5m', '15m', '1h')
- * @param {number} limit - تعداد کندل (حداکثر ۱۰۰۰)
- */
-export async function fetchCandles(contract, interval = '5m', limit = 100) {
+export async function fetchCandles(
+  contract,
+  interval = '15m',
+  limit = 100
+) {
+  await acquireCandleSlot();
+
   try {
-    const rawCandles = await gateFetch('/futures/usdt/candlesticks', {
-      contract,
-      interval,
-      limit
-    });
+    const rawCandles =
+      await runWithGlobalThrottle(
+        () =>
+          gateFetch(
+            '/futures/usdt/candlesticks',
+            {
+              contract,
+              interval,
+              limit
+            }
+          )
+      );
 
-    if (!Array.isArray(rawCandles)) return [];
+    if (!Array.isArray(rawCandles)) {
+      return [];
+    }
 
-    // تبدیل ساختار بازگشتی Gate.io به مدل محاسباتی استاندارد
-    const normalized = rawCandles.map(c => {
-      // Gate ممکن است آبجکت { t, o, c, h, l, v, sum } بازگرداند
-      const time = Number(c.t) * 1000;
-      const open = parseFloat(c.o);
-      const high = parseFloat(c.h);
-      const low = parseFloat(c.l !== undefined ? c.l : c.low);
-      const close = parseFloat(c.c);
-      const volume = parseFloat(c.sum || c.v || 0);
-
-      return {
-        time,
-        open,
-        high,
-        low,
-        close,
-        volume
-      };
-    });
-
-    // مرتب‌سازی صعودی زمانی (قدیمی‌ترین به جدیدترین)
-    normalized.sort((a, b) => a.time - b.time);
+    const normalized =
+      rawCandles
+        .map(normalizeCandle)
+        .filter(candle =>
+          candle.time > 0 &&
+          candle.close > 0 &&
+          candle.high > 0 &&
+          candle.low > 0
+        )
+        .sort(
+          (first, second) =>
+            first.time - second.time
+        );
 
     return normalized;
-  } catch (err) {
-    console.error(`Error fetching candles for ${contract} (${interval}):`, err.message);
+  } catch (error) {
+    console.error(
+      `Error fetching candles for ${contract} (${interval}): ${error.message}`
+    );
+
     return [];
+  } finally {
+    releaseCandleSlot();
+
+    await sleep(
+      CANDLE_BATCH_DELAY_MS
+    );
   }
 }
 
-// صادرات نام‌های مستعار (Alias) برای سازگاری با فایل‌های قدیمی پروژه
 export const getCandles = fetchCandles;
 export const getTickers = fetchTickers;
 export const getContracts = fetchContracts;
