@@ -12,7 +12,7 @@
 
 import {
   fetchCandles,
-  fetchTickers
+  fetchTickers as fetchGateTickers
 } from '../services/gate.js';
 
 const REQUEST_TIMEOUT_MS = 7000;
@@ -973,7 +973,7 @@ function detectEarlyStart(
   const directional =
     direction === 'LONG'
       ? current.close > current.open
-      : current.close < current.open;
+      : current.close < candle.open;
 
   const followThrough =
     direction === 'LONG'
@@ -1297,7 +1297,7 @@ export class MarketScanner {
     );
 
     try {
-      const tickers = await fetchTickers();
+      const tickers = await fetchGateTickers();
 
       if (!Array.isArray(tickers)) {
         return [];
@@ -2417,14 +2417,6 @@ export async function scanMarket(
   return marketScanner.scanMarket(
     tickers,
     btcRegime
-  );
-}
-
-export async function fetchTickers(
-  ...args
-) {
-  return marketScanner.fetchTickers(
-    ...args
   );
 }
 
