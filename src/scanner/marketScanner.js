@@ -2,7 +2,6 @@
  * src/scanner/marketScanner.js
  *
  * Adaptive structural reversal scanner.
- *
  * Main execution timeframe: 15m
  * Context timeframes: 1h and 4h
  */
@@ -348,29 +347,25 @@ function buildDemandZone(candles, atr) {
     supplyCenter * 0.001
   );
 
-  const demand = {
-    type: 'DEMAND',
-    center: demandCenter,
-    lower: demandCenter - demandPadding,
-    upper: demandCenter + demandPadding,
-    width: demandPadding * 2,
-    touches: lowBand.length,
-    source: 'RECENT_LOW_CLUSTER'
-  };
-
-  const supply = {
-    type: 'SUPPLY',
-    center: supplyCenter,
-    lower: supplyCenter - supplyPadding,
-    upper: supplyCenter + supplyPadding,
-    width: supplyPadding * 2,
-    touches: highBand.length,
-    source: 'RECENT_HIGH_CLUSTER'
-  };
-
   return {
-    demand,
-    supply
+    demand: {
+      type: 'DEMAND',
+      center: demandCenter,
+      lower: demandCenter - demandPadding,
+      upper: demandCenter + demandPadding,
+      width: demandPadding * 2,
+      touches: lowBand.length,
+      source: 'RECENT_LOW_CLUSTER'
+    },
+    supply: {
+      type: 'SUPPLY',
+      center: supplyCenter,
+      lower: supplyCenter - supplyPadding,
+      upper: supplyCenter + supplyPadding,
+      width: supplyPadding * 2,
+      touches: highBand.length,
+      source: 'RECENT_HIGH_CLUSTER'
+    }
   };
 }
 
@@ -964,21 +959,25 @@ export class MarketScanner {
     const structure = detectStructure(candles);
     const compression = detectCompression(candles);
 
+    const safeForLong =
+      structure.direction === 'BULLISH'
+        ? true
+        : structure.direction === 'BEARISH'
+          ? false
+          : true;
+
+    const safeForShort =
+      structure.direction === 'BEARISH'
+        ? true
+        : structure.direction === 'BULLISH'
+          ? false
+          : true;
+
     return {
       structure,
       compression,
-      safeForLong:
-        structure.direction === 'BULLISH' ||
-        (
-          structure.direction === 'NEUTRAL' &&
-          compression.compressed
-        ),
-      safeForShort:
-        structure.direction === 'BEARISH' ||
-        (
-          structure.direction === 'NEUTRAL' &&
-          compression.compressed
-        )
+      safeForLong,
+      safeForShort
     };
   }
 
@@ -1446,7 +1445,7 @@ export class MarketScanner {
     for (
       const diagnostic of this.diagnostics
     ) {
-      const reason = diagnostic.reason;
+      const reason = diagnostic?.reason;
 
       if (!reason) continue;
 
