@@ -216,8 +216,15 @@ function getAdaptiveVolatility(candles) {
   };
 }
 
-function detectPivots(candles, lookback = 2) {
+function detectPivots(candles, lookback = 1) {
   const pivots = [];
+
+  if (
+    !Array.isArray(candles) ||
+    candles.length < 5
+  ) {
+    return pivots;
+  }
 
   for (
     let index = lookback;
@@ -237,10 +244,21 @@ function detectPivots(candles, lookback = 2) {
       const previous = candles[index - offset];
       const next = candles[index + offset];
 
-      if (previous.high >= candle.high) isHigh = false;
-      if (previous.low <= candle.low) isLow = false;
-      if (next.high >= candle.high) isHigh = false;
-      if (next.low <= candle.low) isLow = false;
+      if (previous.high > candle.high) {
+        isHigh = false;
+      }
+
+      if (previous.low < candle.low) {
+        isLow = false;
+      }
+
+      if (next.high > candle.high) {
+        isHigh = false;
+      }
+
+      if (next.low < candle.low) {
+        isLow = false;
+      }
     }
 
     if (isHigh) {
@@ -265,11 +283,63 @@ function detectPivots(candles, lookback = 2) {
   return pivots;
 }
 
+function clusterPriceLevels(
+  levels,
+  tolerance
+) {
+  if (!levels.length) return [];
+
+  const sorted = [...levels].sort(
+    (first, second) =>
+      first.price - second.price
+  );
+
+  const clusters = [];
+
+  for (const level of sorted) {
+    const previous = clusters.at(-1);
+
+    if (
+      previous &&
+      Math.abs(
+        level.price - previous.center
+      ) <= tolerance
+    ) {
+      previous.levels.push(level);
+
+      previous.center =
+        average(
+          previous.levels.map(
+            item => item.price
+          )
+        );
+
+      previous.lastIndex = Math.max(
+        previous.lastIndex,
+        level.index
+      );
+
+      previous.lastInteractionAt =
+        level.time;
+    } else {
+      clusters.push({
+        center: level.price,
+        levels: [level],
+        lastIndex: level.index,
+        lastInteractionAt: level.time
+      });
+    }
+  }
+
+  return clusters;
+}
+
 function mergeZones(zones) {
   if (!zones.length) return [];
 
   const sorted = [...zones].sort(
-    (a, b) => a.center - b.center
+    (first, second) =>
+      first.center - second.center
   );
 
   const merged = [];
@@ -278,7 +348,14 @@ function mergeZones(zones) {
     const previous = merged.at(-1);
 
     if (!previous) {
-      merged.push({ ...zone });
+      merged.push({
+        ...zone,
+        width:
+          Math.max(
+            0,
+            zone.upper - zone.lower
+          )
+      });
       continue;
     }
 
@@ -308,16 +385,56 @@ function mergeZones(zones) {
       previous.center =
         (previous.lower + previous.upper) / 2;
 
+      previous.width =
+        previous.upper - previous.lower;
+
       previous.touches += zone.touches;
       previous.reactions += zone.reactions;
       previous.breakAttempts += zone.breakAttempts;
-      previous.lastInteractionAt = zone.lastInteractionAt;
+      previous.lastInteractionAt =
+        zone.lastInteractionAt;
     } else {
-      merged.push({ ...zone });
+      merged.push({
+        ...zone,
+        width:
+          Math.max(
+            0,
+            zone.upper - zone.lower
+          )
+      });
     }
   }
 
   return merged;
+}
+
+function buildZoneFromCluster(
+  cluster,
+  type,
+  atr
+) {
+  const center = cluster.center;
+  const padding = Math.max(
+    atr * 0.25,
+    atr * 0.1
+  );
+
+  return {
+    lower: center - padding,
+    upper: center + padding,
+    center,
+    width: padding * 2,
+    touches: cluster.levels.length,
+    reactions: 0,
+    breakAttempts: 0,
+    lastInteractionAt:
+      cluster.lastInteractionAt,
+    lastIndex: cluster.lastIndex,
+    source:
+      cluster.levels.length > 1
+        ? `${type}_CLUSTER`
+        : type
+  };
 }
 
 function buildStructuralZones(candles) {
@@ -332,38 +449,137 @@ function buildStructuralZones(candles) {
   }
 
   const atr = getAdaptiveAtr(candles);
-  const pivots = detectPivots(candles);
 
-  const supplyCandidates = pivots
-    .filter(pivot => pivot.type === 'HIGH')
-    .slice(-18)
-    .map(pivot => ({
-      lower: pivot.price - atr * 0.45,
-      upper: pivot.price + atr * 0.45,
-      center: pivot.price,
-      touches: 1,
-      reactions: 0,
-      breakAttempts: 0,
-      lastInteractionAt: pivot.time,
-      source: 'PIVOT_HIGH'
-    }));
+  const pivots = detectPivots(
+    candles,
+    1
+  );
 
-  const demandCandidates = pivots
-    .filter(pivot => pivot.type === 'LOW')
-    .slice(-18)
-    .map(pivot => ({
-      lower: pivot.price - atr * 0.45,
-      upper: pivot.price + atr * 0.45,
-      center: pivot.price,
-      touches: 1,
-      reactions: 0,
-      breakAttempts: 0,
-      lastInteractionAt: pivot.time,
-      source: 'PIVOT_LOW'
-    }));
+  const pivotHighs = pivots.filter(
+    pivot => pivot.type === 'HIGH'
+  );
 
-  const supply = mergeZones(supplyCandidates);
-  const demand = mergeZones(demandCandidates);
+  const pivotLows = pivots.filter(
+    pivot => pivot.type === 'LOW'
+  );
+
+  const highClusters = clusterPriceLevels(
+    pivotHighs,
+    Math.max(
+      atr * 0.45,
+      atr * 0.2
+    )
+  );
+
+  const lowClusters = clusterPriceLevels(
+    pivotLows,
+    Math.max(
+      atr * 0.45,
+      atr * 0.2
+    )
+  );
+
+  let supply = highClusters.map(
+    cluster =>
+      buildZoneFromCluster(
+        cluster,
+        'SUPPLY',
+        atr
+      )
+  );
+
+  let demand = lowClusters.map(
+    cluster =>
+      buildZoneFromCluster(
+        cluster,
+        'DEMAND',
+        atr
+      )
+  );
+
+  if (!supply.length) {
+    const recent = candles.slice(-48);
+    const highs = recent.map(
+      candle => candle.high
+    );
+
+    const highsSorted = [...highs].sort(
+      (first, second) =>
+        second - first
+    );
+
+    const topBand = highsSorted.slice(
+      0,
+      Math.max(
+        1,
+        Math.ceil(highsSorted.length * 0.2)
+      )
+    );
+
+    const supplyCenter =
+      average(topBand);
+
+    supply = [
+      {
+        lower:
+          supplyCenter - atr * 0.3,
+        upper:
+          supplyCenter + atr * 0.3,
+        center: supplyCenter,
+        width: atr * 0.6,
+        touches: topBand.length,
+        reactions: 0,
+        breakAttempts: 0,
+        lastInteractionAt:
+          candles[candles.length - 1]?.time,
+        lastIndex:
+          candles.length - 1,
+        source: 'SUPPLY_RANGE'
+      }
+    ];
+  }
+
+  if (!demand.length) {
+    const recent = candles.slice(-48);
+    const lows = recent.map(
+      candle => candle.low
+    );
+
+    const lowsSorted = [...lows].sort(
+      (first, second) =>
+        first - second
+    );
+
+    const bottomBand = lowsSorted.slice(
+      0,
+      Math.max(
+        1,
+        Math.ceil(lowsSorted.length * 0.2)
+      )
+    );
+
+    const demandCenter =
+      average(bottomBand);
+
+    demand = [
+      {
+        lower:
+          demandCenter - atr * 0.3,
+        upper:
+          demandCenter + atr * 0.3,
+        center: demandCenter,
+        width: atr * 0.6,
+        touches: bottomBand.length,
+        reactions: 0,
+        breakAttempts: 0,
+        lastInteractionAt:
+          candles[candles.length - 1]?.time,
+        lastIndex:
+          candles.length - 1,
+        source: 'DEMAND_RANGE'
+      }
+    ];
+  }
 
   const scoreInteractions = (zone, type) => {
     for (const candle of candles) {
@@ -406,11 +622,26 @@ function buildStructuralZones(candles) {
         ? zone.breakAttempts / zone.touches
         : 0;
 
+    const recency =
+      Number.isFinite(zone.lastIndex)
+        ? clamp(
+            1 -
+              (
+                candles.length -
+                1 -
+                zone.lastIndex
+              ) / candles.length,
+            0,
+            1
+          )
+        : 0.3;
+
     return (
       zone.reactions * 1.5 +
       zone.touches * 0.35 +
       reactionStrength * 4 -
-      breakPressure * 2
+      breakPressure * 2 +
+      recency
     );
   };
 
@@ -427,7 +658,6 @@ function buildStructuralZones(candles) {
     supply: supply.slice(0, 8)
   };
 }
-
 function detectStructureDirection(candles) {
   if (
     !Array.isArray(candles) ||
@@ -443,14 +673,24 @@ function detectStructureDirection(candles) {
 
   const atr = getAdaptiveAtr(candles);
 
-  const highs = candles.map(candle => candle.high);
-  const lows = candles.map(candle => candle.low);
+  const highs = candles.map(
+    candle => candle.high
+  );
+
+  const lows = candles.map(
+    candle => candle.low
+  );
 
   const currentClose =
     candles[candles.length - 1].close;
 
-  const recentHigh = Math.max(...highs.slice(-24));
-  const recentLow = Math.min(...lows.slice(-24));
+  const recentHigh = Math.max(
+    ...highs.slice(-24)
+  );
+
+  const recentLow = Math.min(
+    ...lows.slice(-24)
+  );
 
   const range = Math.max(
     recentHigh - recentLow,
@@ -460,8 +700,11 @@ function detectStructureDirection(candles) {
   const location =
     (currentClose - recentLow) / range;
 
-  const shortReturn = getDirectionalReturn(candles, 4);
-  const mediumReturn = getDirectionalReturn(candles, 16);
+  const shortReturn =
+    getDirectionalReturn(candles, 4);
+
+  const mediumReturn =
+    getDirectionalReturn(candles, 16);
 
   const bullish =
     shortReturn > 0 &&
@@ -476,6 +719,7 @@ function detectStructureDirection(candles) {
 
   if (bullish) {
     direction = 'BULLISH';
+
     strength = Math.min(
       1,
       Math.abs(shortReturn) * 18 +
@@ -483,6 +727,7 @@ function detectStructureDirection(candles) {
     );
   } else if (bearish) {
     direction = 'BEARISH';
+
     strength = Math.min(
       1,
       Math.abs(shortReturn) * 18 +
@@ -490,18 +735,26 @@ function detectStructureDirection(candles) {
     );
   } else {
     strength =
-      1 - Math.abs(location - 0.5) * 2;
+      1 -
+      Math.abs(location - 0.5) * 2;
   }
 
-  const safeStrength = safeNumber(strength, 0);
+  const safeStrength = safeNumber(
+    strength,
+    0
+  );
 
   return {
     direction,
-    strength: Number(safeStrength.toFixed(3)),
+    strength: Number(
+      safeStrength.toFixed(3)
+    ),
     location: Number(
       safeNumber(location, 0.5).toFixed(3)
     ),
-    score: normalizeScore(safeStrength * 100)
+    score: normalizeScore(
+      safeStrength * 100
+    )
   };
 }
 
@@ -543,7 +796,10 @@ function detectCompression(candles) {
 
   const compressionRatio =
     recentAverage /
-    Math.max(previousAverage, Number.EPSILON);
+    Math.max(
+      previousAverage,
+      Number.EPSILON
+    );
 
   const compressed = compressionRatio < 0.82;
   const expansion = compressionRatio > 1.08;
@@ -581,10 +837,16 @@ function calculateRelativeStrength(
     const [name, count] of Object.entries(periods)
   ) {
     const altReturn =
-      getDirectionalReturn(altCandles, count);
+      getDirectionalReturn(
+        altCandles,
+        count
+      );
 
     const btcReturn =
-      getDirectionalReturn(btcCandles, count);
+      getDirectionalReturn(
+        btcCandles,
+        count
+      );
 
     result[name] = {
       altReturn,
@@ -604,9 +866,13 @@ function calculateRelativeStrength(
 
   let label = 'NEUTRAL';
 
-  if (score >= 70) label = 'STRONG';
-  else if (score >= 58) label = 'MODERATE';
-  else if (score <= 30) label = 'WEAK';
+  if (score >= 70) {
+    label = 'STRONG';
+  } else if (score >= 58) {
+    label = 'MODERATE';
+  } else if (score <= 30) {
+    label = 'WEAK';
+  }
 
   return {
     score,
@@ -616,7 +882,11 @@ function calculateRelativeStrength(
   };
 }
 
-function getDistanceInAtr(price, level, atr) {
+function getDistanceInAtr(
+  price,
+  level,
+  atr
+) {
   if (
     !Number.isFinite(price) ||
     !Number.isFinite(level) ||
@@ -629,7 +899,11 @@ function getDistanceInAtr(price, level, atr) {
   return Math.abs(price - level) / atr;
 }
 
-function findNearestZone(zones, price, atr) {
+function findNearestZone(
+  zones,
+  price,
+  atr
+) {
   const candidates = zones
     .map(zone => ({
       ...zone,
@@ -641,14 +915,21 @@ function findNearestZone(zones, price, atr) {
     }))
     .filter(zone => Number.isFinite(zone.distance))
     .sort(
-      (a, b) => a.distance - b.distance
+      (first, second) =>
+        first.distance - second.distance
     );
 
   return candidates[0] ?? null;
 }
 
-function scoreZoneProximity(zone, price, atr) {
-  if (!zone) return 0;
+function scoreZoneProximity(
+  zone,
+  price,
+  atr
+) {
+  if (!zone) {
+    return 0;
+  }
 
   const distance = getDistanceInAtr(
     price,
@@ -656,11 +937,17 @@ function scoreZoneProximity(zone, price, atr) {
     atr
   );
 
-  if (!Number.isFinite(distance)) return 0;
+  if (!Number.isFinite(distance)) {
+    return 0;
+  }
+
+  const zoneWidthAtr =
+    (zone.width ?? atr) /
+    Math.max(atr, 1e-9);
 
   const adaptiveReach = Math.max(
-    1.8,
-    zone.width / Math.max(atr, 1e-9) + 1
+    2.2,
+    zoneWidthAtr + 1.1
   );
 
   const proximity = clamp(
@@ -725,15 +1012,23 @@ function detectRejection(
 
   for (const candle of recent) {
     const range = candle.high - candle.low;
-    if (range <= 0) continue;
+
+    if (range <= 0) {
+      continue;
+    }
 
     const lowerWick =
-      Math.min(candle.open, candle.close) -
-      candle.low;
+      Math.min(
+        candle.open,
+        candle.close
+      ) - candle.low;
 
     const upperWick =
       candle.high -
-      Math.max(candle.open, candle.close);
+      Math.max(
+        candle.open,
+        candle.close
+      );
 
     const body = Math.abs(
       candle.close - candle.open
@@ -765,8 +1060,17 @@ function detectRejection(
     if (closedInside) score += 25;
     if (directionalBody) score += 20;
 
-    score += clamp(wickRatio * 30, 0, 30);
-    score += clamp((body / range) * 20, 0, 20);
+    score += clamp(
+      wickRatio * 30,
+      0,
+      30
+    );
+
+    score += clamp(
+      (body / range) * 20,
+      0,
+      20
+    );
 
     if (score > bestScore) {
       bestScore = score;
@@ -793,8 +1097,12 @@ function detectEarlyStart(
     };
   }
 
-  const current = candles[candles.length - 1];
-  const previous = candles[candles.length - 2];
+  const current =
+    candles[candles.length - 1];
+
+  const previous =
+    candles[candles.length - 2];
+
   const atr = getAdaptiveAtr(candles);
 
   const body = Math.abs(
@@ -829,7 +1137,11 @@ function detectEarlyStart(
   if (directional) score += 25;
   if (followThrough) score += 20;
 
-  score += clamp(bodyRatio * 35, 0, 35);
+  score += clamp(
+    bodyRatio * 35,
+    0,
+    35
+  );
 
   if (distance < 0.8) score += 20;
 
@@ -844,8 +1156,11 @@ function detectEarlyStart(
       ? current.volume / volumeAverage
       : 1;
 
-  if (volumeRatio > 1.15) score += 15;
-  else if (volumeRatio > 0.85) score += 8;
+  if (volumeRatio > 1.15) {
+    score += 15;
+  } else if (volumeRatio > 0.85) {
+    score += 8;
+  }
 
   return {
     detected: score >= 30,
@@ -944,14 +1259,24 @@ function buildAdaptiveMinimumRr(
   };
 }
 
-function calculateRMultiple(entry, stop, target) {
+function calculateRMultiple(
+  entry,
+  stop,
+  target
+) {
   const risk = Math.abs(entry - stop);
-  if (risk <= 0) return 0;
+
+  if (risk <= 0) {
+    return 0;
+  }
 
   return Math.abs(target - entry) / risk;
 }
 
-function getMarketPhase(structure, compression) {
+function getMarketPhase(
+  structure,
+  compression
+) {
   if (
     structure.direction === 'BULLISH' &&
     compression.compressed
@@ -1014,7 +1339,7 @@ function isOpposingBtcStrong(
       structure4h.direction === 'BEARISH'
     )
   );
-    }
+}
 
 export class MarketScanner {
   constructor() {
@@ -1101,7 +1426,10 @@ export class MarketScanner {
       );
   }
 
-  calculateAtr(candles, period = 14) {
+  calculateAtr(
+    candles,
+    period = 14
+  ) {
     if (
       !Array.isArray(candles) ||
       candles.length < period + 1
