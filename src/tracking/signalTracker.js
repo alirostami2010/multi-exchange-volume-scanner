@@ -10,7 +10,7 @@
  * - Calculate actual R and spot performance
  * - Persist signal events and market context
  * - Generate persistent daily performance reports
- * - Export active signals, history, totals and daily reports for the web dashboard
+ * - Export active signals, history, totals and daily reports
  */
 
 import fs from 'node:fs';
@@ -37,14 +37,21 @@ const CLOSED_STATUSES = new Set([
 ]);
 
 export function formatPersianAge(isoDateString) {
-  if (!isoDateString) return 'نامشخص';
+  if (!isoDateString) {
+    return 'نامشخص';
+  }
 
   const timestamp = new Date(isoDateString).getTime();
-  if (!Number.isFinite(timestamp)) return 'نامشخص';
+
+  if (!Number.isFinite(timestamp)) {
+    return 'نامشخص';
+  }
 
   const elapsedMs = Date.now() - timestamp;
 
-  if (elapsedMs < 0) return 'همین الان';
+  if (elapsedMs < 0) {
+    return 'همین الان';
+  }
 
   const minutes = Math.floor(elapsedMs / 60000);
 
@@ -57,24 +64,26 @@ export function formatPersianAge(isoDateString) {
   }
 
   const hours = Math.floor(minutes / 60);
-  const remMinutes = minutes % 60;
+  const remainingMinutes = minutes % 60;
 
   if (hours < 24) {
-    return remMinutes === 0
+    return remainingMinutes === 0
       ? `${hours} ساعت پیش`
-      : `${hours} ساعت و ${remMinutes} دقیقه پیش`;
+      : `${hours} ساعت و ${remainingMinutes} دقیقه پیش`;
   }
 
   const days = Math.floor(hours / 24);
-  const remHours = hours % 24;
+  const remainingHours = hours % 24;
 
-  return remHours === 0
+  return remainingHours === 0
     ? `${days} روز پیش`
-    : `${days} روز و ${remHours} ساعت پیش`;
+    : `${days} روز و ${remainingHours} ساعت پیش`;
 }
 
 export function formatPersianDateTime(isoDateString) {
-  if (!isoDateString) return 'نامشخص';
+  if (!isoDateString) {
+    return 'نامشخص';
+  }
 
   const date = new Date(isoDateString);
 
@@ -127,14 +136,37 @@ function createDeepStatsProxy(target = {}) {
         return Reflect.get(obj, prop, receiver);
       }
 
-      if (prop === 'wins') return obj.wins ?? 0;
-      if (prop === 'losses') return obj.losses ?? 0;
-      if (prop === 'breakeven') return obj.breakeven ?? 0;
-      if (prop === 'winRate') return obj.winRate ?? 0;
-      if (prop === 'totalPnL') return obj.totalPnL ?? 0;
-      if (prop === 'totalR') return obj.totalR ?? 0;
-      if (prop === 'activeSignals') return obj.activeSignals ?? 0;
-      if (prop === 'totalSignals') return obj.totalSignals ?? 0;
+      if (prop === 'wins') {
+        return obj.wins ?? 0;
+      }
+
+      if (prop === 'losses') {
+        return obj.losses ?? 0;
+      }
+
+      if (prop === 'breakeven') {
+        return obj.breakeven ?? 0;
+      }
+
+      if (prop === 'winRate') {
+        return obj.winRate ?? 0;
+      }
+
+      if (prop === 'totalPnL') {
+        return obj.totalPnL ?? 0;
+      }
+
+      if (prop === 'totalR') {
+        return obj.totalR ?? 0;
+      }
+
+      if (prop === 'activeSignals') {
+        return obj.activeSignals ?? 0;
+      }
+
+      if (prop === 'totalSignals') {
+        return obj.totalSignals ?? 0;
+      }
 
       const existing = Reflect.get(obj, prop, receiver);
 
@@ -190,7 +222,9 @@ function isClosedSignal(signal) {
 
 function calculateRMultiple(signal, exitPrice) {
   const entry = safeNumber(signal?.entryPrice);
-  const stop = safeNumber(signal?.initialStopLoss ?? signal?.stopLoss);
+  const stop = safeNumber(
+    signal?.initialStopLoss ?? signal?.stopLoss
+  );
   const exit = safeNumber(exitPrice);
 
   if (entry === null || stop === null || exit === null) {
@@ -222,7 +256,9 @@ function calculateSpotGainPct(signal, exitPrice) {
 }
 
 function getSignalSetupKey(candidate) {
-  if (!candidate) return 'UNKNOWN::UNKNOWN';
+  if (!candidate) {
+    return 'UNKNOWN::UNKNOWN';
+  }
 
   if (candidate.setupKey) {
     return String(candidate.setupKey);
@@ -242,20 +278,6 @@ function getSignalSetupKey(candidate) {
       'STRUCTURAL_SETUP',
     reference
   ].join('::');
-}
-
-function normalizePersianNumber(value) {
-  const number = safeNumber(value);
-
-  if (number === null) return 'نامشخص';
-
-  try {
-    return new Intl.NumberFormat('fa-IR', {
-      maximumFractionDigits: 4
-    }).format(number);
-  } catch {
-    return String(number);
-  }
 }
 
 export class SignalTracker {
@@ -550,7 +572,9 @@ export class SignalTracker {
     for (const signal of active) {
       const currentPrice = await this.fetchCurrentPrice(signal.symbol);
 
-      if (!currentPrice) continue;
+      if (!currentPrice) {
+        continue;
+      }
 
       const isLong = isLongSignal(signal);
       const ageText = formatPersianAge(
@@ -1024,7 +1048,9 @@ export class SignalTracker {
       );
 
     const issued = this.signals.filter(signal => {
-      if (!signal.createdAt) return false;
+      if (!signal.createdAt) {
+        return false;
+      }
 
       return (
         getLocalDateKey(
@@ -1034,7 +1060,9 @@ export class SignalTracker {
     });
 
     const entered = this.signals.filter(signal => {
-      if (!signal.enteredAt) return false;
+      if (!signal.enteredAt) {
+        return false;
+      }
 
       return (
         getLocalDateKey(
@@ -1044,7 +1072,9 @@ export class SignalTracker {
     });
 
     const closed = this.signals.filter(signal => {
-      if (!signal.closedAt) return false;
+      if (!signal.closedAt) {
+        return false;
+      }
 
       return (
         getLocalDateKey(
@@ -1143,7 +1173,9 @@ export class SignalTracker {
         closed.length > 0
           ? closed.reduce(
               (best, signal) => {
-                if (!best) return signal;
+                if (!best) {
+                  return signal;
+                }
 
                 return (
                   (signal.rMultiple ?? 0) >
@@ -1159,7 +1191,9 @@ export class SignalTracker {
         closed.length > 0
           ? closed.reduce(
               (worst, signal) => {
-                if (!worst) return signal;
+                if (!worst) {
+                  return signal;
+                }
 
                 return (
                   (signal.rMultiple ?? 0) <
