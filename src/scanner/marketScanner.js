@@ -14,7 +14,10 @@ import {
 const REQUEST_TIMEOUT_MS = 7000;
 const CONCURRENT_WORKERS = 6;
 const MIN_24H_VOLUME_USD = 800000;
-const ENGINE_VERSION = 'STRUCTURAL_V5';
+const MAX_FINAL_SIGNALS = 10;
+const MIN_ABSOLUTE_SCORE = 55;
+const RELATIVE_SCORE_RATIO = 0.75;
+const ENGINE_VERSION = 'STRUCTURAL_V6';
 
 const EXCLUDED_PREFIXES = [
   'USDC_',
@@ -624,9 +627,7 @@ function hasIndependentStructure(
   );
 }
 
-function isLongAlignedWithBtc(
-  btcTrend
-) {
+function isLongAlignedWithBtc(btcTrend) {
   return (
     btcTrend === 'BULLISH' ||
     btcTrend === 'NEUTRAL' ||
@@ -634,9 +635,7 @@ function isLongAlignedWithBtc(
   );
 }
 
-function isShortAlignedWithBtc(
-  btcTrend
-) {
+function isShortAlignedWithBtc(btcTrend) {
   return (
     btcTrend === 'BEARISH' ||
     btcTrend === 'NEUTRAL' ||
@@ -771,6 +770,13 @@ function buildSignal({
       ? 0
       : 12;
 
+  const rrQualityPenalty =
+    risk.rrRatio > 8
+      ? 4
+      : risk.rrRatio > 5
+        ? 2
+        : 0;
+
   const purityScore = normalizeScore(
     proximityScore * 0.32 +
     reversalScore * 0.28 +
@@ -780,10 +786,11 @@ function buildSignal({
     compressionBonus +
     relativeBonus +
     btcAlignmentBonus -
-    btcConflictPenalty
+    btcConflictPenalty -
+    rrQualityPenalty
   );
 
-  if (purityScore < 48) {
+  if (purityScore < MIN_ABSOLUTE_SCORE) {
     return null;
   }
 
@@ -1661,7 +1668,7 @@ export class MarketScanner {
       `[SCANNER] Analyzed ${scannedCount} pairs.`
     );
     console.log(
-      `[SCANNER] Setups found: ${allDiscovered.length}`
+      `[SCANNER] Raw qualified setups: ${allDiscovered.length}`
     );
 
     const rankedPicks =
@@ -1671,7 +1678,59 @@ export class MarketScanner {
           first.purityScore
       );
 
-    rankedPicks.forEach(
+    const bestScore =
+      rankedPicks[0]?.purityScore ?? 0;
+
+    const relativeThreshold =
+      bestScore * RELATIVE_SCORE_RATIO;
+
+    const finalThreshold =
+      Math.max(
+        MIN_ABSOLUTE_SCORE,
+        relativeThreshold
+      );
+
+    const filteredPicks =
+      rankedPicks.filter(
+        signal =>
+          signal.purityScore >= finalThreshold
+      );
+
+    const uniquePicks = [];
+    const seenSymbols = new Set();
+
+    for (
+      const signal of filteredPicks
+    ) {
+      const symbolKey =
+        `${signal.symbol}_${signal.direction}`;
+
+      if (seenSymbols.has(symbolKey)) {
+        continue;
+      }
+
+      seenSymbols.add(symbolKey);
+      uniquePicks.push(signal);
+
+      if (
+        uniquePicks.length >=
+        MAX_FINAL_SIGNALS
+      ) {
+        break;
+      }
+    }
+
+    console.log(
+      `[SCANNER] Relative score threshold: ${relativeThreshold.toFixed(2)}`
+    );
+    console.log(
+      `[SCANNER] Final score threshold: ${finalThreshold.toFixed(2)}`
+    );
+    console.log(
+      `[SCANNER] Final published setups: ${uniquePicks.length}`
+    );
+
+    uniquePicks.forEach(
       (pick, index) => {
         const badge =
           index === 0
@@ -1686,7 +1745,7 @@ export class MarketScanner {
       }
     );
 
-    if (!rankedPicks.length) {
+    if (!uniquePicks.length) {
       console.log(
         '[SCANNER] No structural reversal setup passed adaptive filters.'
       );
@@ -1697,7 +1756,7 @@ export class MarketScanner {
     );
 
     return this.buildOmniResult(
-      rankedPicks,
+      uniquePicks,
       durationMs
     );
   }
