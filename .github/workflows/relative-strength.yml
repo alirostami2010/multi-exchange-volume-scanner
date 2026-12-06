@@ -1,0 +1,99 @@
+name: Relative Strength Leaders
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/30 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relative-strength-leaders
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan complete relative-strength market
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run relative-strength leader scan
+        run: node src/scripts/runRelativeStrengthScan.js
+
+      - name: Upload scan artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relative-strength-leaders-${{ github.run_id }}
+          path: |
+            data/relative-strength-leaders.json
+            data/relative-strength-scan-state.json
+          if-no-files-found: warn
+          retention-days: 2
+
+      - name: Save relative-strength data
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -- \
+            data/relative-strength-leaders.json \
+            data/relative-strength-scan-state.json
+
+          if git diff --cached --quiet; then
+            echo "No relative-strength data changes to save."
+            exit 0
+          fi
+
+          git commit -m "Update relative-strength market leaders"
+
+          MAX_ATTEMPTS=5
+          DELAY=5
+
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "Push attempt ${attempt}/${MAX_ATTEMPTS}"
+
+            if git push origin HEAD:main; then
+              echo "Relative-strength data saved successfully."
+              exit 0
+            fi
+
+            echo "::warning::Push failed; rebasing onto latest main..."
+
+            git fetch --depth=10 origin main
+            git rebase origin/main
+
+            if git push origin HEAD:main; then
+              echo "Relative-strength data saved after rebase."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "Waiting ${DELAY} seconds before retry..."
+              sleep "$DELAY"
+              DELAY=$((DELAY * 2))
+            fi
+          done
+
+          echo "::error::Unable to persist relative-strength data."
+          exit 1
