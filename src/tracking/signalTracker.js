@@ -680,11 +680,64 @@ export class SignalTracker {
     };
   }
 
-  async updateLiveSignals(btcRegime = null) {
+  supersedeActiveSignals(
+    engineVersion
+  ) {
+    if (!engineVersion) {
+      return 0;
+    }
+
+    let count = 0;
+
+    for (
+      const signal of this.signals
+    ) {
+      if (
+        !isActiveSignal(signal) ||
+        isEngineMatch(
+          signal,
+          engineVersion
+        )
+      ) {
+        continue;
+      }
+
+      this.closeSignal(signal, {
+        status: 'SUPERSEDED',
+        result: 'INVALID',
+        exitPrice:
+          signal.lastPrice ??
+          signal.entryPrice,
+        title:
+          '♻️ موقعیت نسخه قبلی موتور جایگزین شد',
+        description:
+          `موقعیت فعال موتور ${signal.engineVersion ?? 'LEGACY'} پیش از شروع چرخه ${engineVersion} بسته شد.`
+      });
+
+      count++;
+    }
+
+    if (count > 0) {
+      this.recalculateStats();
+      this.saveData();
+    }
+
+    return count;
+  }
+
+  async updateLiveSignals(
+    btcRegime = null,
+    engineVersion = null
+  ) {
     const updates = [];
 
     const active = this.signals.filter(
-      isActiveSignal
+      signal =>
+        isActiveSignal(signal) &&
+        isEngineMatch(
+          signal,
+          engineVersion
+        )
     );
 
     for (const signal of active) {
@@ -909,6 +962,11 @@ export class SignalTracker {
       const setupKey =
         getSignalSetupKey(candidate);
 
+      const candidateEngineVersion =
+        candidate.engineVersion ??
+        engineVersion ??
+        'LEGACY';
+
       const duplicate =
         this.signals.find(signal => {
           if (!isActiveSignal(signal)) {
@@ -932,11 +990,6 @@ export class SignalTracker {
 
       const now = new Date().toISOString();
 
-      const candidateEngineVersion =
-        candidate.engineVersion ??
-        engineVersion ??
-        'LEGACY';
-
       for (
         const existing of this.signals
       ) {
@@ -949,10 +1002,9 @@ export class SignalTracker {
         }
 
         if (
-          isEngineMatch(
-            existing,
-            candidateEngineVersion
-          )
+          existing.setupKey === setupKey ||
+          getSignalSetupKey(existing) ===
+            setupKey
         ) {
           continue;
         }
@@ -964,9 +1016,9 @@ export class SignalTracker {
             existing.lastPrice ??
             existing.entryPrice,
           title:
-            '♻️ موقعیت قبلی با نسخه جدید موتور جایگزین شد',
+            '♻️ موقعیت قبلی با ساختار جدید جایگزین شد',
           description:
-            `موقعیت قدیمی با موتور ${existing.engineVersion ?? 'LEGACY'} پیش از ثبت ساختار جدید ${candidateEngineVersion} بسته شد.`
+            `موقعیت فعال ${existing.symbol} با ساختار جدید ${candidate.symbol} و موتور ${candidateEngineVersion} جایگزین شد.`
         });
       }
 
@@ -1517,9 +1569,7 @@ export class SignalTracker {
     return report;
   }
 
-  shouldSendDailyReport(
-    report
-  ) {
+  shouldSendDailyReport(report) {
     if (!report) {
       return false;
     }
@@ -1541,7 +1591,9 @@ export class SignalTracker {
     return true;
   }
 
-  getWebExport() {
+  getWebExport(
+    engineVersion = null
+  ) {
     const enriched = this.signals.map(
       signal => ({
         ...signal,
@@ -1575,7 +1627,12 @@ export class SignalTracker {
 
     const activeSignals =
       enriched.filter(
-        isActiveSignal
+        signal =>
+          isActiveSignal(signal) &&
+          isEngineMatch(
+            signal,
+            engineVersion
+          )
       );
 
     const history =
