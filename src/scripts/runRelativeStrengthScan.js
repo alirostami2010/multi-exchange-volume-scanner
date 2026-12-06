@@ -4,6 +4,10 @@
  * Fetches the complete eligible Gate USDT futures universe,
  * analyzes every asset against BTC on 1h and 4h, and writes
  * the strongest relative-strength leaders.
+ *
+ * The scanner also maintains a compact rolling rank-history
+ * inside data/relative-strength-scan-state.json so the web
+ * dashboard can draw each asset's rank path over time.
  */
 
 import fs from 'node:fs';
@@ -22,6 +26,12 @@ const BASE_RETRY_DELAY_MS = 1200;
 const MAX_RETRY_DELAY_MS = 15000;
 const CANDLE_CONCURRENCY = 3;
 const CANDLE_DELAY_MS = 180;
+
+const MAX_RANK_SNAPSHOTS = 300;
+const MIN_SNAPSHOT_INTERVAL_MS =
+  60 * 60 * 1000;
+const MIN_SNAPSHOT_GUARD_MS =
+  60 * 1000;
 
 const TIMEFRAMES = ['1h', '4h'];
 
@@ -102,9 +112,7 @@ const EXCLUDED_SYMBOLS = new Set([
   'NVD',
   'SPYM',
   'NVDX',
-  'NVDY',
-  'SPY',
-  'QQQ'
+  'NVDY'
 ]);
 
 const LEVERAGED_PATTERNS = [
@@ -170,6 +178,26 @@ function atomicWriteJson(
   fs.writeFileSync(
     tempPath,
     JSON.stringify(value, null, 2),
+    'utf8'
+  );
+
+  fs.renameSync(
+    tempPath,
+    filePath
+  );
+}
+
+function atomicWriteCompactJson(
+  filePath,
+  value
+) {
+  ensureDir(filePath);
+
+  const tempPath = `${filePath}.tmp`;
+
+  fs.writeFileSync(
+    tempPath,
+    JSON.stringify(value),
     'utf8'
   );
 
@@ -290,7 +318,7 @@ async function gateFetch(
             Accept: 'application/json',
             'Content-Type': 'application/json',
             'User-Agent':
-              'RelativeStrengthScanner/1.1'
+              'RelativeStrengthScanner/1.2'
           },
           signal: controller.signal
         }
@@ -768,6 +796,105 @@ async function fetchBtcCandles() {
   return results;
 }
 
+function buildRankSnapshot(
+  longLeaders,
+  shortLeaders
+) {
+  return {
+    t: new Date().toISOString(),
+    long: (longLeaders || []).map(
+      (leader, index) => ({
+        s: leader.symbol,
+        r: index + 1,
+        sc: Number(
+          Number(leader.score).toFixed(1)
+        )
+      })
+    ),
+    short: (shortLeaders || []).map(
+      (leader, index) => ({
+        s: leader.symbol,
+        r: index + 1,
+        sc: Number(
+          Number(leader.score).toFixed(1)
+        )
+      })
+    )
+  };
+}
+
+function updateRankHistory(
+  existingSnapshots,
+  newSnapshot
+) {
+  const snapshots = Array.isArray(
+    existingSnapshots
+  )
+    ? [...existingSnapshots]
+    : [];
+
+  const last =
+    snapshots[snapshots.length - 1];
+
+  if (last) {
+    const lastTime =
+      new Date(last.t).getTime();
+
+    const newTime =
+      new Date(newSnapshot.t).getTime();
+
+    if (
+      Number.isFinite(lastTime) &&
+      Number.isFinite(newTime)
+    ) {
+      const timeDiff =
+        newTime - lastTime;
+
+      if (
+        timeDiff <
+        MIN_SNAPSHOT_GUARD_MS
+      ) {
+        return snapshots;
+      }
+
+      const identicalLeaders =
+        JSON.stringify(
+          last.long ?? []
+        ) ===
+        JSON.stringify(
+          newSnapshot.long ?? []
+        ) &&
+        JSON.stringify(
+          last.short ?? []
+        ) ===
+        JSON.stringify(
+          newSnapshot.short ?? []
+        );
+
+      if (
+        identicalLeaders &&
+        timeDiff <
+        MIN_SNAPSHOT_INTERVAL_MS
+      ) {
+        return snapshots;
+      }
+    }
+  }
+
+  snapshots.push(newSnapshot);
+
+  if (
+    snapshots.length >
+    MAX_RANK_SNAPSHOTS
+  ) {
+    return snapshots.slice(
+      -MAX_RANK_SNAPSHOTS
+    );
+  }
+
+  return snapshots;
+}
+
 async function main() {
   const startedAt = Date.now();
 
@@ -861,7 +988,7 @@ async function main() {
       ...analysis.methodology,
       listPolicy: {
         maximumPerList: 20,
-        guaranteedFillWhenEligibleAssetsExist: true,
+        guaranteedFillWhenEligibleAssetsExist: false,
         matchQualities: [
           'CONFIRMED',
           'PARTIAL',
@@ -910,6 +1037,29 @@ async function main() {
   const previousState =
     readJson(STATE_FILE);
 
+  const existingRankSnapshots =
+    Array.isArray(
+      previousState?.rankHistory?.snapshots
+    )
+      ? previousState.rankHistory.snapshots
+      : [];
+
+  const newSnapshot =
+    buildRankSnapshot(
+      output.longLeaders,
+      output.shortLeaders
+    );
+
+  const rankSnapshots =
+    updateRankHistory(
+      existingRankSnapshots,
+      newSnapshot
+    );
+
+  const latestRankSnapshot =
+    rankSnapshots[rankSnapshots.length - 1] ??
+    null;
+
   const state = {
     generatedAt:
       output.generatedAt,
@@ -931,10 +1081,20 @@ async function main() {
             item.score,
             item.state,
             item.matchQuality
-          ])
+          ]),
+        latestRankSnapshotTime:
+          latestRankSnapshot?.t ?? null,
+        rankSnapshotCount:
+          rankSnapshots.length
       }),
     summary:
-      output.summary
+      output.summary,
+    rankHistory: {
+      updatedAt:
+        output.generatedAt,
+      snapshots:
+        rankSnapshots
+    }
   };
 
   const changed =
@@ -947,7 +1107,7 @@ async function main() {
     output
   );
 
-  atomicWriteJson(
+  atomicWriteCompactJson(
     STATE_FILE,
     state
   );
@@ -978,6 +1138,9 @@ async function main() {
 
   console.log(
     `\n[RS SCAN] Output saved: ${OUTPUT_FILE}`
+  );
+  console.log(
+    `[RS SCAN] Rank history snapshots retained: ${rankSnapshots.length}`
   );
   console.log(
     `[RS SCAN] Data changed: ${changed}`
