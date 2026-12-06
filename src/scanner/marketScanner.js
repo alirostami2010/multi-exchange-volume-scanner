@@ -608,17 +608,6 @@ function getOpposingTarget(
   return target;
 }
 
-function isDirectionAligned(
-  direction,
-  btcTrend
-) {
-  if (btcTrend === 'NEUTRAL') {
-    return true;
-  }
-
-  return direction === btcTrend;
-}
-
 function hasIndependentStructure(
   direction,
   structure1h,
@@ -632,6 +621,26 @@ function hasIndependentStructure(
   return (
     structure1h.direction === expected ||
     structure4h.direction === expected
+  );
+}
+
+function isLongAlignedWithBtc(
+  btcTrend
+) {
+  return (
+    btcTrend === 'BULLISH' ||
+    btcTrend === 'NEUTRAL' ||
+    btcTrend === 'UNKNOWN'
+  );
+}
+
+function isShortAlignedWithBtc(
+  btcTrend
+) {
+  return (
+    btcTrend === 'BEARISH' ||
+    btcTrend === 'NEUTRAL' ||
+    btcTrend === 'UNKNOWN'
   );
 }
 
@@ -706,11 +715,9 @@ function buildSignal({
   const btcTrend =
     btcRegime?.trend ?? 'NEUTRAL';
 
-  const aligned =
-    isDirectionAligned(
-      direction,
-      btcTrend
-    );
+  const aligned = isLong
+    ? isLongAlignedWithBtc(btcTrend)
+    : isShortAlignedWithBtc(btcTrend);
 
   const risk =
     calculateRiskParameters({
@@ -1309,38 +1316,32 @@ export class MarketScanner {
       btcRegime?.trend ?? 'NEUTRAL';
 
     const longAligned =
-      isDirectionAligned(
-        'LONG',
-        btcTrend
-      );
+      isLongAlignedWithBtc(btcTrend);
 
     const shortAligned =
-      isDirectionAligned(
+      isShortAlignedWithBtc(btcTrend);
+
+    const longIndependent =
+      hasIndependentStructure(
+        'LONG',
+        structure1h,
+        structure4h
+      ) &&
+      relativeStrength.score >= 62;
+
+    const shortIndependent =
+      hasIndependentStructure(
         'SHORT',
-        btcTrend
-      );
+        structure1h,
+        structure4h
+      ) &&
+      relativeStrength.score <= 38;
 
     const longAllowed =
-      longAligned ||
-      (
-        hasIndependentStructure(
-          'LONG',
-          structure1h,
-          structure4h
-        ) &&
-        relativeStrength.score >= 62
-      );
+      longAligned || longIndependent;
 
     const shortAllowed =
-      shortAligned ||
-      (
-        hasIndependentStructure(
-          'SHORT',
-          structure1h,
-          structure4h
-        ) &&
-        relativeStrength.score <= 38
-      );
+      shortAligned || shortIndependent;
 
     const longCandidate =
       longAllowed &&
@@ -1399,6 +1400,11 @@ export class MarketScanner {
             structure1h.direction,
           structure4h:
             structure4h.direction,
+          btcTrend,
+          longAligned,
+          shortAligned,
+          longIndependent,
+          shortIndependent,
           longAllowed,
           shortAllowed
         }
@@ -1463,7 +1469,12 @@ export class MarketScanner {
           longReversal:
             longReversal.score,
           shortReversal:
-            shortReversal.score
+            shortReversal.score,
+          btcTrend,
+          longAligned,
+          shortAligned,
+          longIndependent,
+          shortIndependent
         }
       };
     }
