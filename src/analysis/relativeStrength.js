@@ -3,21 +3,13 @@
  *
  * Relative-strength market leaders analyzer.
  *
- * Responsibilities:
- * - Compare altcoin returns against Bitcoin
- * - Measure current relative strength
- * - Measure average relative strength
- * - Measure acceleration of relative strength
- * - Detect when relative strength started
- * - Build separate LONG and SHORT leader lists
+ * This module does NOT use the absolute price trend of an asset.
+ * An asset's direction is determined only by its relative strength
+ * compared with BTC.
  *
  * Context timeframes:
  * - 1h
  * - 4h
- *
- * The absolute price trend of an altcoin is NOT used as an entry condition.
- * An asset is classified only by the direction and quality of its relative
- * strength compared with BTC.
  */
 
 const TIMEFRAMES = Object.freeze(['1h', '4h']);
@@ -51,7 +43,10 @@ function safeNumber(value, fallback = 0) {
 }
 
 function average(values) {
-  if (!Array.isArray(values) || values.length === 0) {
+  if (
+    !Array.isArray(values) ||
+    values.length === 0
+  ) {
     return 0;
   }
 
@@ -71,7 +66,10 @@ function clamp(value, minimum, maximum) {
 }
 
 function median(values) {
-  if (!Array.isArray(values) || values.length === 0) {
+  if (
+    !Array.isArray(values) ||
+    values.length === 0
+  ) {
     return 0;
   }
 
@@ -79,7 +77,9 @@ function median(values) {
     (first, second) => first - second
   );
 
-  const middle = Math.floor(sorted.length / 2);
+  const middle = Math.floor(
+    sorted.length / 2
+  );
 
   if (sorted.length % 2 === 0) {
     return (
@@ -158,7 +158,8 @@ function getReturnBetweenCandles(
   }
 
   const current = candles[index];
-  const previous = candles[index - periods];
+  const previous =
+    candles[index - periods];
 
   if (
     !current ||
@@ -201,9 +202,10 @@ function getAdaptiveReturnScale(
     averageAbsolute * 0.5
   );
 
-  return Number.isFinite(scale) && scale > 0
-    ? scale
-    : 0;
+  return Number.isFinite(scale) &&
+    scale > 0
+      ? scale
+      : 0;
 }
 
 function getLinearSlope(values) {
@@ -276,11 +278,6 @@ function calculateRelativeSeries(
     return null;
   }
 
-  const returnPeriods =
-    timeframe === '1h'
-      ? 1
-      : 1;
-
   const btcTimeMap = new Map(
     btc.map(candle => [
       candle.time,
@@ -291,7 +288,7 @@ function calculateRelativeSeries(
   const rows = [];
 
   for (
-    let index = returnPeriods;
+    let index = 1;
     index < alt.length;
     index++
   ) {
@@ -308,7 +305,7 @@ function calculateRelativeSeries(
       getReturnBetweenCandles(
         alt,
         index,
-        returnPeriods
+        1
       );
 
     const btcIndex = btc.findIndex(
@@ -320,7 +317,7 @@ function calculateRelativeSeries(
       getReturnBetweenCandles(
         btc,
         btcIndex,
-        returnPeriods
+        1
       );
 
     if (
@@ -339,7 +336,10 @@ function calculateRelativeSeries(
     });
   }
 
-  if (rows.length < minimumHistory - 1) {
+  if (
+    rows.length <
+    minimumHistory - 1
+  ) {
     return null;
   }
 
@@ -361,13 +361,11 @@ function calculateRelativeSeries(
     -averageWindow
   );
 
-  const recentValues =
+  const averageRelativeStrength = average(
     recentRows.map(
       row => row.relativeReturn
-    );
-
-  const averageRelativeStrength =
-    average(recentValues);
+    )
+  );
 
   const slopeWindow = Math.min(
     Math.max(
@@ -422,7 +420,8 @@ function calculateRelativeSeries(
     );
 
   const currentRelativeStrength =
-    rows[rows.length - 1].relativeReturn;
+    rows[rows.length - 1]
+      .relativeReturn;
 
   const normalizedStrength =
     getNormalizedScore(
@@ -453,20 +452,25 @@ function calculateRelativeSeries(
   let startedAt = null;
   let durationCandles = 0;
 
-  if (currentRelativeStrength !== 0) {
-    const direction =
-      Math.sign(currentRelativeStrength);
+  if (
+    currentRelativeStrength !== 0
+  ) {
+    const direction = Math.sign(
+      currentRelativeStrength
+    );
 
     for (
-      let index = strengthHistory.length - 1;
+      let index =
+        strengthHistory.length - 1;
       index >= 0;
       index--
     ) {
       const row = strengthHistory[index];
 
       if (
-        Math.sign(row.relativeReturn) !==
-          direction
+        Math.sign(
+          row.relativeReturn
+        ) !== direction
       ) {
         break;
       }
@@ -486,7 +490,8 @@ function calculateRelativeSeries(
   const sameDirection = value =>
     direction === 'NEUTRAL'
       ? false
-      : Math.sign(value) === Math.sign(direction);
+      : Math.sign(value) ===
+        Math.sign(direction);
 
   const accelerating =
     sameDirection(normalizedSlope) &&
@@ -532,13 +537,12 @@ function calculateRelativeSeries(
       Number(
         averageRelativeStrength.toFixed(8)
       ),
-    slope:
-      Number(slope.toFixed(8)
-      ),
-    acceleration:
-      Number(
-        acceleration.toFixed(8)
-      ),
+    slope: Number(
+      slope.toFixed(8)
+    ),
+    acceleration: Number(
+      acceleration.toFixed(8)
+    ),
     normalizedStrength:
       Number(
         normalizedStrength.toFixed(4)
@@ -587,36 +591,34 @@ function calculateDirectionalScore(
     return 0;
   }
 
-  const strength =
-    Math.abs(
-      timeframeAnalysis.normalizedStrength
-    );
+  const strength = Math.abs(
+    timeframeAnalysis.normalizedStrength
+  );
 
-  const slope =
-    Math.abs(
-      timeframeAnalysis.normalizedSlope
-    );
+  const slope = Math.abs(
+    timeframeAnalysis.normalizedSlope
+  );
 
-  const acceleration =
-    Math.abs(
-      timeframeAnalysis.normalizedAcceleration
-    );
+  const acceleration = Math.abs(
+    timeframeAnalysis.normalizedAcceleration
+  );
 
   const averageStrength =
     Math.abs(
-      timeframeAnalysis.averageRelativeStrength
+      timeframeAnalysis
+        .averageRelativeStrength
     ) /
     Math.max(
-      timeframeAnalysis.relativeReturnScale,
+      timeframeAnalysis
+        .relativeReturnScale,
       0.000001
     );
 
-  const continuity =
-    Math.min(
-      timeframeAnalysis.durationCandles /
-      6,
-      1
-    );
+  const continuity = Math.min(
+    timeframeAnalysis.durationCandles /
+    6,
+    1
+  );
 
   return clamp(
     strength * 0.38 +
@@ -685,7 +687,8 @@ function buildLeader(
   symbol,
   direction,
   oneHour,
-  fourHour
+  fourHour,
+  matchQuality
 ) {
   const oneHourScore =
     calculateDirectionalScore(
@@ -726,6 +729,7 @@ function buildLeader(
       (score * 100).toFixed(2)
     ),
     state: overallState,
+    matchQuality,
     startedAt,
     durationCandles: Math.max(
       oneHour.durationCandles,
@@ -765,22 +769,201 @@ function rankLeaders(
     .slice(0, maxLeaders);
 }
 
-/**
- * Analyze relative strength of several assets against BTC.
- *
- * @param {Object} input
- * @param {Object} input.btcCandles
- * @param {Object} input.btcCandles['1h']
- * @param {Object} input.btcCandles['4h']
- * @param {Array} input.assets
- * @param {string} input.assets[].symbol
- * @param {Object} input.assets[].candles
- * @param {Object} input.assets[].candles['1h']
- * @param {Object} input.assets[].candles['4h']
- * @param {Object} [options]
- *
- * @returns {Object}
- */
+function getDominantDirection(
+  oneHour,
+  fourHour
+) {
+  if (
+    oneHour.direction === fourHour.direction &&
+    oneHour.direction !== 'NEUTRAL'
+  ) {
+    return {
+      direction: oneHour.direction,
+      quality: 'CONFIRMED'
+    };
+  }
+
+  const oneHourMagnitude =
+    Math.abs(
+      oneHour.normalizedStrength
+    );
+
+  const fourHourMagnitude =
+    Math.abs(
+      fourHour.normalizedStrength
+    );
+
+  if (
+    oneHourMagnitude >
+    fourHourMagnitude
+  ) {
+    return {
+      direction:
+        oneHour.direction === 'NEUTRAL'
+          ? fourHour.direction
+          : oneHour.direction,
+      quality: 'PARTIAL'
+    };
+  }
+
+  return {
+    direction:
+      fourHour.direction === 'NEUTRAL'
+        ? oneHour.direction
+        : fourHour.direction,
+    quality: 'PARTIAL'
+  };
+}
+
+function getFallbackScore(
+  oneHour,
+  fourHour,
+  direction
+) {
+  const directional = value =>
+    value.direction === direction
+      ? Math.abs(
+          value.normalizedStrength
+        )
+      : 0;
+
+  const averageDirectional = value =>
+    value.direction === direction
+      ? Math.abs(
+          value.averageRelativeStrength
+        ) /
+        Math.max(
+          value.relativeReturnScale,
+          0.000001
+        )
+      : 0;
+
+  const acceleration = value =>
+    value.direction === direction
+      ? Math.abs(
+          value.normalizedAcceleration
+        )
+      : 0;
+
+  const continuity = value =>
+    value.direction === direction
+      ? Math.min(
+          value.durationCandles / 6,
+          1
+        )
+      : 0;
+
+  return clamp(
+    (
+      directional(oneHour) * 0.32 +
+      directional(fourHour) * 0.28 +
+      averageDirectional(oneHour) * 0.16 +
+      averageDirectional(fourHour) * 0.14 +
+      acceleration(oneHour) * 0.05 +
+      acceleration(fourHour) * 0.05
+    ) * 0.55 +
+    (
+      continuity(oneHour) * 0.04 +
+      continuity(fourHour) * 0.04
+    ),
+    0,
+    1
+  );
+}
+
+function buildFallbackCandidates(
+  analyzedAssets,
+  direction,
+  maxLeaders
+) {
+  return analyzedAssets
+    .map(asset => {
+      const dominant =
+        getDominantDirection(
+          asset.oneHour,
+          asset.fourHour
+        );
+
+      const score =
+        getFallbackScore(
+          asset.oneHour,
+          asset.fourHour,
+          direction
+        );
+
+      return {
+        symbol: asset.symbol,
+        direction,
+        score: Number(
+          (score * 100).toFixed(2)
+        ),
+        state:
+          asset.oneHour.direction ===
+            asset.fourHour.direction
+            ? 'SUSTAINED_POWER'
+            : 'MIXED',
+        matchQuality:
+          dominant.quality,
+        startedAt: null,
+        durationCandles: Math.max(
+          asset.oneHour.durationCandles,
+          asset.fourHour.durationCandles
+        ),
+        timeframes: {
+          '1h': asset.oneHour,
+          '4h': asset.fourHour
+        }
+      };
+    })
+    .filter(candidate =>
+      candidate.score > 0
+    )
+    .sort(
+      (first, second) =>
+        second.score - first.score
+    )
+    .slice(0, maxLeaders);
+}
+
+function mergeLeaders(
+  confirmed,
+  fallback,
+  maxLeaders = 20
+) {
+  const merged = [
+    ...confirmed.map(item => ({
+      ...item,
+      matchQuality:
+        item.matchQuality ??
+        'CONFIRMED'
+    })),
+    ...fallback
+  ];
+
+  const unique = [];
+  const seen = new Set();
+
+  for (const item of merged) {
+    if (
+      seen.has(item.symbol)
+    ) {
+      continue;
+    }
+
+    seen.add(item.symbol);
+    unique.push(item);
+
+    if (
+      unique.length >=
+      maxLeaders
+    ) {
+      break;
+    }
+  }
+
+  return unique;
+}
+
 export function analyzeRelativeStrengthLeaders(
   input,
   options = {}
@@ -821,7 +1004,7 @@ export function analyzeRelativeStrengthLeaders(
     ? input.assets
     : [];
 
-  const analyzed = [];
+  const analyzedAssets = [];
   const skipped = [];
 
   for (const asset of assets) {
@@ -859,46 +1042,84 @@ export function analyzeRelativeStrengthLeaders(
       continue;
     }
 
-    if (
-      oneHour.direction === 'NEUTRAL' ||
-      fourHour.direction === 'NEUTRAL' ||
-      oneHour.direction !== fourHour.direction
-    ) {
-      skipped.push({
-        symbol,
-        reason: 'mixed_relative_strength_direction',
-        directions: {
-          '1h': oneHour.direction,
-          '4h': fourHour.direction
-        }
-      });
-      continue;
-    }
-
-    const direction =
-      oneHour.direction;
-
-    analyzed.push(
-      buildLeader(
-        symbol,
-        direction,
-        oneHour,
-        fourHour
-      )
-    );
+    analyzedAssets.push({
+      symbol,
+      oneHour,
+      fourHour
+    });
   }
 
-  const longLeaders = rankLeaders(
-    analyzed,
-    'LONG',
-    mergedOptions.maxLeaders
-  );
+  const confirmedLong = analyzedAssets
+    .filter(asset =>
+      asset.oneHour.direction === 'LONG' &&
+      asset.fourHour.direction === 'LONG'
+    )
+    .map(asset =>
+      buildLeader(
+        asset.symbol,
+        'LONG',
+        asset.oneHour,
+        asset.fourHour,
+        'CONFIRMED'
+      )
+    );
 
-  const shortLeaders = rankLeaders(
-    analyzed,
-    'SHORT',
-    mergedOptions.maxLeaders
-  );
+  const confirmedShort = analyzedAssets
+    .filter(asset =>
+      asset.oneHour.direction === 'SHORT' &&
+      asset.fourHour.direction === 'SHORT'
+    )
+    .map(asset =>
+      buildLeader(
+        asset.symbol,
+        'SHORT',
+        asset.oneHour,
+        asset.fourHour,
+        'CONFIRMED'
+      )
+    );
+
+  const rankedConfirmedLong =
+    rankLeaders(
+      confirmedLong,
+      'LONG',
+      mergedOptions.maxLeaders
+    );
+
+  const rankedConfirmedShort =
+    rankLeaders(
+      confirmedShort,
+      'SHORT',
+      mergedOptions.maxLeaders
+    );
+
+  const fallbackLong =
+    buildFallbackCandidates(
+      analyzedAssets,
+      'LONG',
+      mergedOptions.maxLeaders
+    );
+
+  const fallbackShort =
+    buildFallbackCandidates(
+      analyzedAssets,
+      'SHORT',
+      mergedOptions.maxLeaders
+    );
+
+  const longLeaders =
+    mergeLeaders(
+      rankedConfirmedLong,
+      fallbackLong,
+      mergedOptions.maxLeaders
+    );
+
+  const shortLeaders =
+    mergeLeaders(
+      rankedConfirmedShort,
+      fallbackShort,
+      mergedOptions.maxLeaders
+    );
 
   return {
     generatedAt:
@@ -906,7 +1127,7 @@ export function analyzeRelativeStrengthLeaders(
     timeframes: TIMEFRAMES,
     methodology: {
       description:
-        'Relative strength is calculated as asset return minus BTC return. Absolute asset trend is not used for list classification.',
+        'Direction is determined only by relative strength versus BTC. Absolute asset trend is never used.',
       averageWindows:
         mergedOptions.averageWindow,
       accelerationWindows:
@@ -939,7 +1160,7 @@ export function analyzeRelativeStrengthLeaders(
       }
     },
     summary: {
-      analyzed: analyzed.length,
+      analyzed: analyzedAssets.length,
       skipped: skipped.length,
       longLeaders:
         longLeaders.length,
@@ -952,10 +1173,6 @@ export function analyzeRelativeStrengthLeaders(
   };
 }
 
-/**
- * Create a deterministic sample input for local testing.
- * This function does not fetch external data.
- */
 export function createSampleRelativeStrengthInput() {
   const makeCandles = (
     count,
@@ -992,24 +1209,20 @@ export function createSampleRelativeStrengthInput() {
     Date.now() -
     30 * 60 * 60 * 1000;
 
-  const btc1h = makeCandles(
-    30,
-    start,
-    0.001,
-    0
-  );
-
-  const btc4h = makeCandles(
-    30,
-    start,
-    0.001,
-    0
-  );
-
   return {
     btcCandles: {
-      '1h': btc1h,
-      '4h': btc4h
+      '1h': makeCandles(
+        30,
+        start,
+        0.001,
+        0
+      ),
+      '4h': makeCandles(
+        30,
+        start,
+        0.001,
+        0
+      )
     },
     assets: [
       {
@@ -1043,23 +1256,6 @@ export function createSampleRelativeStrengthInput() {
             start,
             -0.002,
             -0.0002
-          )
-        }
-      },
-      {
-        symbol: 'MIXED_USDT',
-        candles: {
-          '1h': makeCandles(
-            30,
-            start,
-            0.002,
-            0
-          ),
-          '4h': makeCandles(
-            30,
-            start,
-            -0.002,
-            0
           )
         }
       }
