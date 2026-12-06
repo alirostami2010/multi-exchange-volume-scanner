@@ -1,14 +1,8 @@
 /**
  * src/services/gate.js
  *
- * Gate.io Futures API service.
- *
- * Features:
- * - Shared request throttling
- * - Retry for temporary network, 429 and 5xx failures
- * - Retry-After support
- * - Bounded candle-request concurrency
- * - Standardized OHLCV candle format
+ * Gate.io Futures API client.
+ * Normalizes Gate candle responses to a consistent OHLCV format.
  */
 
 const GATE_BASE_URL =
@@ -19,10 +13,11 @@ const MAX_RETRIES = 5;
 const BASE_RETRY_DELAY_MS = 1200;
 const MAX_RETRY_DELAY_MS = 15000;
 const CANDLE_CONCURRENCY = 3;
-const CANDLE_BATCH_DELAY_MS = 180;
+const CANDLE_REQUEST_DELAY_MS = 180;
 
 let requestQueue = Promise.resolve();
 let activeCandleRequests = 0;
+
 const pendingCandleResolvers = [];
 
 function sleep(ms) {
@@ -36,10 +31,12 @@ function safeNumber(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
-function getRetryAfterMs(response, attempt) {
-  const retryAfter = response?.headers?.get?.(
-    'retry-after'
-  );
+function getRetryAfterMs(
+  response,
+  attempt
+) {
+  const retryAfter =
+    response?.headers?.get?.('retry-after');
 
   if (retryAfter) {
     const seconds = Number(retryAfter);
@@ -57,8 +54,7 @@ function getRetryAfterMs(response, attempt) {
     const dateValue = Date.parse(retryAfter);
 
     if (Number.isFinite(dateValue)) {
-      const delay =
-        dateValue - Date.now();
+      const delay = dateValue - Date.now();
 
       if (delay > 0) {
         return Math.min(
@@ -70,13 +66,15 @@ function getRetryAfterMs(response, attempt) {
   }
 
   return Math.min(
-    BASE_RETRY_DELAY_MS * 2 ** (attempt - 1),
+    BASE_RETRY_DELAY_MS *
+      2 ** (attempt - 1),
     MAX_RETRY_DELAY_MS
   );
 }
 
 async function runWithGlobalThrottle(task) {
   const previous = requestQueue;
+
   let releaseQueue;
 
   requestQueue = new Promise(
@@ -174,7 +172,7 @@ async function gateFetch(
             Accept: 'application/json',
             'Content-Type': 'application/json',
             'User-Agent':
-              'GateFuturesScanner/2.1'
+              'GateFuturesScanner/3.0'
           },
           signal: controller.signal
         }
@@ -187,6 +185,7 @@ async function gateFetch(
 
         error.status = response.status;
         error.response = response;
+
         lastError = error;
 
         const retryable =
@@ -219,14 +218,11 @@ async function gateFetch(
     } catch (error) {
       lastError = error;
 
-      const isAbortError =
-        error?.name === 'AbortError';
-
       const status =
         error?.status ?? null;
 
       const retryable =
-        isAbortError ||
+        error?.name === 'AbortError' ||
         status === 408 ||
         status === 429 ||
         status >= 500;
@@ -262,37 +258,44 @@ async function gateFetch(
   );
 }
 
+function normalizeTimestamp(value) {
+  const raw = safeNumber(value, 0);
+
+  if (raw <= 0) {
+    return 0;
+  }
+
+  if (raw < 100000000000) {
+    return raw * 1000;
+  }
+
+  if (raw < 1000000000000) {
+    return raw * 1000;
+  }
+
+  return raw;
+}
+
 function normalizeCandle(candle) {
   if (Array.isArray(candle)) {
-    const rawTime = safeNumber(
-      candle[0],
-      0
-    );
-
     return {
-      time:
-        rawTime < 1e12
-          ? rawTime * 1000
-          : rawTime,
+      time: normalizeTimestamp(candle[0]),
       volume: safeNumber(candle[1]),
       close: safeNumber(candle[2]),
       high: safeNumber(candle[3]),
       low: safeNumber(candle[4]),
-      open: safeNumber(candle[5])
+      open: safeNumber(candle[5]),
+      quoteVolume: safeNumber(candle[6])
     };
   }
 
-  const rawTime = safeNumber(
-    candle?.t ??
-    candle?.time ??
-    0
-  );
-
   return {
-    time:
-      rawTime < 1e12
-        ? rawTime * 1000
-        : rawTime,
+    time: normalizeTimestamp(
+      candle?.t ??
+      candle?.time ??
+      candle?.timestamp ??
+      0
+    ),
     volume: safeNumber(
       candle?.v ??
       candle?.volume ??
@@ -317,8 +320,34 @@ function normalizeCandle(candle) {
       candle?.o ??
       candle?.open ??
       0
+    ),
+    quoteVolume: safeNumber(
+      candle?.sum ??
+      candle?.quote_volume ??
+      candle?.quoteVolume ??
+      0
     )
   };
+}
+
+function normalizeCandles(rawCandles) {
+  if (!Array.isArray(rawCandles)) {
+    return [];
+  }
+
+  return rawCandles
+    .map(normalizeCandle)
+    .filter(candle =>
+      candle.time > 0 &&
+      candle.close > 0 &&
+      candle.high > 0 &&
+      candle.low > 0 &&
+      candle.open > 0
+    )
+    .sort(
+      (first, second) =>
+        first.time - second.time
+    );
 }
 
 export async function fetchContracts() {
@@ -425,23 +454,17 @@ export async function fetchCandles(
           )
       );
 
-    if (!Array.isArray(rawCandles)) {
-      return [];
-    }
-
     const normalized =
-      rawCandles
-        .map(normalizeCandle)
-        .filter(candle =>
-          candle.time > 0 &&
-          candle.close > 0 &&
-          candle.high > 0 &&
-          candle.low > 0
-        )
-        .sort(
-          (first, second) =>
-            first.time - second.time
-        );
+      normalizeCandles(rawCandles);
+
+    if (
+      normalized.length === 0 &&
+      rawCandles.length > 0
+    ) {
+      console.warn(
+        `[GATE] No valid candles after normalization for ${contract} (${interval}); raw sample: ${JSON.stringify(rawCandles[0]).slice(0, 300)}`
+      );
+    }
 
     return normalized;
   } catch (error) {
@@ -454,7 +477,7 @@ export async function fetchCandles(
     releaseCandleSlot();
 
     await sleep(
-      CANDLE_BATCH_DELAY_MS
+      CANDLE_REQUEST_DELAY_MS
     );
   }
 }
