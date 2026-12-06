@@ -109,31 +109,35 @@ function clamp(value, minimum, maximum) {
 }
 
 function normalizeScore(value) {
+  const numericValue = safeNumber(value, 0);
+
   return Number(
-    clamp(value, 0, 100).toFixed(2)
+    clamp(numericValue, 0, 100).toFixed(2)
   );
 }
 
 function roundPrice(value) {
-  if (!Number.isFinite(value)) {
-    return value;
+  const numericValue = safeNumber(value);
+
+  if (numericValue === null) {
+    return null;
   }
 
-  const magnitude = Math.abs(value);
+  const magnitude = Math.abs(numericValue);
 
   if (magnitude >= 1000) {
-    return Number(value.toFixed(2));
+    return Number(numericValue.toFixed(2));
   }
 
   if (magnitude >= 1) {
-    return Number(value.toFixed(4));
+    return Number(numericValue.toFixed(4));
   }
 
   if (magnitude >= 0.01) {
-    return Number(value.toFixed(6));
+    return Number(numericValue.toFixed(6));
   }
 
-  return Number(value.toFixed(8));
+  return Number(numericValue.toFixed(8));
 }
 
 function getDirectionalReturn(candles, count = 1) {
@@ -477,7 +481,7 @@ function buildStructuralZones(candles) {
     }
 
     return zone;
-  };
+  }
 
   supply.forEach(zone => {
     scoreZoneInteractions(zone, 'SUPPLY');
@@ -603,11 +607,22 @@ function detectStructureDirection(candles) {
       Math.abs(location - 0.5) * 2;
   }
 
+  const safeStrength = safeNumber(
+    strength,
+    0
+  );
+
   return {
     direction,
-    strength: Number(strength.toFixed(3)),
-    location: Number(location.toFixed(3)),
-    score: normalizeScore(strength * 100)
+    strength: Number(
+      safeStrength.toFixed(3)
+    ),
+    location: Number(
+      safeNumber(location, 0.5).toFixed(3)
+    ),
+    score: normalizeScore(
+      safeStrength * 100
+    )
   };
 }
 
@@ -973,7 +988,7 @@ function detectEarlyStart(
   const directional =
     direction === 'LONG'
       ? current.close > current.open
-      : current.close < candle.open;
+      : current.close < current.open;
 
   const followThrough =
     direction === 'LONG'
@@ -1123,8 +1138,7 @@ function buildAdaptiveMinimumRr(
 function calculateRMultiple(
   entry,
   stop,
-  target,
-  direction
+  target
 ) {
   const risk = Math.abs(entry - stop);
 
@@ -1755,8 +1769,7 @@ export class MarketScanner {
         calculateRMultiple(
           currentPrice,
           stopPrice,
-          target.price,
-          'LONG'
+          target.price
         );
 
       const minimumRr =
@@ -1973,8 +1986,7 @@ export class MarketScanner {
         calculateRMultiple(
           currentPrice,
           stopPrice,
-          target.price,
-          'SHORT'
+          target.price
         );
 
       const minimumRr =
