@@ -1,9 +1,8 @@
 /**
  * src/tracking/symbolStats.js
  *
- * Symbol-level historical performance tracker.
- * Stores lightweight statistics for each symbol without keeping
- * heavy historical market data.
+ * Keeps lightweight historical performance data for every symbol.
+ * This file does not store candles or other heavy market data.
  */
 
 import fs from 'node:fs';
@@ -45,12 +44,16 @@ export class SymbolStats {
 
   load() {
     try {
-      if (!fs.existsSync(STATS_FILE)) return;
+      if (!fs.existsSync(STATS_FILE)) {
+        return;
+      }
 
       const raw = fs.readFileSync(STATS_FILE, 'utf8');
       const data = JSON.parse(raw);
 
-      if (!data || typeof data !== 'object') return;
+      if (!data || typeof data !== 'object') {
+        return;
+      }
 
       for (const [key, value] of Object.entries(data)) {
         this.stats.set(key, {
@@ -89,7 +92,9 @@ export class SymbolStats {
   }
 
   recordTrade(symbol, result = 'BREAKEVEN', rMultiple = 0) {
-    if (!symbol) return null;
+    if (!symbol) {
+      return null;
+    }
 
     const current = this.stats.get(symbol) || {
       trades: 0,
@@ -106,7 +111,10 @@ export class SymbolStats {
       lastTradeAt: null
     };
 
-    const normalizedResult = String(result || 'BREAKEVEN').toUpperCase();
+    const normalizedResult = String(
+      result || 'BREAKEVEN'
+    ).toUpperCase();
+
     const safeR = safeNumber(rMultiple);
 
     current.trades++;
@@ -130,7 +138,9 @@ export class SymbolStats {
     );
 
     const finished =
-      current.wins + current.losses + current.breakeven;
+      current.wins +
+      current.losses +
+      current.breakeven;
 
     current.winRate =
       finished > 0
