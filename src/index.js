@@ -2,15 +2,6 @@
  * src/index.js
  *
  * Central coordinator for the structural scanner.
- *
- * Execution flow:
- * 1. Analyze BTC market structure
- * 2. Update active signal lifecycle
- * 3. Dispatch scheduled status messages
- * 4. Generate and save the daily report
- * 5. Scan the market for new structural setups
- * 6. Register and broadcast new signals
- * 7. Export the persistent web dashboard payload
  */
 
 import fs from 'node:fs';
@@ -33,15 +24,22 @@ function ensureDir(filePath) {
   const dir = path.dirname(filePath);
 
   if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, {
+      recursive: true
+    });
   }
 }
 
-function atomicWriteJson(filePath, value) {
+function atomicWriteJson(
+  filePath,
+  value
+) {
   const dir = path.dirname(filePath);
 
   if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, {
+      recursive: true
+    });
   }
 
   const tempPath = `${filePath}.tmp`;
@@ -52,7 +50,10 @@ function atomicWriteJson(filePath, value) {
     'utf8'
   );
 
-  fs.renameSync(tempPath, filePath);
+  fs.renameSync(
+    tempPath,
+    filePath
+  );
 }
 
 function formatPersianDateTime(value) {
@@ -67,22 +68,33 @@ function formatPersianDateTime(value) {
   }
 
   try {
-    return new Intl.DateTimeFormat('fa-IR', {
-      timeZone: 'Asia/Tehran',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    }).format(date);
+    return new Intl.DateTimeFormat(
+      'fa-IR',
+      {
+        timeZone: 'Asia/Tehran',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      }
+    ).format(date);
   } catch {
     return date.toISOString();
   }
 }
 
+function getEngineVersion(scanReport) {
+  return (
+    scanReport?.engineVersion ??
+    'STRUCTURAL_V4'
+  );
+}
+
 async function run() {
-  const runTimestamp = new Date().toISOString();
+  const runTimestamp =
+    new Date().toISOString();
 
   console.log(
     '\n======================================================'
@@ -101,7 +113,8 @@ async function run() {
     '\n[1/7] Analyzing Bitcoin market structure...'
   );
 
-  const btcRegime = await getBtcRegime();
+  const btcRegime =
+    await getBtcRegime();
 
   const commanderInfo =
     btcRegime?.commander ?? null;
@@ -109,7 +122,8 @@ async function run() {
   const activeTrapName =
     commanderInfo?.activeTrap?.detected
       ? commanderInfo.activeTrap.trapName
-      : btcRegime?.activeTrap ?? 'NO_ACTIVE_TRAP';
+      : btcRegime?.activeTrap ??
+        'NO_ACTIVE_TRAP';
 
   const fuel =
     commanderInfo?.fuelDirection ??
@@ -178,45 +192,22 @@ async function run() {
   );
 
   console.log(
-    '\n[4/7] Generating persistent daily performance report...'
-  );
-
-  const dailyReport =
-    await tracker.maybeGenerateDailyReport();
-
-  if (dailyReport) {
-    console.log(
-      `>>> Daily report date: ${dailyReport.date}`
-    );
-    console.log(
-      `>>> Issued: ${dailyReport.issued} | Entered: ${dailyReport.entered} | Closed: ${dailyReport.closed}`
-    );
-    console.log(
-      `>>> Wins: ${dailyReport.wins} | Losses: ${dailyReport.losses} | Net: ${dailyReport.netPnlR}R`
-    );
-
-    try {
-      await telegram.sendDailyReport(
-        dailyReport
-      );
-    } catch (error) {
-      console.error(
-        'Failed to send daily report via Telegram:',
-        error.message
-      );
-    }
-  } else {
-    console.log(
-      '>>> Daily report was not generated.'
-    );
-  }
-
-  console.log(
-    '\n[5/7] Scanning the market for adaptive structural setups...'
+    '\n[4/7] Scanning the market for adaptive structural setups...'
   );
 
   const scanReport =
-    await scanMarket(btcRegime);
+    await scanMarket(
+      null,
+      btcRegime
+    );
+
+  const engineVersion =
+    getEngineVersion(scanReport);
+
+  const diagnostics =
+    Array.isArray(scanReport.diagnostics)
+      ? scanReport.diagnostics
+      : [];
 
   console.log(
     `>>> Scan completed in ${scanReport.executionDurationMs ?? scanReport.durationMs ?? 0}ms.`
@@ -224,15 +215,61 @@ async function run() {
   console.log(
     `>>> Candidate setups found: ${scanReport.signalsCount ?? scanReport.signals?.length ?? 0}`
   );
+  console.log(
+    `>>> Engine version: ${engineVersion}`
+  );
+  console.log(
+    `>>> Diagnostic records: ${diagnostics.length}`
+  );
+
+  const rejectionCounts = {};
+
+  for (
+    const diagnostic of diagnostics
+  ) {
+    const reason = diagnostic?.reason;
+
+    if (!reason) continue;
+
+    rejectionCounts[reason] =
+      (rejectionCounts[reason] ?? 0) + 1;
+  }
+
+  const topRejections =
+    Object.entries(rejectionCounts)
+      .sort(
+        (first, second) =>
+          second[1] - first[1]
+      )
+      .slice(0, 10);
 
   console.log(
-    '\n[6/7] Registering new signals and preserving the BTC context...'
+    '\n[SCANNER DIAGNOSTICS] Most common rejection reasons:'
+  );
+
+  if (!topRejections.length) {
+    console.log(
+      '[SCANNER DIAGNOSTICS] No rejection diagnostics available.'
+    );
+  } else {
+    for (
+      const [reason, count] of topRejections
+    ) {
+      console.log(
+        `[SCANNER DIAGNOSTICS] ${reason}: ${count}`
+      );
+    }
+  }
+
+  console.log(
+    '\n[5/7] Registering new signals and preserving the BTC context...'
   );
 
   const registered =
     tracker.registerSignals(
       scanReport.signals,
-      btcRegime
+      btcRegime,
+      engineVersion
     );
 
   for (const signal of registered) {
@@ -268,14 +305,55 @@ async function run() {
   );
 
   console.log(
+    '\n[6/7] Generating persistent daily performance report...'
+  );
+
+  const dailyReport =
+    await tracker.maybeGenerateDailyReport(
+      engineVersion
+    );
+
+  if (dailyReport) {
+    console.log(
+      `>>> Daily report date: ${dailyReport.date}`
+    );
+    console.log(
+      `>>> Engine version: ${dailyReport.engineVersion}`
+    );
+    console.log(
+      `>>> Issued: ${dailyReport.issued} | Entered: ${dailyReport.entered} | Closed: ${dailyReport.closed}`
+    );
+    console.log(
+      `>>> Wins: ${dailyReport.wins} | Losses: ${dailyReport.losses} | Net: ${dailyReport.netPnlR}R`
+    );
+
+    try {
+      await telegram.sendDailyReport(
+        dailyReport
+      );
+    } catch (error) {
+      console.error(
+        'Failed to send daily report via Telegram:',
+        error.message
+      );
+    }
+  } else {
+    console.log(
+      '>>> Daily report was not generated.'
+    );
+  }
+
+  console.log(
     '\n[7/7] Generating persistent web dashboard payload...'
   );
 
-  const webData = tracker.getWebExport();
+  const webData =
+    tracker.getWebExport();
 
   const exportData = {
     ...scanReport,
     ...webData,
+    engineVersion,
     btcCommander: commanderInfo
       ? {
           phase:
@@ -334,15 +412,21 @@ async function run() {
         btcRegime?.compression ??
         null
     },
+    diagnostics,
+    rejectionCounts,
     generatedAt: runTimestamp,
     generatedAtPersian:
-      formatPersianDateTime(runTimestamp),
+      formatPersianDateTime(
+        runTimestamp
+      ),
     updatedAt:
       webData.updatedAt ??
       runTimestamp,
     updatedAtPersian:
       webData.updatedAtPersian ??
-      formatPersianDateTime(runTimestamp)
+      formatPersianDateTime(
+        runTimestamp
+      )
   };
 
   ensureDir(LATEST_SCAN_FILE);
