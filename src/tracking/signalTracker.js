@@ -439,10 +439,13 @@ export class SignalTracker {
   }
 
   async fetchCurrentPrice(contract) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 7000);
+    const controller = new AbortController();
+    const timeout = setTimeout(
+      () => controller.abort(),
+      7000
+    );
 
+    try {
       const response = await fetch(
         `https://api.gateio.ws/api/v4/futures/usdt/tickers?contract=${encodeURIComponent(contract)}`,
         {
