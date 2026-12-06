@@ -14,7 +14,7 @@ import {
 const REQUEST_TIMEOUT_MS = 7000;
 const CONCURRENT_WORKERS = 6;
 const MIN_24H_VOLUME_USD = 800000;
-const ENGINE_VERSION = 'STRUCTURAL_V4';
+const ENGINE_VERSION = 'STRUCTURAL_V5';
 
 const EXCLUDED_PREFIXES = [
   'USDC_',
@@ -142,7 +142,39 @@ function getAdaptiveAtr(candles) {
     -Math.min(trueRanges.length, 48)
   );
 
-  return average(recent);
+  const baseline = average(recent);
+
+  const recentRanges = candles
+    .slice(-16)
+    .map(candle =>
+      candle.high - candle.low
+    );
+
+  const medianRange = average(recentRanges);
+
+  return Math.max(
+    baseline,
+    medianRange * 0.45
+  );
+}
+
+function getTypicalRange(candles) {
+  if (
+    !Array.isArray(candles) ||
+    candles.length < 10
+  ) {
+    return 0;
+  }
+
+  const recent = candles.slice(-20);
+
+  return average(
+    recent.map(candle =>
+      Math.abs(
+        candle.close - candle.open
+      )
+    )
+  );
 }
 
 function detectStructure(candles) {
@@ -402,8 +434,8 @@ function scoreProximity(
   }
 
   const adaptiveReach = Math.max(
-    2.2,
-    zone.width / Math.max(atr, 1e-9) + 1.1
+    1.5,
+    zone.width / Math.max(atr, 1e-9) + 0.8
   );
 
   return normalizeScore(
@@ -576,11 +608,87 @@ function getOpposingTarget(
   return target;
 }
 
+function isDirectionAligned(
+  direction,
+  btcTrend
+) {
+  if (btcTrend === 'NEUTRAL') {
+    return true;
+  }
+
+  return direction === btcTrend;
+}
+
+function hasIndependentStructure(
+  direction,
+  structure1h,
+  structure4h
+) {
+  const expected =
+    direction === 'LONG'
+      ? 'BULLISH'
+      : 'BEARISH';
+
+  return (
+    structure1h.direction === expected ||
+    structure4h.direction === expected
+  );
+}
+
+function calculateRiskParameters({
+  direction,
+  entryPrice,
+  zone,
+  atr,
+  typicalRange,
+  targetPrice
+}) {
+  const isLong = direction === 'LONG';
+
+  const structuralStop = isLong
+    ? zone.lower - atr * 0.2
+    : zone.upper + atr * 0.2;
+
+  const minimumRisk = Math.max(
+    atr * 0.35,
+    typicalRange * 0.65,
+    entryPrice * 0.0015
+  );
+
+  const rawRisk = Math.abs(
+    entryPrice - structuralStop
+  );
+
+  const finalRisk = Math.max(
+    rawRisk,
+    minimumRisk
+  );
+
+  const stopPrice = isLong
+    ? entryPrice - finalRisk
+    : entryPrice + finalRisk;
+
+  const reward = Math.abs(
+    targetPrice - entryPrice
+  );
+
+  const rrRatio = reward / finalRisk;
+
+  return {
+    stopPrice,
+    rawRisk,
+    finalRisk,
+    reward,
+    rrRatio
+  };
+}
+
 function buildSignal({
   contract,
   direction,
   entryPrice,
   atr,
+  typicalRange,
   zone,
   oppositeZone,
   targetPrice,
@@ -595,25 +703,26 @@ function buildSignal({
 }) {
   const isLong = direction === 'LONG';
 
-  const stopPrice = isLong
-    ? zone.lower - atr * 0.2
-    : zone.upper + atr * 0.2;
+  const btcTrend =
+    btcRegime?.trend ?? 'NEUTRAL';
 
-  const risk = Math.abs(
-    entryPrice - stopPrice
-  );
+  const aligned =
+    isDirectionAligned(
+      direction,
+      btcTrend
+    );
 
-  if (risk <= 0) {
-    return null;
-  }
+  const risk =
+    calculateRiskParameters({
+      direction,
+      entryPrice,
+      zone,
+      atr,
+      typicalRange,
+      targetPrice
+    });
 
-  const reward = Math.abs(
-    targetPrice - entryPrice
-  );
-
-  const rrRatio = reward / risk;
-
-  if (rrRatio < 0.65) {
+  if (risk.rrRatio < 0.75) {
     return null;
   }
 
@@ -623,12 +732,10 @@ function buildSignal({
       : 0;
 
   const higherTimeframeBonus =
-    (
-      isLong
-        ? structure1h.direction === 'BULLISH' ||
-          structure4h.direction === 'BULLISH'
-        : structure1h.direction === 'BEARISH' ||
-          structure4h.direction === 'BEARISH'
+    hasIndependentStructure(
+      direction,
+      structure1h,
+      structure4h
     )
       ? 10
       : 0;
@@ -641,21 +748,37 @@ function buildSignal({
   const relativeBonus =
     (
       isLong
-        ? relativeStrength.score >= 52
-        : relativeStrength.score <= 48
+        ? relativeStrength.score >= 55
+        : relativeStrength.score <= 45
     )
       ? 8
       : 0;
 
+  const btcAlignmentBonus =
+    aligned
+      ? 12
+      : 0;
+
+  const btcConflictPenalty =
+    aligned
+      ? 0
+      : 12;
+
   const purityScore = normalizeScore(
-    proximityScore * 0.35 +
-    reversalScore * 0.35 +
-    relativeStrength.score * 0.2 +
+    proximityScore * 0.32 +
+    reversalScore * 0.28 +
+    relativeStrength.score * 0.18 +
     structureBonus +
     higherTimeframeBonus +
     compressionBonus +
-    relativeBonus
+    relativeBonus +
+    btcAlignmentBonus -
+    btcConflictPenalty
   );
+
+  if (purityScore < 48) {
+    return null;
+  }
 
   const structuralReferenceId =
     `${zone.center.toFixed(8)}_${oppositeZone.center.toFixed(8)}`;
@@ -664,20 +787,21 @@ function buildSignal({
     `${contract}_${direction}_${structuralReferenceId}`;
 
   const breakEvenTrigger = isLong
-    ? entryPrice + reward * 0.55
-    : entryPrice - reward * 0.55;
+    ? entryPrice + risk.reward * 0.55
+    : entryPrice - risk.reward * 0.55;
 
   const spotGainPct =
     entryPrice > 0
-      ? (reward / entryPrice) * 100
+      ? (risk.reward / entryPrice) * 100
       : 0;
 
   const slDistancePct =
     entryPrice > 0
-      ? (risk / entryPrice) * 100
+      ? (risk.finalRisk / entryPrice) * 100
       : 0;
 
-  const initialStopLoss = roundPrice(stopPrice);
+  const initialStopLoss =
+    roundPrice(risk.stopPrice);
 
   return {
     id: `${contract}_${direction}_${Date.now()}`,
@@ -710,8 +834,9 @@ function buildSignal({
       breakEvenTrigger
     ),
     rrRatio: Number(
-      rrRatio.toFixed(3)
+      risk.rrRatio.toFixed(3)
     ),
+    minimumRr: 0.75,
     spotGainPct: Number(
       spotGainPct.toFixed(4)
     ),
@@ -745,6 +870,11 @@ function buildSignal({
     },
     compression,
     relativeStrength,
+    btcAlignment: {
+      aligned,
+      trend: btcTrend,
+      conflict: !aligned
+    },
     structureZone: {
       type: zone.type,
       center: roundPrice(zone.center),
@@ -761,7 +891,7 @@ function buildSignal({
     },
     marketContext: {
       regime: btcRegime?.regime ?? null,
-      trend: btcRegime?.trend ?? null,
+      trend: btcTrend,
       safeForLong:
         btcRegime?.safeForLong ?? null,
       safeForShort:
@@ -778,7 +908,7 @@ function buildSignal({
           ? '🟢 سیگنال خرید ساختاری صادر شد'
           : '🔴 سیگنال فروش ساختاری صادر شد',
         description:
-          `ورود در ${entryPrice} | حد ضرر: ${stopPrice} | هدف: ${targetPrice}`
+          `ورود در ${entryPrice} | حد ضرر: ${risk.stopPrice} | هدف: ${targetPrice}`
       }
     ]
   };
@@ -960,18 +1090,14 @@ export class MarketScanner {
     const compression = detectCompression(candles);
 
     const safeForLong =
-      structure.direction === 'BULLISH'
-        ? true
-        : structure.direction === 'BEARISH'
-          ? false
-          : true;
+      structure.direction === 'BEARISH'
+        ? false
+        : true;
 
     const safeForShort =
-      structure.direction === 'BEARISH'
-        ? true
-        : structure.direction === 'BULLISH'
-          ? false
-          : true;
+      structure.direction === 'BULLISH'
+        ? false
+        : true;
 
     return {
       structure,
@@ -1119,6 +1245,7 @@ export class MarketScanner {
 
     const entryPrice = current.close;
     const atr = getAdaptiveAtr(candles15m);
+    const typicalRange = getTypicalRange(candles15m);
 
     const zones = buildDemandZone(
       candles15m,
@@ -1178,20 +1305,51 @@ export class MarketScanner {
       zones.demand
     );
 
-    const btcAllowsLong =
-      btcRegime?.safeForLong !== false;
+    const btcTrend =
+      btcRegime?.trend ?? 'NEUTRAL';
 
-    const btcAllowsShort =
-      btcRegime?.safeForShort !== false;
+    const longAligned =
+      isDirectionAligned(
+        'LONG',
+        btcTrend
+      );
+
+    const shortAligned =
+      isDirectionAligned(
+        'SHORT',
+        btcTrend
+      );
+
+    const longAllowed =
+      longAligned ||
+      (
+        hasIndependentStructure(
+          'LONG',
+          structure1h,
+          structure4h
+        ) &&
+        relativeStrength.score >= 62
+      );
+
+    const shortAllowed =
+      shortAligned ||
+      (
+        hasIndependentStructure(
+          'SHORT',
+          structure1h,
+          structure4h
+        ) &&
+        relativeStrength.score <= 38
+      );
 
     const longCandidate =
-      btcAllowsLong &&
+      longAllowed &&
       longProximity >= 35 &&
       longReversal.detected &&
       longTarget !== null;
 
     const shortCandidate =
-      btcAllowsShort &&
+      shortAllowed &&
       shortProximity >= 35 &&
       shortReversal.detected &&
       shortTarget !== null;
@@ -1200,15 +1358,17 @@ export class MarketScanner {
       let reason = 'no_valid_reversal';
 
       if (
-        !btcAllowsLong &&
-        !btcAllowsShort
+        !longAllowed &&
+        !shortAllowed
       ) {
-        reason = 'btc_not_allowing_either_direction';
+        reason =
+          'btc_conflict_without_independent_strength';
       } else if (
         longProximity < 35 &&
         shortProximity < 35
       ) {
-        reason = 'price_not_near_structure_boundary';
+        reason =
+          'price_not_near_structure_boundary';
       } else if (
         !longReversal.detected &&
         !shortReversal.detected
@@ -1238,7 +1398,9 @@ export class MarketScanner {
           structure1h:
             structure1h.direction,
           structure4h:
-            structure4h.direction
+            structure4h.direction,
+          longAllowed,
+          shortAllowed
         }
       };
     }
@@ -1251,6 +1413,7 @@ export class MarketScanner {
         direction: 'LONG',
         entryPrice,
         atr,
+        typicalRange,
         zone: zones.demand,
         oppositeZone: zones.supply,
         targetPrice: longTarget,
@@ -1273,6 +1436,7 @@ export class MarketScanner {
         direction: 'SHORT',
         entryPrice,
         atr,
+        typicalRange,
         zone: zones.supply,
         oppositeZone: zones.demand,
         targetPrice: shortTarget,
@@ -1292,7 +1456,7 @@ export class MarketScanner {
     if (!signals.length) {
       return {
         rejected: true,
-        reason: 'risk_reward_below_minimum',
+        reason: 'risk_reward_or_quality_below_minimum',
         metrics: {
           longProximity,
           shortProximity,
