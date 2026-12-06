@@ -88,8 +88,20 @@ function formatPersianDateTime(value) {
 function getEngineVersion(scanReport) {
   return (
     scanReport?.engineVersion ??
-    'STRUCTURAL_V4'
+    'STRUCTURAL_V6'
   );
+}
+
+function getDirectionPermission(value) {
+  if (value === true) {
+    return 'ALLOWED';
+  }
+
+  if (value === false) {
+    return 'BLOCKED';
+  }
+
+  return 'UNKNOWN';
 }
 
 async function run() {
@@ -138,12 +150,20 @@ async function run() {
     `>>> Market Maker Fuel: ${fuel} | Active Trap: ${activeTrapName}`
   );
   console.log(
-    `>>> Directional permissions -> Long: ${btcRegime?.safeForLong ?? 'UNKNOWN'} | Short: ${btcRegime?.safeForShort ?? 'UNKNOWN'}`
+    `>>> Directional permissions -> Long: ${getDirectionPermission(btcRegime?.safeForLong)} | Short: ${getDirectionPermission(btcRegime?.safeForShort)}`
   );
 
   console.log(
     '\n[2/7] Tracking active positions and lifecycle events...'
   );
+
+  const activeBefore =
+    tracker.signals.filter(
+      signal =>
+        signal.status === 'ACTIVE' ||
+        signal.status === 'RISK_FREE' ||
+        signal.status === 'PENDING'
+    ).length;
 
   const liveUpdates =
     await tracker.updateLiveSignals(
@@ -163,6 +183,9 @@ async function run() {
     }
   }
 
+  console.log(
+    `>>> Active signals before scan: ${activeBefore}`
+  );
   console.log(
     `>>> Live updates processed: ${liveUpdates.length}`
   );
@@ -272,6 +295,21 @@ async function run() {
       engineVersion
     );
 
+  const supersededSignals =
+    tracker.signals.filter(
+      signal =>
+        signal.status === 'SUPERSEDED' &&
+        signal.closedAt &&
+        signal.closedAt >= runTimestamp
+    );
+
+  console.log(
+    `>>> New signals registered: ${registered.length}`
+  );
+  console.log(
+    `>>> Superseded signals: ${supersededSignals.length}`
+  );
+
   for (const signal of registered) {
     try {
       await telegram.sendNewSignalAlert(
@@ -301,10 +339,6 @@ async function run() {
   }
 
   console.log(
-    `>>> Successfully registered and broadcasted: ${registered.length} new signals`
-  );
-
-  console.log(
     '\n[6/7] Generating persistent daily performance report...'
   );
 
@@ -324,17 +358,31 @@ async function run() {
       `>>> Issued: ${dailyReport.issued} | Entered: ${dailyReport.entered} | Closed: ${dailyReport.closed}`
     );
     console.log(
-      `>>> Wins: ${dailyReport.wins} | Losses: ${dailyReport.losses} | Net: ${dailyReport.netPnlR}R`
+      `>>> Wins: ${dailyReport.wins} | Losses: ${dailyReport.losses} | Invalid: ${dailyReport.invalid} | Net: ${dailyReport.netPnlR}R`
     );
 
-    try {
-      await telegram.sendDailyReport(
+    if (
+      tracker.shouldSendDailyReport(
         dailyReport
-      );
-    } catch (error) {
-      console.error(
-        'Failed to send daily report via Telegram:',
-        error.message
+      )
+    ) {
+      try {
+        await telegram.sendDailyReport(
+          dailyReport
+        );
+
+        console.log(
+          '>>> Daily report sent to Telegram.'
+        );
+      } catch (error) {
+        console.error(
+          'Failed to send daily report via Telegram:',
+          error.message
+        );
+      }
+    } else {
+      console.log(
+        '>>> Daily report already sent for this date and engine version.'
       );
     }
   } else {
@@ -402,6 +450,14 @@ async function run() {
       safeForShort:
         btcRegime?.safeForShort ??
         null,
+      longPermission:
+        getDirectionPermission(
+          btcRegime?.safeForLong
+        ),
+      shortPermission:
+        getDirectionPermission(
+          btcRegime?.safeForShort
+        ),
       phase:
         btcRegime?.phase ??
         null,
