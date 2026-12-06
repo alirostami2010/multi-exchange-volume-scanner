@@ -1,3 +1,11 @@
+/**
+ * src/tracking/symbolStats.js
+ *
+ * Symbol-level historical performance tracker.
+ * Stores lightweight statistics for each symbol without keeping
+ * heavy historical market data.
+ */
+
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -14,12 +22,19 @@ function atomicWriteJson(filePath, value) {
   ensureDir(filePath);
 
   const tempPath = `${filePath}.tmp`;
+
   fs.writeFileSync(
     tempPath,
     JSON.stringify(value, null, 2),
     'utf8'
   );
+
   fs.renameSync(tempPath, filePath);
+}
+
+function safeNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
 }
 
 export class SymbolStats {
@@ -35,8 +50,23 @@ export class SymbolStats {
       const raw = fs.readFileSync(STATS_FILE, 'utf8');
       const data = JSON.parse(raw);
 
+      if (!data || typeof data !== 'object') return;
+
       for (const [key, value] of Object.entries(data)) {
-        this.stats.set(key, value);
+        this.stats.set(key, {
+          trades: safeNumber(value?.trades),
+          wins: safeNumber(value?.wins),
+          losses: safeNumber(value?.losses),
+          breakeven: safeNumber(value?.breakeven),
+          totalR: safeNumber(value?.totalR),
+          winsRTotal: safeNumber(value?.winsRTotal),
+          lossesRTotal: safeNumber(value?.lossesRTotal),
+          averageWinR: safeNumber(value?.averageWinR),
+          averageLossR: safeNumber(value?.averageLossR),
+          expectancyR: safeNumber(value?.expectancyR),
+          winRate: safeNumber(value?.winRate),
+          lastTradeAt: value?.lastTradeAt ?? null
+        });
       }
     } catch (error) {
       console.error(
@@ -47,22 +77,28 @@ export class SymbolStats {
 
   save() {
     try {
-      const obj = Object.fromEntries(this.stats);
-      atomicWriteJson(STATS_FILE, obj);
+      const object = Object.fromEntries(this.stats);
+      atomicWriteJson(STATS_FILE, object);
+      return true;
     } catch (error) {
       console.error(
         `[SYMBOL STATS] Failed to save stats: ${error.message}`
       );
+      return false;
     }
   }
 
   recordTrade(symbol, result = 'BREAKEVEN', rMultiple = 0) {
+    if (!symbol) return null;
+
     const current = this.stats.get(symbol) || {
       trades: 0,
       wins: 0,
       losses: 0,
       breakeven: 0,
       totalR: 0,
+      winsRTotal: 0,
+      lossesRTotal: 0,
       averageWinR: 0,
       averageLossR: 0,
       expectancyR: 0,
@@ -70,21 +106,28 @@ export class SymbolStats {
       lastTradeAt: null
     };
 
+    const normalizedResult = String(result || 'BREAKEVEN').toUpperCase();
+    const safeR = safeNumber(rMultiple);
+
     current.trades++;
 
-    if (result === 'WIN') {
+    if (normalizedResult === 'WIN') {
       current.wins++;
-    } else if (result === 'LOSS') {
+      current.winsRTotal = Number(
+        (current.winsRTotal + safeR).toFixed(4)
+      );
+    } else if (normalizedResult === 'LOSS') {
       current.losses++;
-    } else if (result === 'BREAKEVEN') {
+      current.lossesRTotal = Number(
+        (current.lossesRTotal + safeR).toFixed(4)
+      );
+    } else if (normalizedResult === 'BREAKEVEN') {
       current.breakeven++;
     }
 
-    const safeR = Number.isFinite(Number(rMultiple))
-      ? Number(rMultiple)
-      : 0;
-
-    current.totalR = Number((current.totalR + safeR).toFixed(4));
+    current.totalR = Number(
+      (current.totalR + safeR).toFixed(4)
+    );
 
     const finished =
       current.wins + current.losses + current.breakeven;
@@ -96,39 +139,53 @@ export class SymbolStats {
           )
         : 0;
 
-    current.averageWinR = current.wins
-      ? Number(
-          (
-            current.winsRTotal ?? 0
-          ) / current.wins
-        ).toFixed(4)
-      : 0;
+    current.averageWinR =
+      current.wins > 0
+        ? Number(
+            (current.winsRTotal / current.wins).toFixed(4)
+          )
+        : 0;
 
-    current.averageLossR = current.losses
-      ? Number(
-          (
-            current.lossesRTotal ?? 0
-          ) / current.losses
-        ).toFixed(4)
-      : 0;
+    current.averageLossR =
+      current.losses > 0
+        ? Number(
+            (current.lossesRTotal / current.losses).toFixed(4)
+          )
+        : 0;
 
     current.expectancyR =
       finished > 0
-        ? Number((current.totalR / finished).toFixed(4))
+        ? Number(
+            (current.totalR / finished).toFixed(4)
+          )
         : 0;
 
     current.lastTradeAt = new Date().toISOString();
 
     this.stats.set(symbol, current);
     this.save();
+
+    return current;
   }
 
   getSymbolWinRate(symbol) {
     const stats = this.stats.get(symbol);
-    return stats?.trades > 0 ? stats.winRate : null;
+
+    if (!stats || stats.trades === 0) {
+      return null;
+    }
+
+    return stats.winRate;
   }
 
   getSymbolStats(symbol) {
-    return this.stats.get(symbol) ?? null;
+    return this.stats.get(symbol) || null;
+  }
+
+  getAllStats() {
+    return Object.fromEntries(this.stats);
   }
 }
+
+export const symbolStats = new SymbolStats();
+export default symbolStats;
