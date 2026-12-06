@@ -1,5 +1,115 @@
 [
   {
+    "id": "VVV_USDT_LONG_1796572406548",
+    "engineVersion": "STRUCTURAL_V4",
+    "setupKey": "VVV_USDT_LONG_23.18616667_24.13516667",
+    "setupType": "STRUCTURAL_REVERSAL",
+    "structuralReferenceId": "23.18616667_24.13516667",
+    "symbol": "VVV_USDT",
+    "contract": "VVV_USDT",
+    "direction": "LONG",
+    "purityScore": 30.53,
+    "confidenceScore": 30.53,
+    "entryPrice": 23.509,
+    "entryMin": 23.1389,
+    "entryMax": 23.509,
+    "entryZone": [
+      23.1389,
+      23.2335
+    ],
+    "structuralStop": 23.0915,
+    "stopLoss": 23.0915,
+    "initialStopLoss": 23.0915,
+    "targetPrice": 24.0879,
+    "singleTp": 24.0879,
+    "breakEvenTrigger": 23.8274,
+    "rrRatio": 1.387,
+    "spotGainPct": 2.4623,
+    "expectedProfitPct": 2.4623,
+    "slDistancePct": 1.7757,
+    "timeframe": "15m",
+    "contextTimeframes": [
+      "1h",
+      "4h"
+    ],
+    "strategy": "Adaptive Structural Reversal Near Market Boundary",
+    "setupReason": "واکنش نزدیک کف ساختاری و شروع حرکت صعودی",
+    "reason": "قیمت نزدیک ناحیه تقاضای ساختاری 23.186166666666665 قرار دارد و پیش از شکست مقاومت، شروع حرکت صعودی دیده می‌شود",
+    "marketPhase": "BEARISH_TREND",
+    "structure": {
+      "15m": {
+        "direction": "BEARISH",
+        "strength": 0.325,
+        "score": 32.51
+      },
+      "1h": {
+        "direction": "NEUTRAL",
+        "strength": 0,
+        "score": 0
+      },
+      "4h": {
+        "direction": "NEUTRAL",
+        "strength": 0,
+        "score": 0
+      }
+    },
+    "compression": {
+      "compressed": false,
+      "expansion": false,
+      "compressionRatio": 0.918
+    },
+    "relativeStrength": {
+      "score": 3.31,
+      "label": "WEAK",
+      "weightedExcess": -0.05187562178589937
+    },
+    "structureZone": {
+      "type": "DEMAND",
+      "center": 23.1862,
+      "lower": 23.1389,
+      "upper": 23.2335,
+      "source": "RECENT_LOW_CLUSTER"
+    },
+    "targetZone": {
+      "type": "SUPPLY",
+      "center": 24.1352,
+      "lower": 24.0879,
+      "upper": 24.1825,
+      "source": "RECENT_HIGH_CLUSTER"
+    },
+    "marketContext": {
+      "timestamp": "2026-12-06T15:54:09.221Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    },
+    "status": "ACTIVE",
+    "createdAt": "2026-12-06T15:53:26.548Z",
+    "events": [
+      {
+        "timestamp": "2026-12-06T15:53:26.548Z",
+        "type": "SIGNAL_ISSUED",
+        "title": "🟢 سیگنال خرید ساختاری صادر شد",
+        "description": "ورود در 23.509 | حد ضرر: 23.091549999999998 | هدف: 24.08785833333333"
+      }
+    ],
+    "detectedAt": "2026-12-06T15:54:09.221Z",
+    "publishedAt": "2026-12-06T15:54:09.221Z",
+    "enteredAt": "2026-12-06T15:54:09.221Z",
+    "closedAt": null,
+    "exitPrice": null,
+    "timeSinceIssued": "همین الان (تازه)",
+    "timeInTrade": "همین الان (تازه)",
+    "isRiskFree": false,
+    "result": null
+  },
+  {
     "id": "IDOL_USDT_LONG_1796572309703",
     "engineVersion": "STRUCTURAL_V4",
     "setupKey": "IDOL_USDT_LONG_0.02250050_0.02491917",
@@ -107,7 +217,21 @@
     "timeSinceIssued": "همین الان (تازه)",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:48.802Z",
+    "lastPrice": 0.023076,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:48.803Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "ZK_USDT_LONG_1796572303625",
@@ -217,7 +341,21 @@
     "timeSinceIssued": "همین الان (تازه)",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:49.491Z",
+    "lastPrice": 0.00603,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:49.491Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "STRK_USDT_LONG_1796572241676",
@@ -324,10 +462,24 @@
     "enteredAt": "2026-12-06T15:51:50.207Z",
     "closedAt": null,
     "exitPrice": null,
-    "timeSinceIssued": "همین الان (تازه)",
+    "timeSinceIssued": "2 دقیقه پیش",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:49.652Z",
+    "lastPrice": 0.06604,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:49.652Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "ARIA_USDT_LONG_1796572299833",
@@ -437,7 +589,21 @@
     "timeSinceIssued": "همین الان (تازه)",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:49.820Z",
+    "lastPrice": 0.2109,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:49.820Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "LIT_USDT_LONG_1796572284931",
@@ -547,7 +713,21 @@
     "timeSinceIssued": "همین الان (تازه)",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:49.981Z",
+    "lastPrice": 2.119,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:49.981Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "CKB_USDT_LONG_1796572257125",
@@ -657,7 +837,21 @@
     "timeSinceIssued": "همین الان (تازه)",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:50.149Z",
+    "lastPrice": 0.001506,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:50.149Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "BASED_USDT_LONG_1796572297560",
@@ -767,7 +961,21 @@
     "timeSinceIssued": "همین الان (تازه)",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:50.310Z",
+    "lastPrice": 0.03421,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:50.310Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "BTW_USDT_LONG_1796572253837",
@@ -877,7 +1085,21 @@
     "timeSinceIssued": "همین الان (تازه)",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:50.481Z",
+    "lastPrice": 2.706317,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:50.481Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "B_USDT_LONG_1796572293775",
@@ -987,7 +1209,21 @@
     "timeSinceIssued": "همین الان (تازه)",
     "timeInTrade": "همین الان (تازه)",
     "isRiskFree": false,
-    "result": null
+    "result": null,
+    "lastCheckedAt": "2026-12-06T15:52:50.642Z",
+    "lastPrice": 0.0853,
+    "currentMarketContext": {
+      "timestamp": "2026-12-06T15:52:50.642Z",
+      "regime": "TRENDING_BULLISH",
+      "trend": "BULLISH",
+      "price": 46533.6,
+      "change6h": 3.9764,
+      "safeForLong": true,
+      "safeForShort": false,
+      "fuelDirection": "BALANCED",
+      "activeTrap": "NO_ACTIVE_TRAP",
+      "phase": "BULLISH_TREND"
+    }
   },
   {
     "id": "ANT_USDT_SHORT_1796521022173",
@@ -2480,7 +2716,7 @@
         "description": "ورود در 0.8605 | حد ضرر: 0.8294 | تارگت فرانت‌ران: 0.9538"
       }
     ],
-    "timeSinceIssued": "14 ساعت و 47 دقیقه پیش",
+    "timeSinceIssued": "14 ساعت و 50 دقیقه پیش",
     "isRiskFree": false,
     "setupKey": "O_USDT::LONG::ICT Liquidity Sweep + Reclaim::O_USDT_LONG_1796518950466",
     "setupType": "ICT Liquidity Sweep + Reclaim",
@@ -2488,15 +2724,15 @@
     "publishedAt": "2026-12-06T01:02:33.759Z",
     "enteredAt": "2026-12-06T01:02:33.759Z",
     "initialStopLoss": 0.829386,
-    "timeInTrade": "14 ساعت و 47 دقیقه پیش",
-    "lastCheckedAt": "2026-12-06T15:50:29.793Z",
-    "lastPrice": 0.863,
+    "timeInTrade": "14 ساعت و 50 دقیقه پیش",
+    "lastCheckedAt": "2026-12-06T15:52:50.810Z",
+    "lastPrice": 0.8643,
     "currentMarketContext": {
-      "timestamp": "2026-12-06T15:50:29.793Z",
+      "timestamp": "2026-12-06T15:52:50.810Z",
       "regime": "TRENDING_BULLISH",
       "trend": "BULLISH",
-      "price": 46460.1,
-      "change6h": 3.8122,
+      "price": 46533.6,
+      "change6h": 3.9764,
       "safeForLong": true,
       "safeForShort": false,
       "fuelDirection": "BALANCED",
@@ -4819,7 +5055,7 @@
         "description": "حد ضرر از 0.004523 به 0.004368 منتقل شد."
       }
     ],
-    "timeSinceIssued": "15 ساعت و 18 دقیقه پیش",
+    "timeSinceIssued": "15 ساعت و 21 دقیقه پیش",
     "isRiskFree": true,
     "setupKey": "BIGTIME_USDT::SHORT::ICT Liquidity Sweep + Displacement::BIGTIME_USDT_SHORT_1796517106578",
     "setupType": "ICT Liquidity Sweep + Displacement",
@@ -4827,15 +5063,15 @@
     "publishedAt": "2026-12-06T00:31:48.064Z",
     "enteredAt": "2026-12-06T00:31:48.064Z",
     "initialStopLoss": 0.004523,
-    "timeInTrade": "15 ساعت و 18 دقیقه پیش",
-    "lastCheckedAt": "2026-12-06T15:50:30.460Z",
-    "lastPrice": 0.004131,
+    "timeInTrade": "15 ساعت و 21 دقیقه پیش",
+    "lastCheckedAt": "2026-12-06T15:52:50.971Z",
+    "lastPrice": 0.004132,
     "currentMarketContext": {
-      "timestamp": "2026-12-06T15:50:30.460Z",
+      "timestamp": "2026-12-06T15:52:50.971Z",
       "regime": "TRENDING_BULLISH",
       "trend": "BULLISH",
-      "price": 46460.1,
-      "change6h": 3.8122,
+      "price": 46533.6,
+      "change6h": 3.9764,
       "safeForLong": true,
       "safeForShort": false,
       "fuelDirection": "BALANCED",
@@ -9862,7 +10098,7 @@
         "description": "حد ضرر از 0.002055 به 0.001852 منتقل شد."
       }
     ],
-    "timeSinceIssued": "18 ساعت و 27 دقیقه پیش",
+    "timeSinceIssued": "18 ساعت و 29 دقیقه پیش",
     "isRiskFree": true,
     "setupKey": "CKB_USDT::SHORT::ICT Liquidity Sweep + Displacement::CKB_USDT_SHORT_1796505775501",
     "setupType": "ICT Liquidity Sweep + Displacement",
@@ -9870,15 +10106,15 @@
     "publishedAt": "2026-12-05T21:22:58.913Z",
     "enteredAt": "2026-12-05T21:22:58.913Z",
     "initialStopLoss": 0.002055,
-    "timeInTrade": "18 ساعت و 27 دقیقه پیش",
-    "lastCheckedAt": "2026-12-06T15:50:30.628Z",
-    "lastPrice": 0.001511,
+    "timeInTrade": "18 ساعت و 29 دقیقه پیش",
+    "lastCheckedAt": "2026-12-06T15:52:51.139Z",
+    "lastPrice": 0.001506,
     "currentMarketContext": {
-      "timestamp": "2026-12-06T15:50:30.628Z",
+      "timestamp": "2026-12-06T15:52:51.139Z",
       "regime": "TRENDING_BULLISH",
       "trend": "BULLISH",
-      "price": 46460.1,
-      "change6h": 3.8122,
+      "price": 46533.6,
+      "change6h": 3.9764,
       "safeForLong": true,
       "safeForShort": false,
       "fuelDirection": "BALANCED",
@@ -9911,7 +10147,7 @@
         "description": "ورود در 0.1309 | حد ضرر: 0.1362 | تارگت فرانت‌ران: 0.1149"
       }
     ],
-    "timeSinceIssued": "18 ساعت و 27 دقیقه پیش",
+    "timeSinceIssued": "18 ساعت و 29 دقیقه پیش",
     "isRiskFree": false,
     "setupKey": "ALGO_USDT::SHORT::ICT Liquidity Sweep + Displacement::ALGO_USDT_SHORT_1796505775500",
     "setupType": "ICT Liquidity Sweep + Displacement",
@@ -9919,15 +10155,15 @@
     "publishedAt": "2026-12-05T21:22:58.913Z",
     "enteredAt": "2026-12-05T21:22:58.913Z",
     "initialStopLoss": 0.1362,
-    "timeInTrade": "18 ساعت و 27 دقیقه پیش",
-    "lastCheckedAt": "2026-12-06T15:50:30.795Z",
-    "lastPrice": 0.12904,
+    "timeInTrade": "18 ساعت و 29 دقیقه پیش",
+    "lastCheckedAt": "2026-12-06T15:52:51.300Z",
+    "lastPrice": 0.12891,
     "currentMarketContext": {
-      "timestamp": "2026-12-06T15:50:30.795Z",
+      "timestamp": "2026-12-06T15:52:51.300Z",
       "regime": "TRENDING_BULLISH",
       "trend": "BULLISH",
-      "price": 46460.1,
-      "change6h": 3.8122,
+      "price": 46533.6,
+      "change6h": 3.9764,
       "safeForLong": true,
       "safeForShort": false,
       "fuelDirection": "BALANCED",
@@ -10315,7 +10551,7 @@
         "description": "قیمت به ۵۵٪ تارگت رسید. حد ضرر به نقطه ورود (0.03505) منتقل شد."
       }
     ],
-    "timeSinceIssued": "18 ساعت و 55 دقیقه پیش",
+    "timeSinceIssued": "18 ساعت و 57 دقیقه پیش",
     "isRiskFree": true,
     "setupKey": "BASED_USDT::SHORT::ICT Liquidity Sweep + Displacement::BASED_USDT_SHORT_1796504112791",
     "setupType": "ICT Liquidity Sweep + Displacement",
@@ -10323,15 +10559,15 @@
     "publishedAt": "2026-12-05T20:55:14.979Z",
     "enteredAt": "2026-12-05T20:55:14.979Z",
     "initialStopLoss": 0.03505,
-    "timeInTrade": "18 ساعت و 55 دقیقه پیش",
-    "lastCheckedAt": "2026-12-06T15:50:30.962Z",
-    "lastPrice": 0.03416,
+    "timeInTrade": "18 ساعت و 57 دقیقه پیش",
+    "lastCheckedAt": "2026-12-06T15:52:51.468Z",
+    "lastPrice": 0.03423,
     "currentMarketContext": {
-      "timestamp": "2026-12-06T15:50:30.962Z",
+      "timestamp": "2026-12-06T15:52:51.468Z",
       "regime": "TRENDING_BULLISH",
       "trend": "BULLISH",
-      "price": 46460.1,
-      "change6h": 3.8122,
+      "price": 46533.6,
+      "change6h": 3.9764,
       "safeForLong": true,
       "safeForShort": false,
       "fuelDirection": "BALANCED",
@@ -10447,7 +10683,7 @@
         "description": "ورود در 11.2000 | حد ضرر: 10.9396 | تارگت فرانت‌ران: 12.9100"
       }
     ],
-    "timeSinceIssued": "19 ساعت و 13 دقیقه پیش",
+    "timeSinceIssued": "19 ساعت و 15 دقیقه پیش",
     "isRiskFree": false,
     "setupKey": "COMP_USDT::LONG::ICT Liquidity Sweep + Reclaim::COMP_USDT_LONG_1796503012890",
     "setupType": "ICT Liquidity Sweep + Reclaim",
@@ -10455,15 +10691,15 @@
     "publishedAt": "2026-12-05T20:36:55.227Z",
     "enteredAt": "2026-12-05T20:36:55.227Z",
     "initialStopLoss": 10.939571,
-    "timeInTrade": "19 ساعت و 13 دقیقه پیش",
-    "lastCheckedAt": "2026-12-06T15:50:31.129Z",
-    "lastPrice": 11.74,
+    "timeInTrade": "19 ساعت و 15 دقیقه پیش",
+    "lastCheckedAt": "2026-12-06T15:52:51.628Z",
+    "lastPrice": 11.76,
     "currentMarketContext": {
-      "timestamp": "2026-12-06T15:50:31.129Z",
+      "timestamp": "2026-12-06T15:52:51.628Z",
       "regime": "TRENDING_BULLISH",
       "trend": "BULLISH",
-      "price": 46460.1,
-      "change6h": 3.8122,
+      "price": 46533.6,
+      "change6h": 3.9764,
       "safeForLong": true,
       "safeForShort": false,
       "fuelDirection": "BALANCED",
