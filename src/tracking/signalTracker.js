@@ -2,10 +2,15 @@
  * src/tracking/signalTracker.js
  *
  * Persistent Signal Lifecycle Tracker
- * - Detects, enters, tracks, and closes signals
- * - Keeps active signals visible until finalized
- * - Stores detailed lifecycle events
- * - Generates persistent daily performance reports
+ *
+ * Responsibilities:
+ * - Register new structural signals without creating duplicates
+ * - Track active signals until they are finalized
+ * - Move stop-loss according to the signal lifecycle
+ * - Calculate actual R and spot performance
+ * - Persist signal events and market context
+ * - Generate persistent daily performance reports
+ * - Export active signals, history, totals and daily reports for the web dashboard
  */
 
 import fs from 'node:fs';
@@ -16,7 +21,12 @@ const DATA_DIR = path.join(process.cwd(), 'data');
 const SIGNALS_FILE = path.join(DATA_DIR, 'signals.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 
-const ACTIVE_STATUSES = new Set(['PENDING', 'ACTIVE', 'RISK_FREE']);
+const ACTIVE_STATUSES = new Set([
+  'PENDING',
+  'ACTIVE',
+  'RISK_FREE'
+]);
+
 const CLOSED_STATUSES = new Set([
   'CLOSED_TP',
   'CLOSED_SL',
@@ -33,11 +43,18 @@ export function formatPersianAge(isoDateString) {
   if (!Number.isFinite(timestamp)) return 'نامشخص';
 
   const elapsedMs = Date.now() - timestamp;
+
   if (elapsedMs < 0) return 'همین الان';
 
   const minutes = Math.floor(elapsedMs / 60000);
-  if (minutes < 2) return 'همین الان (تازه)';
-  if (minutes < 60) return `${minutes} دقیقه پش`;
+
+  if (minutes < 2) {
+    return 'همین الان (تازه)';
+  }
+
+  if (minutes < 60) {
+    return `${minutes} دقیقه پیش`;
+  }
 
   const hours = Math.floor(minutes / 60);
   const remMinutes = minutes % 60;
@@ -60,32 +77,43 @@ export function formatPersianDateTime(isoDateString) {
   if (!isoDateString) return 'نامشخص';
 
   const date = new Date(isoDateString);
-  if (!Number.isFinite(date.getTime())) return 'نامشخص';
 
-  return new Intl.DateTimeFormat('fa-IR', {
-    timeZone: 'Asia/Tehran',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  }).format(date);
+  if (!Number.isFinite(date.getTime())) {
+    return 'نامشخص';
+  }
+
+  try {
+    return new Intl.DateTimeFormat('fa-IR', {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    }).format(date);
+  } catch {
+    return date.toISOString();
+  }
 }
 
 export function getLocalDateKey(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tehran',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(date);
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(date);
 
-  const values = Object.fromEntries(
-    parts.map(part => [part.type, part.value])
-  );
+    const values = Object.fromEntries(
+      parts.map(part => [part.type, part.value])
+    );
 
-  return `${values.year}-${values.month}-${values.day}`;
+    return `${values.year}-${values.month}-${values.day}`;
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
 }
 
 function createDeepStatsProxy(target = {}) {
@@ -104,6 +132,7 @@ function createDeepStatsProxy(target = {}) {
       if (prop === 'breakeven') return obj.breakeven ?? 0;
       if (prop === 'winRate') return obj.winRate ?? 0;
       if (prop === 'totalPnL') return obj.totalPnL ?? 0;
+      if (prop === 'totalR') return obj.totalR ?? 0;
       if (prop === 'activeSignals') return obj.activeSignals ?? 0;
       if (prop === 'totalSignals') return obj.totalSignals ?? 0;
 
@@ -113,6 +142,7 @@ function createDeepStatsProxy(target = {}) {
         if (typeof existing === 'object') {
           return createDeepStatsProxy(existing);
         }
+
         return existing;
       }
 
@@ -125,16 +155,19 @@ function createDeepStatsProxy(target = {}) {
 
 function atomicWriteJson(filePath, value) {
   const dir = path.dirname(filePath);
+
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
 
   const tempPath = `${filePath}.tmp`;
+
   fs.writeFileSync(
     tempPath,
     JSON.stringify(value, null, 2),
     'utf8'
   );
+
   fs.renameSync(tempPath, filePath);
 }
 
@@ -157,7 +190,7 @@ function isClosedSignal(signal) {
 
 function calculateRMultiple(signal, exitPrice) {
   const entry = safeNumber(signal?.entryPrice);
-  const stop = safeNumber(signal?.stopLoss);
+  const stop = safeNumber(signal?.initialStopLoss ?? signal?.stopLoss);
   const exit = safeNumber(exitPrice);
 
   if (entry === null || stop === null || exit === null) {
@@ -165,9 +198,13 @@ function calculateRMultiple(signal, exitPrice) {
   }
 
   const initialRisk = Math.abs(entry - stop);
-  if (initialRisk <= 0) return null;
+
+  if (initialRisk <= 0) {
+    return null;
+  }
 
   const direction = isLongSignal(signal) ? 1 : -1;
+
   return ((exit - entry) * direction) / initialRisk;
 }
 
@@ -180,11 +217,16 @@ function calculateSpotGainPct(signal, exitPrice) {
   }
 
   const direction = isLongSignal(signal) ? 1 : -1;
+
   return ((exit - entry) * direction / entry) * 100;
 }
 
 function getSignalSetupKey(candidate) {
-  if (candidate.setupKey) return String(candidate.setupKey);
+  if (!candidate) return 'UNKNOWN::UNKNOWN';
+
+  if (candidate.setupKey) {
+    return String(candidate.setupKey);
+  }
 
   const reference =
     candidate.structuralReferenceId ??
@@ -193,11 +235,27 @@ function getSignalSetupKey(candidate) {
     'UNKNOWN';
 
   return [
-    candidate.symbol,
-    candidate.direction,
-    candidate.setupType ?? candidate.strategy ?? 'STRUCTURAL',
+    candidate.symbol ?? 'UNKNOWN',
+    candidate.direction ?? 'UNKNOWN',
+    candidate.setupType ??
+      candidate.strategy ??
+      'STRUCTURAL_SETUP',
     reference
   ].join('::');
+}
+
+function normalizePersianNumber(value) {
+  const number = safeNumber(value);
+
+  if (number === null) return 'نامشخص';
+
+  try {
+    return new Intl.NumberFormat('fa-IR', {
+      maximumFractionDigits: 4
+    }).format(number);
+  } catch {
+    return String(number);
+  }
 }
 
 export class SignalTracker {
@@ -263,7 +321,65 @@ export class SignalTracker {
         const parsed = JSON.parse(
           fs.readFileSync(SIGNALS_FILE, 'utf8')
         );
+
         this.signals = Array.isArray(parsed) ? parsed : [];
+
+        this.signals = this.signals.map(signal => {
+          const migrated = { ...signal };
+
+          if (migrated.status === 'HIT_TP') {
+            migrated.status = 'CLOSED_TP';
+            migrated.result = migrated.result ?? 'WIN';
+          } else if (migrated.status === 'HIT_SL') {
+            migrated.status = migrated.isRiskFree
+              ? 'CLOSED_BE'
+              : 'CLOSED_SL';
+
+            migrated.result =
+              migrated.result ??
+              (migrated.isRiskFree ? 'BREAKEVEN' : 'LOSS');
+          } else if (migrated.status === 'CLOSED_BE') {
+            migrated.result = migrated.result ?? 'BREAKEVEN';
+          }
+
+          migrated.events = Array.isArray(migrated.events)
+            ? migrated.events
+            : [];
+
+          migrated.setupKey =
+            migrated.setupKey ??
+            getSignalSetupKey(migrated);
+
+          migrated.setupType =
+            migrated.setupType ??
+            migrated.strategy ??
+            'STRUCTURAL_SETUP';
+
+          migrated.detectedAt =
+            migrated.detectedAt ??
+            migrated.createdAt ??
+            new Date().toISOString();
+
+          migrated.publishedAt =
+            migrated.publishedAt ??
+            migrated.createdAt ??
+            migrated.detectedAt;
+
+          migrated.enteredAt =
+            migrated.enteredAt ??
+            migrated.createdAt ??
+            migrated.publishedAt;
+
+          migrated.initialStopLoss =
+            migrated.initialStopLoss ??
+            migrated.stopLoss ??
+            null;
+
+          migrated.isRiskFree =
+            migrated.isRiskFree === true;
+
+          return migrated;
+        });
       }
 
       if (fs.existsSync(STATS_FILE)) {
@@ -303,15 +419,14 @@ export class SignalTracker {
   async fetchCurrentPrice(contract) {
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(
-        () => controller.abort(),
-        7000
-      );
+      const timeout = setTimeout(() => controller.abort(), 7000);
 
       const response = await fetch(
         `https://api.gateio.ws/api/v4/futures/usdt/tickers?contract=${encodeURIComponent(contract)}`,
         {
-          headers: { Accept: 'application/json' },
+          headers: {
+            Accept: 'application/json'
+          },
           signal: controller.signal
         }
       );
@@ -323,8 +438,12 @@ export class SignalTracker {
       const data = await response.json();
       const price = safeNumber(data?.[0]?.last);
 
-      return price !== null && price > 0 ? price : null;
-    } catch (error) {
+      if (price === null || price <= 0) {
+        return null;
+      }
+
+      return price;
+    } catch {
       return null;
     } finally {
       clearTimeout(timeout);
@@ -337,13 +456,22 @@ export class SignalTracker {
     }
 
     const normalizedEvent = {
-      timestamp: event.timestamp ?? new Date().toISOString(),
-      type: event.type ?? 'SIGNAL_EVENT',
-      title: event.title ?? 'رویداد معاملاتی',
-      description: event.description ?? ''
+      timestamp:
+        event?.timestamp ??
+        new Date().toISOString(),
+      type:
+        event?.type ??
+        'SIGNAL_EVENT',
+      title:
+        event?.title ??
+        'رویداد معاملاتی',
+      description:
+        event?.description ??
+        ''
     };
 
     signal.events.push(normalizedEvent);
+
     return normalizedEvent;
   }
 
@@ -355,16 +483,64 @@ export class SignalTracker {
       direction: signal.direction,
       status: signal.status,
       entryPrice: signal.entryPrice,
-      currentPrice: message.currentPrice ?? null,
+      currentPrice:
+        message?.currentPrice ??
+        null,
       stopLoss: signal.stopLoss,
       targetPrice: signal.targetPrice,
       createdAt: signal.createdAt,
       enteredAt: signal.enteredAt,
-      marketContext: signal.marketContext ?? null
+      marketContext:
+        signal.marketContext ??
+        null
     };
 
     this.statusMessages.push(payload);
+
     return payload;
+  }
+
+  createMarketContext(btcRegime) {
+    if (!btcRegime) {
+      return null;
+    }
+
+    const fuelDirection =
+      btcRegime.fuelDirection ??
+      btcRegime.fuel ??
+      btcRegime.marketMakerFuel ??
+      null;
+
+    const activeTrap =
+      btcRegime.activeTrap ??
+      btcRegime.commander?.activeTrap ??
+      null;
+
+    return {
+      timestamp: new Date().toISOString(),
+      regime:
+        btcRegime.regime ??
+        null,
+      trend:
+        btcRegime.trend ??
+        null,
+      price:
+        safeNumber(btcRegime.price),
+      change6h:
+        safeNumber(btcRegime.change6h),
+      safeForLong:
+        btcRegime.safeForLong ??
+        null,
+      safeForShort:
+        btcRegime.safeForShort ??
+        null,
+      fuelDirection,
+      activeTrap,
+      phase:
+        btcRegime.phase ??
+        btcRegime.commander?.phase ??
+        null
+    };
   }
 
   async updateLiveSignals(btcRegime = null) {
@@ -373,6 +549,7 @@ export class SignalTracker {
 
     for (const signal of active) {
       const currentPrice = await this.fetchCurrentPrice(signal.symbol);
+
       if (!currentPrice) continue;
 
       const isLong = isLongSignal(signal);
@@ -380,35 +557,53 @@ export class SignalTracker {
         signal.enteredAt ?? signal.createdAt
       );
 
-      signal.timeSinceIssued = formatPersianAge(signal.createdAt);
+      signal.timeSinceIssued = formatPersianAge(
+        signal.createdAt
+      );
+
       signal.timeInTrade = ageText;
-      signal.lastCheckedAt = new Date().toISOString();
+
+      signal.lastCheckedAt =
+        new Date().toISOString();
+
       signal.lastPrice = currentPrice;
 
       if (btcRegime) {
-        signal.currentMarketContext = this.createMarketContext(
-          btcRegime
-        );
+        signal.currentMarketContext =
+          this.createMarketContext(btcRegime);
       }
 
+      const targetPrice = safeNumber(
+        signal.targetPrice
+      );
+
+      const stopPrice = safeNumber(
+        signal.stopLoss
+      );
+
       const hitTp =
-        safeNumber(signal.targetPrice) !== null &&
-        (isLong
-          ? currentPrice >= Number(signal.targetPrice)
-          : currentPrice <= Number(signal.targetPrice));
+        targetPrice !== null &&
+        (
+          isLong
+            ? currentPrice >= targetPrice
+            : currentPrice <= targetPrice
+        );
 
       const hitSl =
-        safeNumber(signal.stopLoss) !== null &&
-        (isLong
-          ? currentPrice <= Number(signal.stopLoss)
-          : currentPrice >= Number(signal.stopLoss));
+        stopPrice !== null &&
+        (
+          isLong
+            ? currentPrice <= stopPrice
+            : currentPrice >= stopPrice
+        );
 
       if (hitTp) {
         this.closeSignal(signal, {
           status: 'CLOSED_TP',
           result: 'WIN',
           exitPrice: currentPrice,
-          title: '🎯 هدف ساختاری تک‌مرحله‌ای محقق شد',
+          title:
+            '🎯 هدف ساختاری تک‌مرحله‌ای محقق شد',
           description:
             `قیمت ${currentPrice} به هدف ${signal.targetPrice} رسید و موقعیت بسته شد.`
         });
@@ -416,7 +611,8 @@ export class SignalTracker {
         updates.push(
           this.createTrackerUpdate(signal, {
             type: 'CLOSED_TP',
-            title: '🎯 تارگت ساختاری با موفقیت محقق شد',
+            title:
+              '🎯 تارگت ساختاری با موفقیت محقق شد',
             description:
               `قیمت خروج: ${currentPrice} | مدت حضور: ${signal.finalAge}`,
             currentPrice
@@ -427,11 +623,16 @@ export class SignalTracker {
       }
 
       if (hitSl) {
-        const isRiskFree = signal.isRiskFree === true;
+        const isRiskFree =
+          signal.isRiskFree === true;
 
         this.closeSignal(signal, {
-          status: isRiskFree ? 'CLOSED_BE' : 'CLOSED_SL',
-          result: isRiskFree ? 'BREAKEVEN' : 'LOSS',
+          status: isRiskFree
+            ? 'CLOSED_BE'
+            : 'CLOSED_SL',
+          result: isRiskFree
+            ? 'BREAKEVEN'
+            : 'LOSS',
           exitPrice: currentPrice,
           title: isRiskFree
             ? '🛡 خروج بدون ضرر پس از فعال‌شدن حد ضرر'
@@ -460,8 +661,10 @@ export class SignalTracker {
         safeNumber(signal.breakEvenTrigger) !== null
       ) {
         const triggerReached = isLong
-          ? currentPrice >= Number(signal.breakEvenTrigger)
-          : currentPrice <= Number(signal.breakEvenTrigger);
+          ? currentPrice <= Number(signal.targetPrice) &&
+            currentPrice >= Number(signal.breakEvenTrigger)
+          : currentPrice >= Number(signal.targetPrice) &&
+            currentPrice <= Number(signal.breakEvenTrigger);
 
         if (triggerReached) {
           const previousStop = signal.stopLoss;
@@ -469,18 +672,21 @@ export class SignalTracker {
           signal.isRiskFree = true;
           signal.status = 'RISK_FREE';
           signal.stopLoss = signal.entryPrice;
-          signal.stopUpdatedAt = new Date().toISOString();
+          signal.stopUpdatedAt =
+            new Date().toISOString();
 
           this.addSignalEvent(signal, {
             type: 'STOP_MOVED',
-            title: '🛡 حد ضرر به نقطه ورود منتقل شد',
+            title:
+              '🛡 حد ضرر به نقطه ورود منتقل شد',
             description:
               `حد ضرر از ${previousStop} به ${signal.entryPrice} منتقل شد.`
           });
 
           this.queueStatusMessage(signal, {
             type: 'STOP_MOVED',
-            title: '🛡 معامله Risk-Free شد',
+            title:
+              '🛡 معامله Risk-Free شد',
             description:
               `حد ضرر به نقطه ورود ${signal.entryPrice} منتقل شد.`,
             currentPrice
@@ -489,7 +695,8 @@ export class SignalTracker {
           updates.push(
             this.createTrackerUpdate(signal, {
               type: 'RISK_FREE',
-              title: '🛡 معامله بدون ریسک شد',
+              title:
+                '🛡 معامله بدون ریسک شد',
               description:
                 `حد ضرر از ${previousStop} به ${signal.entryPrice} منتقل شد.`,
               currentPrice
@@ -505,51 +712,30 @@ export class SignalTracker {
     return updates;
   }
 
-  createMarketContext(btcRegime) {
-    if (!btcRegime) return null;
-
-    return {
-      timestamp: new Date().toISOString(),
-      regime: btcRegime.regime ?? null,
-      trend: btcRegime.trend ?? null,
-      price: safeNumber(btcRegime.price),
-      change6h: safeNumber(btcRegime.change6h),
-      safeForLong: btcRegime.safeForLong ?? null,
-      safeForShort: btcRegime.safeForShort ?? null,
-      fuelDirection:
-        btcRegime.fuelDirection ??
-        btcRegime.fuel ??
-        btcRegime.marketMakerFuel ??
-        null,
-      activeTrap:
-        btcRegime.activeTrap ??
-        btcRegime.commander?.activeTrap ??
-        null,
-      phase:
-        btcRegime.phase ??
-        btcRegime.commander?.phase ??
-        null
-    };
-  }
-
   registerSignals(candidates, btcRegime = null) {
-    if (!Array.isArray(candidates) || candidates.length === 0) {
+    if (
+      !Array.isArray(candidates) ||
+      candidates.length === 0
+    ) {
       return [];
     }
 
     const registered = [];
-    let skipped = 0;
 
     for (const candidate of candidates) {
-      if (!candidate?.symbol || !candidate?.direction) {
-        skipped++;
+      if (
+        !candidate?.symbol ||
+        !candidate?.direction
+      ) {
         continue;
       }
 
       const setupKey = getSignalSetupKey(candidate);
 
       const duplicate = this.signals.find(signal => {
-        if (!isActiveSignal(signal)) return false;
+        if (!isActiveSignal(signal)) {
+          return false;
+        }
 
         return (
           signal.symbol === candidate.symbol &&
@@ -562,7 +748,6 @@ export class SignalTracker {
       });
 
       if (duplicate) {
-        skipped++;
         continue;
       }
 
@@ -578,18 +763,33 @@ export class SignalTracker {
           candidate.setupType ??
           candidate.strategy ??
           'STRUCTURAL_SETUP',
-        detectedAt: candidate.detectedAt ?? now,
-        createdAt: candidate.createdAt ?? now,
+        detectedAt:
+          candidate.detectedAt ??
+          now,
+        createdAt:
+          candidate.createdAt ??
+          now,
         publishedAt: now,
-        enteredAt: candidate.enteredAt ?? now,
+        enteredAt:
+          candidate.enteredAt ??
+          now,
         closedAt: null,
         exitPrice: null,
-        timeSinceIssued: 'همین الان (تازه)',
-        timeInTrade: 'همین الان (تازه)',
+        timeSinceIssued:
+          'همین الان (تازه)',
+        timeInTrade:
+          'همین الان (تازه)',
         isRiskFree: false,
-        status: candidate.status ?? 'ACTIVE',
+        status:
+          candidate.status ??
+          'ACTIVE',
         result: null,
-        marketContext: this.createMarketContext(btcRegime),
+        initialStopLoss:
+          candidate.initialStopLoss ??
+          candidate.stopLoss ??
+          null,
+        marketContext:
+          this.createMarketContext(btcRegime),
         events: Array.isArray(candidate.events)
           ? [...candidate.events]
           : []
@@ -609,6 +809,7 @@ export class SignalTracker {
 
       this.signals.unshift(newSignal);
       registered.push(newSignal);
+
       this._stats.totalSignals++;
     }
 
@@ -625,6 +826,7 @@ export class SignalTracker {
     signal.result = closeData.result;
     signal.closedAt = timestamp;
     signal.exitPrice = closeData.exitPrice;
+
     signal.finalAge = formatPersianAge(
       signal.enteredAt ?? signal.createdAt
     );
@@ -633,25 +835,28 @@ export class SignalTracker {
       signal,
       closeData.exitPrice
     );
+
     signal.rMultiple = calculateRMultiple(
       signal,
       closeData.exitPrice
     );
 
-    const initialStop = safeNumber(signal.initialStopLoss);
     const plannedExit = safeNumber(
       closeData.status === 'CLOSED_TP'
         ? signal.targetPrice
         : signal.stopLoss
     );
-    const actualExit = safeNumber(closeData.exitPrice);
+
+    const actualExit = safeNumber(
+      closeData.exitPrice
+    );
 
     if (
-      initialStop !== null &&
       plannedExit !== null &&
       actualExit !== null
     ) {
-      signal.slippage = actualExit - plannedExit;
+      signal.slippage =
+        actualExit - plannedExit;
     }
 
     this.addSignalEvent(signal, {
@@ -673,7 +878,9 @@ export class SignalTracker {
     }
 
     if (signal.rMultiple !== null) {
-      this._stats.totalR += signal.rMultiple;
+      this._stats.totalR = Number(
+        (this._stats.totalR + signal.rMultiple).toFixed(4)
+      );
     }
 
     this.symbolStats.recordTrade(
@@ -704,69 +911,102 @@ export class SignalTracker {
       closedAt: signal.closedAt,
       finalAge: signal.finalAge,
       marketContext: signal.marketContext,
-      currentMarketContext: signal.currentMarketContext
+      currentMarketContext:
+        signal.currentMarketContext
     };
   }
 
   recalculateStats() {
-    const closed = this.signals.filter(isClosedSignal);
-    const wins = closed.filter(signal => signal.result === 'WIN');
-    const losses = closed.filter(signal => signal.result === 'LOSS');
+    const closed = this.signals.filter(
+      isClosedSignal
+    );
+
+    const wins = closed.filter(
+      signal => signal.result === 'WIN'
+    );
+
+    const losses = closed.filter(
+      signal => signal.result === 'LOSS'
+    );
+
     const breakeven = closed.filter(
       signal => signal.result === 'BREAKEVEN'
     );
 
     const totalFinished =
-      wins.length + losses.length + breakeven.length;
+      wins.length +
+      losses.length +
+      breakeven.length;
 
     this._stats.wins = wins.length;
     this._stats.losses = losses.length;
     this._stats.breakeven = breakeven.length;
-    this._stats.totalClosed = closed.length;
+
+    this._stats.totalClosed =
+      closed.length;
+
     this._stats.activeSignals =
-      this.signals.filter(isActiveSignal).length;
+      this.signals.filter(
+        isActiveSignal
+      ).length;
 
     this._stats.winRate =
       totalFinished > 0
         ? Number(
-            ((wins.length / totalFinished) * 100).toFixed(1)
+            (
+              (wins.length / totalFinished) *
+              100
+            ).toFixed(1)
           )
         : 0;
 
     const totalR = closed.reduce(
-      (sum, signal) => sum + (signal.rMultiple ?? 0),
+      (sum, signal) =>
+        sum + (signal.rMultiple ?? 0),
       0
     );
 
-    this._stats.totalR = Number(totalR.toFixed(4));
-    this._stats.totalPnL = Number(totalR.toFixed(4));
+    this._stats.totalR = Number(
+      totalR.toFixed(4)
+    );
+
+    this._stats.totalPnL =
+      this._stats.totalR;
 
     this._stats.expectancyR =
       totalFinished > 0
-        ? Number((totalR / totalFinished).toFixed(4))
+        ? Number(
+            (
+              totalR / totalFinished
+            ).toFixed(4)
+          )
         : 0;
 
-    this._stats.averageWinR = wins.length
-      ? Number(
-          (
-            wins.reduce(
-              (sum, signal) => sum + (signal.rMultiple ?? 0),
-              0
-            ) / wins.length
-          ).toFixed(4)
-        )
-      : 0;
+    this._stats.averageWinR =
+      wins.length > 0
+        ? Number(
+            (
+              wins.reduce(
+                (sum, signal) =>
+                  sum + (signal.rMultiple ?? 0),
+                0
+              ) / wins.length
+            ).toFixed(4)
+          )
+        : 0;
 
-    this._stats.averageLossR = losses.length
-      ? Number(
-          (
-            losses.reduce(
-              (sum, signal) => sum + (signal.rMultiple ?? 0),
-              0
-            ) / losses.length
-          ).toFixed(4)
-        )
-      : 0;
+    this._stats.averageLossR =
+      losses.length > 0
+        ? Number(
+            (
+              losses.reduce(
+                (sum, signal) =>
+                  sum + (signal.rMultiple ?? 0),
+                0
+              ) / losses.length
+            ).toFixed(4)
+          )
+        : 0;
   }
 
   consumeStatusMessages() {
@@ -777,55 +1017,64 @@ export class SignalTracker {
 
   async maybeGenerateDailyReport() {
     const todayKey = getLocalDateKey();
-    const existingIndex = this._stats.dailyReports.findIndex(
-      report => report.date === todayKey
+
+    const existingIndex =
+      this._stats.dailyReports.findIndex(
+        report => report.date === todayKey
+      );
+
+    const issued = this.signals.filter(signal => {
+      if (!signal.createdAt) return false;
+
+      return (
+        getLocalDateKey(
+          new Date(signal.createdAt)
+        ) === todayKey
+      );
+    });
+
+    const entered = this.signals.filter(signal => {
+      if (!signal.enteredAt) return false;
+
+      return (
+        getLocalDateKey(
+          new Date(signal.enteredAt)
+        ) === todayKey
+      );
+    });
+
+    const closed = this.signals.filter(signal => {
+      if (!signal.closedAt) return false;
+
+      return (
+        getLocalDateKey(
+          new Date(signal.closedAt)
+        ) === todayKey
+      );
+    });
+
+    const wins = closed.filter(
+      signal => signal.result === 'WIN'
     );
 
-    if (existingIndex !== -1) {
-      return this._stats.dailyReports[existingIndex];
-    }
-
-    const issued = this.signals.filter(
-      signal => getLocalDateKey(new Date(signal.createdAt)) === todayKey
+    const losses = closed.filter(
+      signal => signal.result === 'LOSS'
     );
 
-    const entered = this.signals.filter(
-      signal =>
-        signal.enteredAt &&
-        getLocalDateKey(new Date(signal.enteredAt)) === todayKey
-    );
-
-    const closed = this.signals.filter(
-      signal =>
-        signal.closedAt &&
-        getLocalDateKey(new Date(signal.closedAt)) === todayKey
-    );
-
-    const wins = closed.filter(signal => signal.result === 'WIN');
-    const losses = closed.filter(signal => signal.result === 'LOSS');
     const breakeven = closed.filter(
       signal => signal.result === 'BREAKEVEN'
     );
 
-    const totalR = closed.reduce(
-      (sum, signal) => sum + (signal.rMultiple ?? 0),
-      0
-    );
-
-    const grossProfitR = wins.reduce(
-      (sum, signal) => sum + Math.max(0, signal.rMultiple ?? 0),
-      0
-    );
-
-    const grossLossR = Math.abs(
-      losses.reduce(
-        (sum, signal) => sum + Math.min(0, signal.rMultiple ?? 0),
-        0
-      )
-    );
-
     const totalFinished =
-      wins.length + losses.length + breakeven.length;
+      wins.length +
+      losses.length +
+      breakeven.length;
+
+    const totalR = closed.reduce(
+      (sum, signal) =>
+        sum + (signal.rMultiple ?? 0),
+      0
+    );
 
     const report = {
       date: todayKey,
@@ -833,45 +1082,108 @@ export class SignalTracker {
       issued: issued.length,
       entered: entered.length,
       closed: closed.length,
-      active: this.signals.filter(isActiveSignal).length,
+      active:
+        this.signals.filter(
+          isActiveSignal
+        ).length,
       wins: wins.length,
       losses: losses.length,
       breakeven: breakeven.length,
       winRate:
         totalFinished > 0
           ? Number(
-              ((wins.length / totalFinished) * 100).toFixed(1)
+              (
+                (wins.length / totalFinished) *
+                100
+              ).toFixed(1)
             )
           : 0,
-      totalR: Number(totalR.toFixed(4)),
-      netPnlR: Number(totalR.toFixed(4)),
-      grossProfitR: Number(grossProfitR.toFixed(4)),
-      grossLossR: Number(grossLossR.toFixed(4)),
+      totalR: Number(
+        totalR.toFixed(4)
+      ),
+      netPnlR: Number(
+        totalR.toFixed(4)
+      ),
+      grossProfitR: Number(
+        wins
+          .reduce(
+            (sum, signal) =>
+              sum +
+              Math.max(
+                0,
+                signal.rMultiple ?? 0
+              ),
+            0
+          )
+          .toFixed(4)
+      ),
+      grossLossR: Number(
+        Math.abs(
+          losses
+            .reduce(
+              (sum, signal) =>
+                sum +
+                Math.min(
+                  0,
+                  signal.rMultiple ?? 0
+                ),
+              0
+            )
+        ).toFixed(4)
+      ),
       expectancyR:
         totalFinished > 0
-          ? Number((totalR / totalFinished).toFixed(4))
+          ? Number(
+              (
+                totalR / totalFinished
+              ).toFixed(4)
+            )
           : 0,
-      bestTrade: closed.length
-        ? closed.reduce((best, signal) => {
-            if (!best) return signal;
-            return (signal.rMultiple ?? 0) > (best.rMultiple ?? 0)
-              ? signal
-              : best;
-          }, null)?.id ?? null
-        : null,
-      worstTrade: closed.length
-        ? closed.reduce((worst, signal) => {
-            if (!worst) return signal;
-            return (signal.rMultiple ?? 0) < (worst.rMultiple ?? 0)
-              ? signal
-              : worst;
-          }, null)?.id ?? null
-        : null
+      bestTrade:
+        closed.length > 0
+          ? closed.reduce(
+              (best, signal) => {
+                if (!best) return signal;
+
+                return (
+                  (signal.rMultiple ?? 0) >
+                  (best.rMultiple ?? 0)
+                )
+                  ? signal
+                  : best;
+              },
+              null
+            )?.id ?? null
+          : null,
+      worstTrade:
+        closed.length > 0
+          ? closed.reduce(
+              (worst, signal) => {
+                if (!worst) return signal;
+
+                return (
+                  (signal.rMultiple ?? 0) <
+                  (worst.rMultiple ?? 0)
+                )
+                  ? signal
+                  : worst;
+              },
+              null
+            )?.id ?? null
+          : null
     };
 
-    this._stats.dailyReports.push(report);
-    this._stats.dailyReports.sort((a, b) =>
-      a.date.localeCompare(b.date)
+    if (existingIndex === -1) {
+      this._stats.dailyReports.push(report);
+    } else {
+      this._stats.dailyReports[
+        existingIndex
+      ] = report;
+    }
+
+    this._stats.dailyReports.sort(
+      (a, b) =>
+        a.date.localeCompare(b.date)
     );
 
     this.saveData();
@@ -882,33 +1194,60 @@ export class SignalTracker {
   getWebExport() {
     const enriched = this.signals.map(signal => ({
       ...signal,
-      timeSinceIssued: formatPersianAge(signal.createdAt),
-      timeInTrade: formatPersianAge(
-        signal.enteredAt ?? signal.createdAt
-      ),
-      createdAtPersian: formatPersianDateTime(signal.createdAt),
-      enteredAtPersian: formatPersianDateTime(signal.enteredAt),
-      closedAtPersian: formatPersianDateTime(signal.closedAt),
-      lastCheckedAtPersian: formatPersianDateTime(
-        signal.lastCheckedAt
-      )
+      timeSinceIssued:
+        formatPersianAge(
+          signal.createdAt
+        ),
+      timeInTrade:
+        formatPersianAge(
+          signal.enteredAt ??
+          signal.createdAt
+        ),
+      createdAtPersian:
+        formatPersianDateTime(
+          signal.createdAt
+        ),
+      enteredAtPersian:
+        formatPersianDateTime(
+          signal.enteredAt
+        ),
+      closedAtPersian:
+        formatPersianDateTime(
+          signal.closedAt
+        ),
+      lastCheckedAtPersian:
+        formatPersianDateTime(
+          signal.lastCheckedAt
+        )
     }));
 
-    const activeSignals = enriched.filter(isActiveSignal);
-    const history = enriched.filter(isClosedSignal);
+    const activeSignals =
+      enriched.filter(isActiveSignal);
+
+    const history =
+      enriched.filter(isClosedSignal);
 
     const totals = {
       active: activeSignals.length,
       closed: history.length,
-      wins: history.filter(signal => signal.result === 'WIN').length,
-      losses: history.filter(signal => signal.result === 'LOSS').length,
-      neutral: history.filter(
-        signal => signal.result === 'BREAKEVEN'
-      ).length,
+      wins:
+        history.filter(
+          signal => signal.result === 'WIN'
+        ).length,
+      losses:
+        history.filter(
+          signal => signal.result === 'LOSS'
+        ).length,
+      neutral:
+        history.filter(
+          signal =>
+            signal.result === 'BREAKEVEN'
+        ).length,
       totalPnL: this._stats.totalPnL,
       totalR: this._stats.totalR,
       winRate: this._stats.winRate,
-      expectancyR: this._stats.expectancyR
+      expectancyR:
+        this._stats.expectancyR
     };
 
     return {
@@ -916,13 +1255,30 @@ export class SignalTracker {
       activeSignals,
       history,
       totals,
-      stats: createDeepStatsProxy(this._stats),
-      performance: createDeepStatsProxy(this._stats),
-      state: createDeepStatsProxy(this._stats),
-      summary: createDeepStatsProxy(this._stats),
-      dailyReports: this._stats.dailyReports,
-      updatedAt: new Date().toISOString(),
-      updatedAtPersian: formatPersianDateTime(new Date())
+      stats:
+        createDeepStatsProxy(
+          this._stats
+        ),
+      performance:
+        createDeepStatsProxy(
+          this._stats
+        ),
+      state:
+        createDeepStatsProxy(
+          this._stats
+        ),
+      summary:
+        createDeepStatsProxy(
+          this._stats
+        ),
+      dailyReports:
+        this._stats.dailyReports,
+      updatedAt:
+        new Date().toISOString(),
+      updatedAtPersian:
+        formatPersianDateTime(
+          new Date()
+        )
     };
   }
 
@@ -930,14 +1286,27 @@ export class SignalTracker {
     this.saveData();
 
     return {
-      stats: createDeepStatsProxy(this._stats),
-      performance: createDeepStatsProxy(this._stats),
-      state: createDeepStatsProxy(this._stats),
-      summary: createDeepStatsProxy(this._stats),
+      stats:
+        createDeepStatsProxy(
+          this._stats
+        ),
+      performance:
+        createDeepStatsProxy(
+          this._stats
+        ),
+      state:
+        createDeepStatsProxy(
+          this._stats
+        ),
+      summary:
+        createDeepStatsProxy(
+          this._stats
+        ),
       signals: this.signals,
       wins: this._stats.wins,
       losses: this._stats.losses,
-      breakeven: this._stats.breakeven,
+      breakeven:
+        this._stats.breakeven,
       winRate: this._stats.winRate,
       totalR: this._stats.totalR
     };
