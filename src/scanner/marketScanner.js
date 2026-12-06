@@ -2,12 +2,8 @@
  * src/scanner/marketScanner.js
  *
  * Gate futures structural scanner
- *
  * Main execution timeframe: 15m
  * Context timeframes: 1h and 4h
- *
- * Numeric thresholds are derived from each symbol's own candles,
- * volatility, structure and current range.
  */
 
 import {
@@ -18,6 +14,7 @@ import {
 const REQUEST_TIMEOUT_MS = 7000;
 const CONCURRENT_WORKERS = 6;
 const MIN_24H_VOLUME_USD = 800000;
+const ENGINE_VERSION = 'STRUCTURAL_V3';
 
 const EXCLUDED_PREFIXES = [
   'USDC_',
@@ -55,10 +52,7 @@ function createSmartFuel(value = 'BALANCED') {
 
   return new Proxy(target, {
     get(obj, prop) {
-      if (prop in obj) {
-        return obj[prop];
-      }
-
+      if (prop in obj) return obj[prop];
       return value;
     }
   });
@@ -70,9 +64,7 @@ function safeNumber(value, fallback = null) {
 }
 
 function average(values) {
-  if (!values.length) {
-    return 0;
-  }
+  if (!values.length) return 0;
 
   return values.reduce(
     (sum, value) => sum + value,
@@ -81,21 +73,16 @@ function average(values) {
 }
 
 function median(values) {
-  if (!values.length) {
-    return 0;
-  }
+  if (!values.length) return 0;
 
   const sorted = [...values].sort(
-    (first, second) => first - second
+    (a, b) => a - b
   );
 
   const middle = Math.floor(sorted.length / 2);
 
   if (sorted.length % 2 === 0) {
-    return (
-      sorted[middle - 1] +
-      sorted[middle]
-    ) / 2;
+    return (sorted[middle - 1] + sorted[middle]) / 2;
   }
 
   return sorted[middle];
@@ -109,35 +96,22 @@ function clamp(value, minimum, maximum) {
 }
 
 function normalizeScore(value) {
-  const numericValue = safeNumber(value, 0);
-
   return Number(
-    clamp(numericValue, 0, 100).toFixed(2)
+    clamp(safeNumber(value, 0), 0, 100).toFixed(2)
   );
 }
 
 function roundPrice(value) {
-  const numericValue = safeNumber(value);
+  const number = safeNumber(value);
+  if (number === null) return null;
 
-  if (numericValue === null) {
-    return null;
-  }
+  const magnitude = Math.abs(number);
 
-  const magnitude = Math.abs(numericValue);
+  if (magnitude >= 1000) return Number(number.toFixed(2));
+  if (magnitude >= 1) return Number(number.toFixed(4));
+  if (magnitude >= 0.01) return Number(number.toFixed(6));
 
-  if (magnitude >= 1000) {
-    return Number(numericValue.toFixed(2));
-  }
-
-  if (magnitude >= 1) {
-    return Number(numericValue.toFixed(4));
-  }
-
-  if (magnitude >= 0.01) {
-    return Number(numericValue.toFixed(6));
-  }
-
-  return Number(numericValue.toFixed(8));
+  return Number(number.toFixed(8));
 }
 
 function getDirectionalReturn(candles, count = 1) {
@@ -148,17 +122,10 @@ function getDirectionalReturn(candles, count = 1) {
     return 0;
   }
 
-  const current =
-    candles[candles.length - 1];
+  const current = candles[candles.length - 1];
+  const previous = candles[candles.length - 1 - count];
 
-  const previous =
-    candles[candles.length - 1 - count];
-
-  if (
-    !current ||
-    !previous ||
-    !previous.close
-  ) {
+  if (!current || !previous || !previous.close) {
     return 0;
   }
 
@@ -174,31 +141,22 @@ function getAdaptiveAtr(candles) {
     candles.length < 3
   ) {
     const close =
-      candles?.[candles.length - 1]
-        ?.close ?? 1;
+      candles?.[candles.length - 1]?.close ?? 1;
 
     return close * 0.008;
   }
 
   const trueRanges = [];
 
-  for (
-    let index = 1;
-    index < candles.length;
-    index++
-  ) {
+  for (let index = 1; index < candles.length; index++) {
     const current = candles[index];
     const previous = candles[index - 1];
 
     trueRanges.push(
       Math.max(
         current.high - current.low,
-        Math.abs(
-          current.high - previous.close
-        ),
-        Math.abs(
-          current.low - previous.close
-        )
+        Math.abs(current.high - previous.close),
+        Math.abs(current.low - previous.close)
       )
     );
   }
@@ -210,15 +168,10 @@ function getAdaptiveAtr(candles) {
   const baseAtr = average(recent);
 
   const medianRange = median(
-    recent.map(
-      candle => candle.high - candle.low
-    )
+    recent.map(candle => candle.high - candle.low)
   );
 
-  return Math.max(
-    baseAtr,
-    medianRange * 0.35
-  );
+  return Math.max(baseAtr, medianRange * 0.35);
 }
 
 function getAdaptiveVolatility(candles) {
@@ -235,23 +188,16 @@ function getAdaptiveVolatility(candles) {
 
   const returns = [];
 
-  for (
-    let index = 1;
-    index < candles.length;
-    index++
-  ) {
+  for (let index = 1; index < candles.length; index++) {
     const previous = candles[index - 1];
     const current = candles[index];
 
-    if (!previous.close) {
-      continue;
-    }
+    if (!previous.close) continue;
 
     returns.push(
       Math.abs(
-        (
-          current.close - previous.close
-        ) / previous.close
+        (current.close - previous.close) /
+        previous.close
       )
     );
   }
@@ -259,11 +205,9 @@ function getAdaptiveVolatility(candles) {
   const recent = returns.slice(-48);
   const typical = average(recent);
 
-  const deviations = recent.map(
-    value => Math.abs(value - typical)
+  const dispersion = average(
+    recent.map(value => Math.abs(value - typical))
   );
-
-  const dispersion = average(deviations);
 
   return {
     typical,
@@ -290,27 +234,13 @@ function detectPivots(candles, lookback = 2) {
       offset <= lookback;
       offset++
     ) {
-      const previous =
-        candles[index - offset];
+      const previous = candles[index - offset];
+      const next = candles[index + offset];
 
-      const next =
-        candles[index + offset];
-
-      if (previous.high >= candle.high) {
-        isHigh = false;
-      }
-
-      if (previous.low <= candle.low) {
-        isLow = false;
-      }
-
-      if (next.high >= candle.high) {
-        isHigh = false;
-      }
-
-      if (next.low <= candle.low) {
-        isLow = false;
-      }
+      if (previous.high >= candle.high) isHigh = false;
+      if (previous.low <= candle.low) isLow = false;
+      if (next.high >= candle.high) isHigh = false;
+      if (next.low <= candle.low) isLow = false;
     }
 
     if (isHigh) {
@@ -336,13 +266,10 @@ function detectPivots(candles, lookback = 2) {
 }
 
 function mergeZones(zones) {
-  if (!zones.length) {
-    return [];
-  }
+  if (!zones.length) return [];
 
   const sorted = [...zones].sort(
-    (first, second) =>
-      first.center - second.center
+    (a, b) => a.center - b.center
   );
 
   const merged = [];
@@ -384,9 +311,7 @@ function mergeZones(zones) {
       previous.touches += zone.touches;
       previous.reactions += zone.reactions;
       previous.breakAttempts += zone.breakAttempts;
-
-      previous.lastInteractionAt =
-        zone.lastInteractionAt;
+      previous.lastInteractionAt = zone.lastInteractionAt;
     } else {
       merged.push({ ...zone });
     }
@@ -409,19 +334,10 @@ function buildStructuralZones(candles) {
   const atr = getAdaptiveAtr(candles);
   const pivots = detectPivots(candles);
 
-  const highs = pivots.filter(
-    pivot => pivot.type === 'HIGH'
-  );
-
-  const lows = pivots.filter(
-    pivot => pivot.type === 'LOW'
-  );
-
-  const supplyCandidates = [];
-  const demandCandidates = [];
-
-  for (const pivot of highs.slice(-18)) {
-    supplyCandidates.push({
+  const supplyCandidates = pivots
+    .filter(pivot => pivot.type === 'HIGH')
+    .slice(-18)
+    .map(pivot => ({
       lower: pivot.price - atr * 0.45,
       upper: pivot.price + atr * 0.45,
       center: pivot.price,
@@ -430,11 +346,12 @@ function buildStructuralZones(candles) {
       breakAttempts: 0,
       lastInteractionAt: pivot.time,
       source: 'PIVOT_HIGH'
-    });
-  }
+    }));
 
-  for (const pivot of lows.slice(-18)) {
-    demandCandidates.push({
+  const demandCandidates = pivots
+    .filter(pivot => pivot.type === 'LOW')
+    .slice(-18)
+    .map(pivot => ({
       lower: pivot.price - atr * 0.45,
       upper: pivot.price + atr * 0.45,
       center: pivot.price,
@@ -443,21 +360,18 @@ function buildStructuralZones(candles) {
       breakAttempts: 0,
       lastInteractionAt: pivot.time,
       source: 'PIVOT_LOW'
-    });
-  }
+    }));
 
   const supply = mergeZones(supplyCandidates);
   const demand = mergeZones(demandCandidates);
 
-  const scoreZoneInteractions = (zone, type) => {
+  const scoreInteractions = (zone, type) => {
     for (const candle of candles) {
       const touched =
         candle.high >= zone.lower &&
         candle.low <= zone.upper;
 
-      if (!touched) {
-        continue;
-      }
+      if (!touched) continue;
 
       zone.touches++;
 
@@ -466,32 +380,22 @@ function buildStructuralZones(candles) {
           ? candle.close < zone.lower
           : candle.close > zone.upper;
 
-      if (rejected) {
-        zone.reactions++;
-      }
-
       const broken =
         type === 'SUPPLY'
           ? candle.close > zone.upper
           : candle.close < zone.lower;
 
-      if (broken) {
-        zone.breakAttempts++;
-      }
+      if (rejected) zone.reactions++;
+      if (broken) zone.breakAttempts++;
     }
 
     return zone;
-  }
+  };
 
-  supply.forEach(zone => {
-    scoreZoneInteractions(zone, 'SUPPLY');
-  });
+  supply.forEach(zone => scoreInteractions(zone, 'SUPPLY'));
+  demand.forEach(zone => scoreInteractions(zone, 'DEMAND'));
 
-  demand.forEach(zone => {
-    scoreZoneInteractions(zone, 'DEMAND');
-  });
-
-  const scoreZone = zone => {
+  const zoneScore = zone => {
     const reactionStrength =
       zone.touches > 0
         ? zone.reactions / zone.touches
@@ -511,13 +415,11 @@ function buildStructuralZones(candles) {
   };
 
   demand.sort(
-    (first, second) =>
-      scoreZone(second) - scoreZone(first)
+    (a, b) => zoneScore(b) - zoneScore(a)
   );
 
   supply.sort(
-    (first, second) =>
-      scoreZone(second) - scoreZone(first)
+    (a, b) => zoneScore(b) - zoneScore(a)
   );
 
   return {
@@ -541,24 +443,14 @@ function detectStructureDirection(candles) {
 
   const atr = getAdaptiveAtr(candles);
 
-  const highs = candles.map(
-    candle => candle.high
-  );
-
-  const lows = candles.map(
-    candle => candle.low
-  );
+  const highs = candles.map(candle => candle.high);
+  const lows = candles.map(candle => candle.low);
 
   const currentClose =
     candles[candles.length - 1].close;
 
-  const recentHigh = Math.max(
-    ...highs.slice(-24)
-  );
-
-  const recentLow = Math.min(
-    ...lows.slice(-24)
-  );
+  const recentHigh = Math.max(...highs.slice(-24));
+  const recentLow = Math.min(...lows.slice(-24));
 
   const range = Math.max(
     recentHigh - recentLow,
@@ -568,11 +460,8 @@ function detectStructureDirection(candles) {
   const location =
     (currentClose - recentLow) / range;
 
-  const shortReturn =
-    getDirectionalReturn(candles, 4);
-
-  const mediumReturn =
-    getDirectionalReturn(candles, 16);
+  const shortReturn = getDirectionalReturn(candles, 4);
+  const mediumReturn = getDirectionalReturn(candles, 16);
 
   const bullish =
     shortReturn > 0 &&
@@ -587,7 +476,6 @@ function detectStructureDirection(candles) {
 
   if (bullish) {
     direction = 'BULLISH';
-
     strength = Math.min(
       1,
       Math.abs(shortReturn) * 18 +
@@ -595,7 +483,6 @@ function detectStructureDirection(candles) {
     );
   } else if (bearish) {
     direction = 'BEARISH';
-
     strength = Math.min(
       1,
       Math.abs(shortReturn) * 18 +
@@ -603,26 +490,18 @@ function detectStructureDirection(candles) {
     );
   } else {
     strength =
-      1 -
-      Math.abs(location - 0.5) * 2;
+      1 - Math.abs(location - 0.5) * 2;
   }
 
-  const safeStrength = safeNumber(
-    strength,
-    0
-  );
+  const safeStrength = safeNumber(strength, 0);
 
   return {
     direction,
-    strength: Number(
-      safeStrength.toFixed(3)
-    ),
+    strength: Number(safeStrength.toFixed(3)),
     location: Number(
       safeNumber(location, 0.5).toFixed(3)
     ),
-    score: normalizeScore(
-      safeStrength * 100
-    )
+    score: normalizeScore(safeStrength * 100)
   };
 }
 
@@ -664,27 +543,22 @@ function detectCompression(candles) {
 
   const compressionRatio =
     recentAverage /
-    Math.max(
-      previousAverage,
-      Number.EPSILON
-    );
+    Math.max(previousAverage, Number.EPSILON);
 
   const compressed = compressionRatio < 0.82;
   const expansion = compressionRatio > 1.08;
 
-  const score = normalizeScore(
-    compressed
-      ? (1 - compressionRatio) * 100
-      : Math.max(
-          0,
-          (compressionRatio - 0.82) * 100
-        )
-  );
-
   return {
     compressed,
     expansion,
-    score,
+    score: normalizeScore(
+      compressed
+        ? (1 - compressionRatio) * 100
+        : Math.max(
+            0,
+            (compressionRatio - 0.82) * 100
+          )
+    ),
     compressionRatio: Number(
       compressionRatio.toFixed(3)
     )
@@ -707,16 +581,10 @@ function calculateRelativeStrength(
     const [name, count] of Object.entries(periods)
   ) {
     const altReturn =
-      getDirectionalReturn(
-        altCandles,
-        count
-      );
+      getDirectionalReturn(altCandles, count);
 
     const btcReturn =
-      getDirectionalReturn(
-        btcCandles,
-        count
-      );
+      getDirectionalReturn(btcCandles, count);
 
     result[name] = {
       altReturn,
@@ -736,13 +604,9 @@ function calculateRelativeStrength(
 
   let label = 'NEUTRAL';
 
-  if (score >= 70) {
-    label = 'STRONG';
-  } else if (score >= 58) {
-    label = 'MODERATE';
-  } else if (score <= 30) {
-    label = 'WEAK';
-  }
+  if (score >= 70) label = 'STRONG';
+  else if (score >= 58) label = 'MODERATE';
+  else if (score <= 30) label = 'WEAK';
 
   return {
     score,
@@ -752,11 +616,7 @@ function calculateRelativeStrength(
   };
 }
 
-function getDistanceInAtr(
-  price,
-  level,
-  atr
-) {
+function getDistanceInAtr(price, level, atr) {
   if (
     !Number.isFinite(price) ||
     !Number.isFinite(level) ||
@@ -769,11 +629,7 @@ function getDistanceInAtr(
   return Math.abs(price - level) / atr;
 }
 
-function findNearestZone(
-  zones,
-  price,
-  atr
-) {
+function findNearestZone(zones, price, atr) {
   const candidates = zones
     .map(zone => ({
       ...zone,
@@ -785,21 +641,14 @@ function findNearestZone(
     }))
     .filter(zone => Number.isFinite(zone.distance))
     .sort(
-      (first, second) =>
-        first.distance - second.distance
+      (a, b) => a.distance - b.distance
     );
 
   return candidates[0] ?? null;
 }
 
-function scoreZoneProximity(
-  zone,
-  price,
-  atr
-) {
-  if (!zone) {
-    return 0;
-  }
+function scoreZoneProximity(zone, price, atr) {
+  if (!zone) return 0;
 
   const distance = getDistanceInAtr(
     price,
@@ -807,13 +656,11 @@ function scoreZoneProximity(
     atr
   );
 
-  if (!Number.isFinite(distance)) {
-    return 0;
-  }
+  if (!Number.isFinite(distance)) return 0;
 
   const adaptiveReach = Math.max(
-    1.2,
-    zone.width / Math.max(atr, 1e-9) + 0.6
+    1.8,
+    zone.width / Math.max(atr, 1e-9) + 1
   );
 
   const proximity = clamp(
@@ -878,10 +725,7 @@ function detectRejection(
 
   for (const candle of recent) {
     const range = candle.high - candle.low;
-
-    if (range <= 0) {
-      continue;
-    }
+    if (range <= 0) continue;
 
     const lowerWick =
       Math.min(candle.open, candle.close) -
@@ -917,29 +761,12 @@ function detectRejection(
 
     let score = 0;
 
-    if (swept) {
-      score += 25;
-    }
+    if (swept) score += 25;
+    if (closedInside) score += 25;
+    if (directionalBody) score += 20;
 
-    if (closedInside) {
-      score += 25;
-    }
-
-    if (directionalBody) {
-      score += 20;
-    }
-
-    score += clamp(
-      wickRatio * 30,
-      0,
-      30
-    );
-
-    score += clamp(
-      (body / range) * 20,
-      0,
-      20
-    );
+    score += clamp(wickRatio * 30, 0, 30);
+    score += clamp((body / range) * 20, 0, 20);
 
     if (score > bestScore) {
       bestScore = score;
@@ -948,7 +775,7 @@ function detectRejection(
   }
 
   return {
-    detected: bestScore >= 48,
+    detected: bestScore >= 35,
     score: normalizeScore(bestScore),
     candle: best
   };
@@ -966,12 +793,8 @@ function detectEarlyStart(
     };
   }
 
-  const current =
-    candles[candles.length - 1];
-
-  const previous =
-    candles[candles.length - 2];
-
+  const current = candles[candles.length - 1];
+  const previous = candles[candles.length - 2];
   const atr = getAdaptiveAtr(candles);
 
   const body = Math.abs(
@@ -1003,23 +826,12 @@ function detectEarlyStart(
 
   let score = 0;
 
-  if (directional) {
-    score += 25;
-  }
+  if (directional) score += 25;
+  if (followThrough) score += 20;
 
-  if (followThrough) {
-    score += 20;
-  }
+  score += clamp(bodyRatio * 35, 0, 35);
 
-  score += clamp(
-    bodyRatio * 35,
-    0,
-    35
-  );
-
-  if (distance < 0.8) {
-    score += 20;
-  }
+  if (distance < 0.8) score += 20;
 
   const volumeAverage = average(
     candles
@@ -1032,14 +844,11 @@ function detectEarlyStart(
       ? current.volume / volumeAverage
       : 1;
 
-  if (volumeRatio > 1.15) {
-    score += 15;
-  } else if (volumeRatio > 0.85) {
-    score += 8;
-  }
+  if (volumeRatio > 1.15) score += 15;
+  else if (volumeRatio > 0.85) score += 8;
 
   return {
-    detected: score >= 45,
+    detected: score >= 30,
     score: normalizeScore(score),
     volumeRatio: Number(
       volumeRatio.toFixed(3)
@@ -1110,19 +919,19 @@ function buildAdaptiveMinimumRr(
     detectCompression(candles);
 
   const structuralNoise =
-    volatility.dispersion * 22;
+    volatility.dispersion * 12;
 
   const expansionPenalty =
     compression.expansion
-      ? 0.35
+      ? 0.2
       : 0;
 
   const minimumRr = clamp(
-    0.85 +
+    0.65 +
     structuralNoise +
     expansionPenalty,
-    0.85,
-    2.4
+    0.65,
+    1.8
   );
 
   return {
@@ -1135,26 +944,14 @@ function buildAdaptiveMinimumRr(
   };
 }
 
-function calculateRMultiple(
-  entry,
-  stop,
-  target
-) {
+function calculateRMultiple(entry, stop, target) {
   const risk = Math.abs(entry - stop);
+  if (risk <= 0) return 0;
 
-  if (risk <= 0) {
-    return 0;
-  }
-
-  const reward = Math.abs(target - entry);
-
-  return reward / risk;
+  return Math.abs(target - entry) / risk;
 }
 
-function getMarketPhase(
-  structure,
-  compression
-) {
+function getMarketPhase(structure, compression) {
   if (
     structure.direction === 'BULLISH' &&
     compression.compressed
@@ -1180,9 +977,49 @@ function getMarketPhase(
   return 'RANGING';
 }
 
+function isStrongRelativeStrength(
+  relativeStrength,
+  direction
+) {
+  if (direction === 'LONG') {
+    return relativeStrength.score >= 52;
+  }
+
+  return relativeStrength.score <= 48;
+}
+
+function isOpposingBtcStrong(
+  btcRegime,
+  direction,
+  structure1h,
+  structure4h
+) {
+  const btcTrend =
+    btcRegime?.trend ?? 'NEUTRAL';
+
+  if (direction === 'LONG') {
+    return (
+      btcTrend === 'BEARISH' &&
+      (
+        structure1h.direction === 'BULLISH' ||
+        structure4h.direction === 'BULLISH'
+      )
+    );
+  }
+
+  return (
+    btcTrend === 'BULLISH' &&
+    (
+      structure1h.direction === 'BEARISH' ||
+      structure4h.direction === 'BEARISH'
+    )
+  );
+    }
+
 export class MarketScanner {
   constructor() {
     this.minVolumeUsd = MIN_24H_VOLUME_USD;
+    this.diagnostics = [];
   }
 
   async safeFetch(url) {
@@ -1264,10 +1101,7 @@ export class MarketScanner {
       );
   }
 
-  calculateAtr(
-    candles,
-    period = 14
-  ) {
+  calculateAtr(candles, period = 14) {
     if (
       !Array.isArray(candles) ||
       candles.length < period + 1
@@ -1329,8 +1163,12 @@ export class MarketScanner {
             return false;
           }
 
-          for (const prefix of EXCLUDED_PREFIXES) {
-            if (contract.startsWith(prefix)) {
+          for (
+            const prefix of EXCLUDED_PREFIXES
+          ) {
+            if (
+              contract.startsWith(prefix)
+            ) {
               return false;
             }
           }
@@ -1348,12 +1186,16 @@ export class MarketScanner {
             0
           );
 
-          return volumeUsd >= this.minVolumeUsd;
+          return (
+            volumeUsd >= this.minVolumeUsd
+          );
         })
         .map(ticker => ({
           contract: ticker.contract,
           symbol: ticker.contract,
-          lastPrice: Number(ticker.last ?? 0),
+          lastPrice: Number(
+            ticker.last ?? 0
+          ),
           change24h: Number(
             ticker.change_percentage ?? 0
           ),
@@ -1504,8 +1346,10 @@ export class MarketScanner {
           safeForLong: null,
           safeForShort: null,
           activeTrap: 'NO_ACTIVE_TRAP',
-          marketMakerFuel: createSmartFuel('UNKNOWN'),
-          fuel: createSmartFuel('UNKNOWN')
+          marketMakerFuel:
+            createSmartFuel('UNKNOWN'),
+          fuel:
+            createSmartFuel('UNKNOWN')
         });
       }
 
@@ -1513,7 +1357,9 @@ export class MarketScanner {
         candles[candles.length - 1];
 
       const past6h =
-        candles[Math.max(0, candles.length - 24)];
+        candles[
+          Math.max(0, candles.length - 24)
+        ];
 
       const diff6h =
         past6h.close > 0
@@ -1526,7 +1372,8 @@ export class MarketScanner {
       const analysis =
         this.analyzeBtcStructure(candles);
 
-      const trend = analysis.structure.direction;
+      const trend =
+        analysis.structure.direction;
 
       const regime =
         trend === 'BULLISH'
@@ -1555,21 +1402,35 @@ export class MarketScanner {
         regime,
         trend,
         price: latest.close,
-        change6h: Number(diff6h.toFixed(4)),
-        change24h: Number(diff6h.toFixed(4)),
-        diffPct: Number(diff6h.toFixed(4)),
-        safeForLong: analysis.safeForLong,
-        safeForShort: analysis.safeForShort,
-        isLongSafe: analysis.safeForLong,
-        isShortSafe: analysis.safeForShort,
+        change6h: Number(
+          diff6h.toFixed(4)
+        ),
+        change24h: Number(
+          diff6h.toFixed(4)
+        ),
+        diffPct: Number(
+          diff6h.toFixed(4)
+        ),
+        safeForLong:
+          analysis.safeForLong,
+        safeForShort:
+          analysis.safeForShort,
+        isLongSafe:
+          analysis.safeForLong,
+        isShortSafe:
+          analysis.safeForShort,
         phase: getMarketPhase(
           analysis.structure,
           analysis.compression
         ),
-        structure: analysis.structure,
-        compression: analysis.compression,
-        activeTrap: 'NO_ACTIVE_TRAP',
-        marketMakerFuel: smartFuel,
+        structure:
+          analysis.structure,
+        compression:
+          analysis.compression,
+        activeTrap:
+          'NO_ACTIVE_TRAP',
+        marketMakerFuel:
+          smartFuel,
         fuel: smartFuel
       });
     } catch {
@@ -1580,9 +1441,12 @@ export class MarketScanner {
         change6h: 0,
         safeForLong: null,
         safeForShort: null,
-        activeTrap: 'NO_ACTIVE_TRAP',
-        marketMakerFuel: createSmartFuel('UNKNOWN'),
-        fuel: createSmartFuel('UNKNOWN')
+        activeTrap:
+          'NO_ACTIVE_TRAP',
+        marketMakerFuel:
+          createSmartFuel('UNKNOWN'),
+        fuel:
+          createSmartFuel('UNKNOWN')
       });
     }
   }
@@ -1600,8 +1464,12 @@ export class MarketScanner {
       return null;
     }
 
-    const candles1h = context.candles1h ?? [];
-    const candles4h = context.candles4h ?? [];
+    const candles1h =
+      context.candles1h ?? [];
+
+    const candles4h =
+      context.candles4h ?? [];
+
     const btcCandles15m =
       context.btcCandles15m ?? [];
 
@@ -1692,54 +1560,96 @@ export class MarketScanner {
     const btcTrend =
       btcRegime?.trend ?? 'NEUTRAL';
 
-    const btcDirectionalConflict =
-      (
-        btcTrend === 'BEARISH' &&
-        structure1h.direction === 'BULLISH'
-      ) ||
-      (
-        btcTrend === 'BULLISH' &&
-        structure1h.direction === 'BEARISH'
-      );
-
     const btcAllowsLong =
       btcRegime?.safeForLong !== false;
 
     const btcAllowsShort =
       btcRegime?.safeForShort !== false;
 
-    const relativeSupportsLong =
-      relativeStrength.score >= 55;
-
-    const relativeSupportsShort =
-      relativeStrength.score <= 45;
-
     const evaluateLong = () => {
+      const rejectionReason =
+        !longRejection.detected
+          ? 'rejection_not_detected'
+          : null;
+
+      const startReason =
+        !longStart.detected
+          ? 'early_start_not_detected'
+          : null;
+
+      const btcConflict =
+        isOpposingBtcStrong(
+          btcRegime,
+          'LONG',
+          structure1h,
+          structure4h
+        );
+
       if (!demandZone) {
-        return null;
+        return {
+          rejected: true,
+          reason: 'no_demand_zone'
+        };
       }
 
-      if (!btcAllowsLong) {
-        if (
-          !btcDirectionalConflict ||
-          !relativeSupportsLong
-        ) {
-          return null;
-        }
+      if (
+        !btcAllowsLong &&
+        !btcConflict
+      ) {
+        return {
+          rejected: true,
+          reason: 'btc_not_allowing_long'
+        };
+      }
+
+      if (
+        btcConflict &&
+        !isStrongRelativeStrength(
+          relativeStrength,
+          'LONG'
+        )
+      ) {
+        return {
+          rejected: true,
+          reason:
+            'btc_conflict_without_relative_strength'
+        };
       }
 
       if (
         structure1h.direction === 'BEARISH' &&
         structure4h.direction === 'BEARISH'
       ) {
-        return null;
+        return {
+          rejected: true,
+          reason:
+            'higher_timeframes_bearish'
+        };
+      }
+
+      if (rejectionReason) {
+        return {
+          rejected: true,
+          reason: rejectionReason
+        };
+      }
+
+      if (startReason) {
+        return {
+          rejected: true,
+          reason: startReason
+        };
       }
 
       if (
-        !longRejection.detected ||
-        !longStart.detected
+        longProximity < 25 &&
+        longRejection.score < 55
       ) {
-        return null;
+        return {
+          rejected: true,
+          reason:
+            'insufficient_proximity_and_rejection'
+        };
       }
 
       const stopPrice =
@@ -1762,7 +1672,10 @@ export class MarketScanner {
         );
 
       if (!target) {
-        return null;
+        return {
+          rejected: true,
+          reason: 'no_forward_target'
+        };
       }
 
       const rr =
@@ -1780,7 +1693,14 @@ export class MarketScanner {
         );
 
       if (rr < minimumRr.value) {
-        return null;
+        return {
+          rejected: true,
+          reason:
+            'rr_below_adaptive_minimum',
+          rr,
+          minimumRr:
+            minimumRr.value
+        };
       }
 
       const higherTimeframeBonus =
@@ -1797,7 +1717,7 @@ export class MarketScanner {
 
       const conflictPenalty =
         !btcAllowsLong
-          ? 18
+          ? 12
           : 0;
 
       const purityScore =
@@ -1849,114 +1769,190 @@ export class MarketScanner {
           : 0;
 
       return {
-        id: `${contract}_LONG_${Date.now()}`,
-        setupKey,
-        setupType,
-        structuralReferenceId,
-        symbol: contract,
-        contract,
-        direction: 'LONG',
-        purityScore,
-        confidenceScore: purityScore,
-        entryPrice: roundPrice(currentPrice),
-        entryMin: roundPrice(
-          Math.min(currentPrice, demandZone.upper)
-        ),
-        entryMax: roundPrice(
-          Math.max(currentPrice, demandZone.upper)
-        ),
-        entryZone: [
-          roundPrice(demandZone.lower),
-          roundPrice(demandZone.upper)
-        ],
-        structuralStop: initialStopLoss,
-        stopLoss: initialStopLoss,
-        initialStopLoss,
-        targetPrice: roundPrice(target.price),
-        singleTp: roundPrice(target.price),
-        breakEvenTrigger: roundPrice(
-          breakEvenTrigger
-        ),
-        rrRatio: Number(rr.toFixed(3)),
-        minimumRr: minimumRr.value,
-        spotGainPct: Number(
-          spotGainPct.toFixed(4)
-        ),
-        expectedProfitPct: Number(
-          spotGainPct.toFixed(4)
-        ),
-        slDistancePct: Number(
-          slDistancePct.toFixed(4)
-        ),
-        timeframe: '15m',
-        contextTimeframes: ['1h', '4h'],
-        strategy:
-          'Adaptive Liquidity Sweep + Early Structure Reversal',
-        setupReason:
-          demandZone.source === 'PIVOT_LOW'
-            ? 'واکنش به ناحیه تقاضای ساختاری'
-            : 'واکنش به کف ساختاری',
-        reason:
-          `واکنش به ناحیه تقاضای ساختاری نزدیک ${demandZone.center} و شروع حرکت صعودی بدون انتظار برای شکست مقاومت`,
-        marketPhase,
-        structure: {
-          '15m': structure15m,
-          '1h': structure1h,
-          '4h': structure4h
-        },
-        compression: compression15m,
-        relativeStrength,
-        btcConflict: !btcAllowsLong,
-        marketContext: {
-          regime: btcRegime?.regime ?? null,
-          trend: btcTrend,
-          safeForLong:
-            btcRegime?.safeForLong ?? null,
-          safeForShort:
-            btcRegime?.safeForShort ?? null,
-          phase: btcRegime?.phase ?? null
-        },
-        status: 'ACTIVE',
-        createdAt: new Date().toISOString(),
-        events: [
-          {
-            timestamp: new Date().toISOString(),
-            type: 'SIGNAL_ISSUED',
-            title:
-              '🟢 سیگنال خرید ساختاری صادر شد',
-            description:
-              `ورود در ${currentPrice} | حد ضرر: ${stopPrice} | هدف: ${target.price}`
-          }
-        ]
+        rejected: false,
+        signal: {
+          id: `${contract}_LONG_${Date.now()}`,
+          engineVersion: ENGINE_VERSION,
+          setupKey,
+          setupType,
+          structuralReferenceId,
+          symbol: contract,
+          contract,
+          direction: 'LONG',
+          purityScore,
+          confidenceScore: purityScore,
+          entryPrice: roundPrice(currentPrice),
+          entryMin: roundPrice(
+            Math.min(
+              currentPrice,
+              demandZone.upper
+            )
+          ),
+          entryMax: roundPrice(
+            Math.max(
+              currentPrice,
+              demandZone.upper
+            )
+          ),
+          entryZone: [
+            roundPrice(demandZone.lower),
+            roundPrice(demandZone.upper)
+          ],
+          structuralStop: initialStopLoss,
+          stopLoss: initialStopLoss,
+          initialStopLoss,
+          targetPrice: roundPrice(target.price),
+          singleTp: roundPrice(target.price),
+          breakEvenTrigger: roundPrice(
+            breakEvenTrigger
+          ),
+          rrRatio: Number(
+            rr.toFixed(3)
+          ),
+          minimumRr: minimumRr.value,
+          spotGainPct: Number(
+            spotGainPct.toFixed(4)
+          ),
+          expectedProfitPct: Number(
+            spotGainPct.toFixed(4)
+          ),
+          slDistancePct: Number(
+            slDistancePct.toFixed(4)
+          ),
+          timeframe: '15m',
+          contextTimeframes: [
+            '1h',
+            '4h'
+          ],
+          strategy:
+            'Adaptive Liquidity Sweep + Early Structure Reversal',
+          setupReason:
+            demandZone.source === 'PIVOT_LOW'
+              ? 'واکنش به ناحیه تقاضای ساختاری'
+              : 'واکنش به کف ساختاری',
+          reason:
+            `واکنش به ناحیه تقاضای ساختاری نزدیک ${demandZone.center} و شروع حرکت صعودی بدون انتظار برای شکست مقاومت`,
+          marketPhase,
+          structure: {
+            '15m': structure15m,
+            '1h': structure1h,
+            '4h': structure4h
+          },
+          compression: compression15m,
+          relativeStrength,
+          btcConflict: !btcAllowsLong,
+          marketContext: {
+            regime:
+              btcRegime?.regime ?? null,
+            trend: btcTrend,
+            safeForLong:
+              btcRegime?.safeForLong ?? null,
+            safeForShort:
+              btcRegime?.safeForShort ?? null,
+            phase:
+              btcRegime?.phase ?? null
+          },
+          status: 'ACTIVE',
+          createdAt: new Date().toISOString(),
+          events: [
+            {
+              timestamp: new Date().toISOString(),
+              type: 'SIGNAL_ISSUED',
+              title:
+                '🟢 سیگنال خرید ساختاری صادر شد',
+              description:
+                `ورود در ${currentPrice} | حد ضرر: ${stopPrice} | هدف: ${target.price}`
+            }
+          ]
+        }
       };
     };
 
     const evaluateShort = () => {
+      const rejectionReason =
+        !shortRejection.detected
+          ? 'rejection_not_detected'
+          : null;
+
+      const startReason =
+        !shortStart.detected
+          ? 'early_start_not_detected'
+          : null;
+
+      const btcConflict =
+        isOpposingBtcStrong(
+          btcRegime,
+          'SHORT',
+          structure1h,
+          structure4h
+        );
+
       if (!supplyZone) {
-        return null;
+        return {
+          rejected: true,
+          reason: 'no_supply_zone'
+        };
       }
 
-      if (!btcAllowsShort) {
-        if (
-          !btcDirectionalConflict ||
-          !relativeSupportsShort
-        ) {
-          return null;
-        }
+      if (
+        !btcAllowsShort &&
+        !btcConflict
+      ) {
+        return {
+          rejected: true,
+          reason:
+            'btc_not_allowing_short'
+        };
+      }
+
+      if (
+        btcConflict &&
+        !isStrongRelativeStrength(
+          relativeStrength,
+          'SHORT'
+        )
+      ) {
+        return {
+          rejected: true,
+          reason:
+            'btc_conflict_without_relative_strength'
+        };
       }
 
       if (
         structure1h.direction === 'BULLISH' &&
         structure4h.direction === 'BULLISH'
       ) {
-        return null;
+        return {
+          rejected: true,
+          reason:
+            'higher_timeframes_bullish'
+        };
+      }
+
+      if (rejectionReason) {
+        return {
+          rejected: true,
+          reason: rejectionReason
+        };
+      }
+
+      if (startReason) {
+        return {
+          rejected: true,
+          reason: startReason
+        };
       }
 
       if (
-        !shortRejection.detected ||
-        !shortStart.detected
+        shortProximity < 25 &&
+        shortRejection.score < 55
       ) {
-        return null;
+        return {
+          rejected: true,
+          reason:
+            'insufficient_proximity_and_rejection'
+        };
       }
 
       const stopPrice =
@@ -1979,7 +1975,10 @@ export class MarketScanner {
         );
 
       if (!target) {
-        return null;
+        return {
+          rejected: true,
+          reason: 'no_forward_target'
+        };
       }
 
       const rr =
@@ -1997,7 +1996,14 @@ export class MarketScanner {
         );
 
       if (rr < minimumRr.value) {
-        return null;
+        return {
+          rejected: true,
+          reason:
+            'rr_below_adaptive_minimum',
+          rr,
+          minimumRr:
+            minimumRr.value
+        };
       }
 
       const higherTimeframeBonus =
@@ -2014,7 +2020,7 @@ export class MarketScanner {
 
       const conflictPenalty =
         !btcAllowsShort
-          ? 18
+          ? 12
           : 0;
 
       const purityScore =
@@ -2066,92 +2072,150 @@ export class MarketScanner {
           : 0;
 
       return {
-        id: `${contract}_SHORT_${Date.now()}`,
-        setupKey,
-        setupType,
-        structuralReferenceId,
-        symbol: contract,
-        contract,
-        direction: 'SHORT',
-        purityScore,
-        confidenceScore: purityScore,
-        entryPrice: roundPrice(currentPrice),
-        entryMin: roundPrice(
-          Math.min(currentPrice, supplyZone.lower)
-        ),
-        entryMax: roundPrice(
-          Math.max(currentPrice, supplyZone.lower)
-        ),
-        entryZone: [
-          roundPrice(supplyZone.lower),
-          roundPrice(supplyZone.upper)
-        ],
-        structuralStop: initialStopLoss,
-        stopLoss: initialStopLoss,
-        initialStopLoss,
-        targetPrice: roundPrice(target.price),
-        singleTp: roundPrice(target.price),
-        breakEvenTrigger: roundPrice(
-          breakEvenTrigger
-        ),
-        rrRatio: Number(rr.toFixed(3)),
-        minimumRr: minimumRr.value,
-        spotGainPct: Number(
-          spotGainPct.toFixed(4)
-        ),
-        expectedProfitPct: Number(
-          spotGainPct.toFixed(4)
-        ),
-        slDistancePct: Number(
-          slDistancePct.toFixed(4)
-        ),
-        timeframe: '15m',
-        contextTimeframes: ['1h', '4h'],
-        strategy:
-          'Adaptive Liquidity Sweep + Early Structure Reversal',
-        setupReason:
-          supplyZone.source === 'PIVOT_HIGH'
-            ? 'واکنش به ناحیه عرضه ساختاری'
-            : 'واکنش به سقف ساختاری',
-        reason:
-          `واکنش به ناحیه عرضه ساختاری نزدیک ${supplyZone.center} و شروع حرکت نزولی بدون انتظار برای شکست حمایت`,
-        marketPhase,
-        structure: {
-          '15m': structure15m,
-          '1h': structure1h,
-          '4h': structure4h
-        },
-        compression: compression15m,
-        relativeStrength,
-        btcConflict: !btcAllowsShort,
-        marketContext: {
-          regime: btcRegime?.regime ?? null,
-          trend: btcTrend,
-          safeForLong:
-            btcRegime?.safeForLong ?? null,
-          safeForShort:
-            btcRegime?.safeForShort ?? null,
-          phase: btcRegime?.phase ?? null
-        },
-        status: 'ACTIVE',
-        createdAt: new Date().toISOString(),
-        events: [
-          {
-            timestamp: new Date().toISOString(),
-            type: 'SIGNAL_ISSUED',
-            title:
-              '🔴 سیگنال فروش ساختاری صادر شد',
-            description:
-              `ورود در ${currentPrice} | حد ضرر: ${stopPrice} | هدف: ${target.price}`
-          }
-        ]
+        rejected: false,
+        signal: {
+          id: `${contract}_SHORT_${Date.now()}`,
+          engineVersion: ENGINE_VERSION,
+          setupKey,
+          setupType,
+          structuralReferenceId,
+          symbol: contract,
+          contract,
+          direction: 'SHORT',
+          purityScore,
+          confidenceScore: purityScore,
+          entryPrice: roundPrice(currentPrice),
+          entryMin: roundPrice(
+            Math.min(
+              currentPrice,
+              supplyZone.lower
+            )
+          ),
+          entryMax: roundPrice(
+            Math.max(
+              currentPrice,
+              supplyZone.lower
+            )
+          ),
+          entryZone: [
+            roundPrice(supplyZone.lower),
+            roundPrice(supplyZone.upper)
+          ],
+          structuralStop: initialStopLoss,
+          stopLoss: initialStopLoss,
+          initialStopLoss,
+          targetPrice: roundPrice(target.price),
+          singleTp: roundPrice(target.price),
+          breakEvenTrigger: roundPrice(
+            breakEvenTrigger
+          ),
+          rrRatio: Number(
+            rr.toFixed(3)
+          ),
+          minimumRr: minimumRr.value,
+          spotGainPct: Number(
+            spotGainPct.toFixed(4)
+          ),
+          expectedProfitPct: Number(
+            spotGainPct.toFixed(4)
+          ),
+          slDistancePct: Number(
+            slDistancePct.toFixed(4)
+          ),
+          timeframe: '15m',
+          contextTimeframes: [
+            '1h',
+            '4h'
+          ],
+          strategy:
+            'Adaptive Liquidity Sweep + Early Structure Reversal',
+          setupReason:
+            supplyZone.source === 'PIVOT_HIGH'
+              ? 'واکنش به ناحیه عرضه ساختاری'
+              : 'واکنش به سقف ساختاری',
+          reason:
+            `واکنش به ناحیه عرضه ساختاری نزدیک ${supplyZone.center} و شروع حرکت نزولی بدون انتظار برای شکست حمایت`,
+          marketPhase,
+          structure: {
+            '15m': structure15m,
+            '1h': structure1h,
+            '4h': structure4h
+          },
+          compression: compression15m,
+          relativeStrength,
+          btcConflict: !btcAllowsShort,
+          marketContext: {
+            regime:
+              btcRegime?.regime ?? null,
+            trend: btcTrend,
+            safeForLong:
+              btcRegime?.safeForLong ?? null,
+            safeForShort:
+              btcRegime?.safeForShort ?? null,
+            phase:
+              btcRegime?.phase ?? null
+          },
+          status: 'ACTIVE',
+          createdAt: new Date().toISOString(),
+          events: [
+            {
+              timestamp: new Date().toISOString(),
+              type: 'SIGNAL_ISSUED',
+              title:
+                '🔴 سیگنال فروش ساختاری صادر شد',
+              description:
+                `ورود در ${currentPrice} | حد ضرر: ${stopPrice} | هدف: ${target.price}`
+            }
+          ]
+        }
       };
     };
 
-    return (
-      evaluateLong() ??
-      evaluateShort()
+    const longResult = evaluateLong();
+    const shortResult = evaluateShort();
+
+    const acceptedResults = [
+      longResult,
+      shortResult
+    ].filter(
+      result => !result.rejected
     );
+
+    if (acceptedResults.length > 0) {
+      return acceptedResults.sort(
+        (first, second) =>
+          (second.signal?.purityScore ?? 0) -
+          (first.signal?.purityScore ?? 0)
+      )[0].signal;
+    }
+
+    this.diagnostics.push({
+      contract,
+      long: longResult,
+      short: shortResult,
+      metrics: {
+        longProximity,
+        shortProximity,
+        longRejection:
+          longRejection.score,
+        shortRejection:
+          shortRejection.score,
+        longStart:
+          longStart.score,
+        shortStart:
+          shortStart.score,
+        relativeStrength:
+          relativeStrength.score,
+        structure15m:
+          structure15m.direction,
+        structure1h:
+          structure1h.direction,
+        structure4h:
+          structure4h.direction
+      }
+    });
+
+    return null;
   }
 
   rankCandidates(candidates) {
@@ -2180,6 +2244,7 @@ export class MarketScanner {
     providedBtcRegime = null
   ) {
     const startTime = Date.now();
+    this.diagnostics = [];
 
     console.log(
       '\n======================================================'
@@ -2242,9 +2307,7 @@ export class MarketScanner {
           const contract =
             ticker.contract ?? ticker.symbol;
 
-          if (!contract) {
-            return;
-          }
+          if (!contract) return;
 
           try {
             const context =
@@ -2295,6 +2358,48 @@ export class MarketScanner {
 
     const durationMs =
       Date.now() - startTime;
+
+    const rejectionCounts = {};
+
+    for (
+      const diagnostic of this.diagnostics
+    ) {
+      const reasons = [
+        diagnostic.long?.reason,
+        diagnostic.short?.reason
+      ].filter(Boolean);
+
+      for (const reason of reasons) {
+        rejectionCounts[reason] =
+          (rejectionCounts[reason] ?? 0) + 1;
+      }
+    }
+
+    const topRejections =
+      Object.entries(rejectionCounts)
+        .sort(
+          (first, second) =>
+            second[1] - first[1]
+        )
+        .slice(0, 8);
+
+    console.log(
+      '\n[SCANNER DIAGNOSTICS] Most common rejection reasons:'
+    );
+
+    if (topRejections.length === 0) {
+      console.log(
+        '[SCANNER DIAGNOSTICS] No rejection diagnostics available.'
+      );
+    } else {
+      for (
+        const [reason, count] of topRejections
+      ) {
+        console.log(
+          `[SCANNER DIAGNOSTICS] ${reason}: ${count}`
+        );
+      }
+    }
 
     console.log(
       `\n[SCANNER] Completed in ${(durationMs / 1000).toFixed(1)}s.`
@@ -2354,8 +2459,11 @@ export class MarketScanner {
     target.signals = picks;
     target.duration = durationMs;
     target.durationMs = durationMs;
+    target.executionDurationMs = durationMs;
     target.count = picks.length;
     target.signalsCount = picks.length;
+    target.engineVersion = ENGINE_VERSION;
+    target.diagnostics = this.diagnostics;
 
     return new Proxy(target, {
       get(obj, prop, receiver) {
@@ -2395,7 +2503,8 @@ export class MarketScanner {
   }
 }
 
-export const marketScanner = new MarketScanner();
+export const marketScanner =
+  new MarketScanner();
 
 export async function getBtcRegime(
   ...args
