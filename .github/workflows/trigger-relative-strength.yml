@@ -1,0 +1,115 @@
+name: Trigger Relative Strength
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Every 5 minutes. Controller checks whether the hourly
+    # relative-strength scanner is due. If it is, the scanner is
+    # dispatched. If not, the controller ends without doing anything.
+    # The effective cycle of the hourly scanner remains ~1 hour.
+    - cron: '*/5 * * * *'
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: trigger-relative-strength
+  cancel-in-progress: false
+
+jobs:
+  check-and-dispatch:
+    name: Check relative-strength due state
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Decide whether to trigger
+        id: decide
+        run: |
+          set -euo pipefail
+
+          FILE="data/relative-strength-leaders.json"
+
+          if [ ! -f "$FILE" ]; then
+            echo "reason=no_previous_scan" >> "$GITHUB_OUTPUT"
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "No previous scan found; will dispatch."
+            exit 0
+          fi
+
+          LAST_SCAN=$(node -e "
+            const fs = require('fs');
+            try {
+              const d = JSON.parse(fs.readFileSync('$FILE', 'utf8'));
+              const t = d.generatedAt || '';
+              process.stdout.write(t);
+            } catch (e) {
+              process.stdout.write('');
+            }
+          ")
+
+          if [ -z "$LAST_SCAN" ]; then
+            echo "reason=missing_timestamp" >> "$GITHUB_OUTPUT"
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "No generatedAt in $FILE; will dispatch."
+            exit 0
+          fi
+
+          NOW=$(date -u +%s)
+
+          LAST_EPOCH=$(date -u -d "$LAST_SCAN" +%s 2>/dev/null || echo "")
+
+          if [ -z "$LAST_EPOCH" ]; then
+            echo "reason=unparsable_timestamp" >> "$GITHUB_OUTPUT"
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "Could not parse generatedAt='$LAST_SCAN'; will dispatch."
+            exit 0
+          fi
+
+          DIFF=$((NOW - LAST_EPOCH))
+
+          echo "Last 1h scan: $LAST_SCAN ($DIFF seconds ago)"
+
+          # 60 minutes = 3600 seconds. Trigger when >= 55 minutes old
+          # so that one missed run can be caught up within 5 minutes.
+          THRESHOLD=3300
+
+          if [ "$DIFF" -ge "$THRESHOLD" ]; then
+            echo "reason=due" >> "$GITHUB_OUTPUT"
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "Relative-strength scanner is due; will dispatch."
+          else
+            echo "reason=too_soon" >> "$GITHUB_OUTPUT"
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            echo "Relative-strength scanner is not due yet; skipping."
+          fi
+
+      - name: Log decision
+        run: |
+          echo "Should run: ${{ steps.decide.outputs.should_run }}"
+          echo "Reason: ${{ steps.decide.outputs.reason }}"
+
+      - name: Dispatch relative-strength scanner
+        if: steps.decide.outputs.should_run == 'true'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'relative-strength.yml',
+              ref: 'main'
+            });
+            console.log('Dispatched relative-strength.yml');
+
+      - name: Skip dispatch
+        if: steps.decide.outputs.should_run != 'true'
+        run: echo "Not dispatching; reason=${{ steps.decide.outputs.reason }}"
