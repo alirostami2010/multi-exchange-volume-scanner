@@ -1,0 +1,100 @@
+name: 15m Signal Scanner
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '2,17,32,47 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signals-15m-scanner
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan 15-minute signals
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run 15-minute signal scanner
+        run: node src/scripts/run15mSignalScan.js
+
+      - name: Upload scan artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signals-15m-${{ github.run_id }}
+          path: |
+            data/signals-15m.json
+            data/leaders-15m-charts.json
+          if-no-files-found: warn
+          retention-days: 2
+
+      - name: Save 15m signal data
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -- data/signals-15m.json data/leaders-15m-charts.json 2>/dev/null || true
+
+          if git diff --cached --quiet; then
+            echo "No 15m signal data changes to save."
+            exit 0
+          fi
+
+          git commit -m "Update 15-minute signals and chart data"
+
+          MAX_ATTEMPTS=5
+          DELAY=5
+
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "Push attempt ${attempt}/${MAX_ATTEMPTS}"
+
+            if git push origin HEAD:main; then
+              echo "15m signal data saved successfully."
+              exit 0
+            fi
+
+            echo "::warning::Push failed; rebasing onto latest main..."
+
+            git fetch --depth=10 origin main
+
+            if git rebase origin/main; then
+              if git push origin HEAD:main; then
+                echo "15m signal data saved after rebase."
+                exit 0
+              fi
+            else
+              git rebase --abort || true
+            fi
+
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "Waiting ${DELAY} seconds before retry..."
+              sleep "$DELAY"
+              DELAY=$((DELAY * 2))
+            fi
+          done
+
+          echo "::error::Unable to persist 15m signal data."
+          exit 1
