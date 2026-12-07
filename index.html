@@ -144,6 +144,7 @@
       padding: 16px;
       overflow-y: auto;
     }
+    .modal-overlay.hidden { display: none; }
     .modal-box {
       max-width: 720px; width: 100%;
       max-height: 90vh; overflow-y: auto;
@@ -185,6 +186,17 @@
     @keyframes shimmer {
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
+    }
+
+    .filter-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+      background-repeat: no-repeat;
+      background-position: left 10px center;
+      background-size: 16px;
+      padding-left: 32px;
+      padding-right: 12px;
     }
 
     ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -270,6 +282,52 @@
     </button>
   </div>
 
+  <div class="glass rounded-2xl p-3 fade-in">
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+        <span class="text-xs text-slate-400 whitespace-nowrap">🔍 فیلتر:</span>
+        <select id="filter-select" class="filter-select bg-slate-900/60 border border-slate-700/60 text-slate-200 rounded-lg py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 flex-1 max-w-md">
+          <option value="all">📋 ترتیب اصلی — همه ارزها</option>
+          <optgroup label="🎯 وضعیت اقدام">
+            <option value="active_signal">دارای سیگنال فعال</option>
+            <option value="ready_to_enter">آماده ورود</option>
+            <option value="returning_to_peak">در مسیر بازگشت به پیک</option>
+            <option value="correcting">در حال اصلاح</option>
+            <option value="early_growth">در حال رشد اولیه</option>
+            <option value="no_pattern">بدون الگو</option>
+          </optgroup>
+          <optgroup label="🔥 سطح قدرت">
+            <option value="power_high">بالاترین قدرت (≥ ۶۰)</option>
+            <option value="power_medium">قدرت متوسط (۳۰ تا ۶۰)</option>
+            <option value="power_low">کمترین قدرت (کمتر از ۳۰)</option>
+          </optgroup>
+          <optgroup label="📊 مومنتوم و حجم">
+            <option value="momentum_up">شتاب صعودی</option>
+            <option value="momentum_down">شتاب نزولی</option>
+            <option value="volume_up">حجم افزایشی</option>
+            <option value="volume_down">حجم کاهشی</option>
+          </optgroup>
+          <optgroup label="🏆 رتبه و تازگی">
+            <option value="rank_up">رتبه صعودی</option>
+            <option value="rank_down">رتبه نزولی</option>
+            <option value="new_entry">تازه وارد</option>
+            <option value="established">تثبیت‌شده</option>
+          </optgroup>
+          <optgroup label="✅ کیفیت">
+            <option value="quality_confirmed">فقط تأییدشده</option>
+            <option value="quality_fallback">تکمیلی</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="flex items-center gap-2 px-3 py-2 bg-slate-900/40 rounded-lg text-xs">
+        <span class="text-slate-400">نمایش</span>
+        <span id="filter-shown" class="font-mono font-bold text-emerald-400">۰</span>
+        <span class="text-slate-400">از</span>
+        <span id="filter-total" class="font-mono text-slate-300">۰</span>
+      </div>
+    </div>
+  </div>
+
   <section id="leaders-container" class="space-y-5"></section>
 
   <footer class="glass rounded-2xl p-5 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-3 fade-in">
@@ -335,6 +393,7 @@
   let chartsData = null;
   let signalsData = null;
   let currentTab = 'long';
+  let currentFilter = 'all';
 
   function escapeHtml(v) {
     return String(v ?? '')
@@ -696,8 +755,7 @@
   function getLastSignalFor(symbol, direction) {
     if (!signalsData || !Array.isArray(signalsData.signals)) return null;
     const matches = signalsData.signals.filter(s =>
-      s.symbol === symbol &&
-      s.direction === direction
+      s.symbol === symbol && s.direction === direction
     );
     if (!matches.length) return null;
     return matches.sort((a, b) =>
@@ -726,6 +784,224 @@
     if (index === 1) return 'rank-2';
     if (index === 2) return 'rank-3';
     return 'rank-default';
+  }
+
+  function get15mVolumeInfo(symbol) {
+    if (!chartsData || !chartsData.leaders || !chartsData.leaders[symbol]) return null;
+    const candles = chartsData.leaders[symbol].candles;
+    if (!candles || candles.length < 10) return null;
+    const closed = candles.slice(0, -1);
+    if (closed.length < 10) return null;
+    const recent3 = closed.slice(-3);
+    const last20 = closed.slice(-20);
+    const avg3 = recent3.reduce((s, c) => s + Number(c[5]), 0) / recent3.length;
+    const avg20 = last20.reduce((s, c) => s + Number(c[5]), 0) / last20.length;
+    if (avg20 <= 0) return null;
+    return { ratio: avg3 / avg20 };
+  }
+
+  function detect15mState(candles, direction) {
+    if (!Array.isArray(candles) || candles.length < 20) {
+      return { state: 'no_pattern' };
+    }
+    const closed = candles.slice(0, -1);
+    if (closed.length < 20) {
+      return { state: 'no_pattern' };
+    }
+    const window = closed.slice(-32);
+    const strengths = window.map(c => {
+      const relRet = Number(c[8]);
+      if (!Number.isFinite(relRet)) return null;
+      const v = relRet * 100;
+      return direction === 'LONG' ? v : -v;
+    });
+    if (strengths.some(s => s === null)) {
+      return { state: 'no_pattern' };
+    }
+    const peakEnd = Math.max(6, Math.floor(window.length * 0.72));
+    let peakIdx = -1;
+    let peakVal = -Infinity;
+    for (let i = 2; i < peakEnd; i++) {
+      if (strengths[i] > peakVal) {
+        peakVal = strengths[i];
+        peakIdx = i;
+      }
+    }
+    if (peakIdx === -1 || peakVal <= 0) {
+      const last = strengths[strengths.length - 1];
+      const prev = strengths[strengths.length - 2];
+      if (last > 0 && last > prev) {
+        return { state: 'early_growth' };
+      }
+      return { state: 'no_pattern' };
+    }
+    let troughIdx = -1;
+    let troughVal = Infinity;
+    for (let i = peakIdx + 1; i < window.length - 2; i++) {
+      if (strengths[i] < troughVal) {
+        troughVal = strengths[i];
+        troughIdx = i;
+      }
+    }
+    if (troughIdx === -1) {
+      return { state: 'no_pattern' };
+    }
+    const dropRatio = (peakVal - troughVal) / Math.max(peakVal, 0.000001);
+    if (dropRatio < 0.30) {
+      const last = strengths[strengths.length - 1];
+      const prev = strengths[strengths.length - 2];
+      if (last > 0 && last > prev) {
+        return { state: 'early_growth' };
+      }
+      return { state: 'no_pattern' };
+    }
+    const last = strengths[strengths.length - 1];
+    const prev = strengths[strengths.length - 2];
+    const rising = last > prev && last > 0;
+    if (!rising) {
+      return { state: 'correcting' };
+    }
+    const volumeAvg = closed.slice(-20).reduce((s, c) => s + Number(c[5]), 0) / 20;
+    const lastVol = Number(window[window.length - 1][5]);
+    const prevVol = Number(window[window.length - 2][5]);
+    const volumeConfirmed = volumeAvg > 0 && (
+      lastVol / volumeAvg >= 1.0 ||
+      prevVol / volumeAvg >= 1.2 ||
+      lastVol > prevVol * 1.15
+    );
+    if (volumeConfirmed) {
+      return { state: 'ready_to_enter' };
+    }
+    return { state: 'returning_to_peak' };
+  }
+
+  function get15mState(symbol, direction) {
+    if (getActiveSignalFor(symbol, direction)) {
+      return { state: 'active_signal' };
+    }
+    if (!chartsData || !chartsData.leaders || !chartsData.leaders[symbol]) {
+      return { state: 'no_pattern' };
+    }
+    return detect15mState(chartsData.leaders[symbol].candles, direction);
+  }
+
+  function getRankChangeInfo(symbol, direction) {
+    const snapshots = rankHistory?.snapshots || [];
+    if (snapshots.length < 3) return null;
+    const key = direction === 'LONG' ? 'long' : 'short';
+    const last3 = snapshots.slice(-3);
+    const getRank = (snap) => {
+      const list = Array.isArray(snap[key]) ? snap[key] : [];
+      const found = list.find(item => item.s === symbol);
+      return found ? Number(found.r) : null;
+    };
+    const currentRank = getRank(last3[2]);
+    const oldRank = getRank(last3[0]);
+    if (currentRank === null || oldRank === null) return null;
+    if (currentRank === oldRank) return null;
+    return {
+      direction: currentRank < oldRank ? 'up' : 'down',
+      from: oldRank,
+      to: currentRank
+    };
+  }
+
+  function leaderMatchesFilter(leader, direction) {
+    if (currentFilter === 'all') return true;
+    const symbol = leader.symbol;
+    switch (currentFilter) {
+      case 'active_signal':
+        return !!getActiveSignalFor(symbol, direction);
+      case 'ready_to_enter':
+      case 'returning_to_peak':
+      case 'correcting':
+      case 'early_growth':
+      case 'no_pattern':
+        return get15mState(symbol, direction).state === currentFilter;
+      case 'power_high':
+        return Number(leader.score) >= 60;
+      case 'power_medium': {
+        const s = Number(leader.score);
+        return s >= 30 && s < 60;
+      }
+      case 'power_low':
+        return Number(leader.score) < 30;
+      case 'momentum_up':
+        return Number(leader.timeframes?.['1h']?.normalizedAcceleration) > 0 &&
+               Number(leader.timeframes?.['4h']?.normalizedAcceleration) > 0;
+      case 'momentum_down':
+        return Number(leader.timeframes?.['1h']?.normalizedAcceleration) < 0 &&
+               Number(leader.timeframes?.['4h']?.normalizedAcceleration) < 0;
+      case 'volume_up': {
+        const v = get15mVolumeInfo(symbol);
+        return v ? v.ratio >= 1.3 : false;
+      }
+      case 'volume_down': {
+        const v = get15mVolumeInfo(symbol);
+        return v ? v.ratio < 0.5 : false;
+      }
+      case 'rank_up': {
+        const r = getRankChangeInfo(symbol, direction);
+        return r ? r.direction === 'up' : false;
+      }
+      case 'rank_down': {
+        const r = getRankChangeInfo(symbol, direction);
+        return r ? r.direction === 'down' : false;
+      }
+      case 'new_entry':
+        return Number(leader.durationCandles) <= 3;
+      case 'established':
+        return Number(leader.durationCandles) > 4;
+      case 'quality_confirmed':
+        return leader.matchQuality === 'CONFIRMED';
+      case 'quality_fallback':
+        return leader.matchQuality !== 'CONFIRMED';
+      default:
+        return true;
+    }
+  }
+
+  function updateFilterCount(shown, total) {
+    const shownEl = document.getElementById('filter-shown');
+    const totalEl = document.getElementById('filter-total');
+    if (shownEl) shownEl.textContent = toPersianNumber(shown);
+    if (totalEl) totalEl.textContent = toPersianNumber(total);
+  }
+
+  function getFilterLabel(value) {
+    const labels = {
+      active_signal: 'دارای سیگنال فعال',
+      ready_to_enter: 'آماده ورود',
+      returning_to_peak: 'در مسیر بازگشت به پیک',
+      correcting: 'در حال اصلاح',
+      early_growth: 'در حال رشد اولیه',
+      no_pattern: 'بدون الگو',
+      power_high: 'بالاترین قدرت',
+      power_medium: 'قدرت متوسط',
+      power_low: 'کمترین قدرت',
+      momentum_up: 'شتاب صعودی',
+      momentum_down: 'شتاب نزولی',
+      volume_up: 'حجم افزایشی',
+      volume_down: 'حجم کاهشی',
+      rank_up: 'رتبه صعودی',
+      rank_down: 'رتبه نزولی',
+      new_entry: 'تازه وارد',
+      established: 'تثبیت‌شده',
+      quality_confirmed: 'تأییدشده',
+      quality_fallback: 'تکمیلی'
+    };
+    return labels[value] || value;
+  }
+
+  function renderNoMatch() {
+    const label = getFilterLabel(currentFilter);
+    return `
+      <div class="glass rounded-2xl p-10 text-center fade-in">
+        <div class="text-5xl mb-3">🔍</div>
+        <div class="text-slate-300 font-bold mb-1">هیچ ارزی با فیلتر «${escapeHtml(label)}» مطابقت ندارد</div>
+        <div class="text-slate-500 text-sm">فیلتر دیگری را انتخاب کن یا «ترتیب اصلی» را برگردان.</div>
+      </div>
+    `;
   }
 
   function renderLeader(leader, index, direction) {
@@ -871,15 +1147,30 @@
     if (!leadersData) return;
     const isLong = currentTab === 'long';
     const direction = isLong ? 'LONG' : 'SHORT';
-    const leaders = isLong
+    const allLeaders = isLong
       ? (leadersData.longLeaders || [])
       : (leadersData.shortLeaders || []);
-    if (!leaders.length) {
+
+    if (!allLeaders.length) {
       container.innerHTML = renderEmpty(direction);
+      updateFilterCount(0, 0);
       return;
     }
-    container.innerHTML = leaders
-      .map((l, i) => renderLeader(l, i, direction))
+
+    const filtered = allLeaders.filter(l => leaderMatchesFilter(l, direction));
+
+    updateFilterCount(filtered.length, allLeaders.length);
+
+    if (!filtered.length) {
+      container.innerHTML = renderNoMatch();
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map(leader => {
+        const originalIndex = allLeaders.indexOf(leader);
+        return renderLeader(leader, originalIndex, direction);
+      })
       .join('');
   }
 
@@ -1090,6 +1381,16 @@
       .addEventListener('click', () => setActiveTab('short'));
   }
 
+  function bindFilters() {
+    const select = document.getElementById('filter-select');
+    if (!select) return;
+    select.value = currentFilter;
+    select.addEventListener('change', (e) => {
+      currentFilter = e.target.value;
+      renderList();
+    });
+  }
+
   function renderSkeleton() {
     const c = document.getElementById('leaders-container');
     c.innerHTML = Array.from({ length: 3 })
@@ -1143,6 +1444,7 @@
 
   function start() {
     bindTabs();
+    bindFilters();
     loadData();
     setInterval(loadData, 3 * 60 * 1000);
   }
