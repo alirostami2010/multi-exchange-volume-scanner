@@ -3,10 +3,7 @@ name: Trigger 15m Signals
 on:
   workflow_dispatch:
   schedule:
-    # Every 5 minutes. Controller checks whether the 15-minute
-    # scanner is due. If it is, the scanner is dispatched. If not,
-    # the controller ends without doing anything.
-    - cron: '*/5 * * * *'
+    - cron: '*/15 * * * *'
 
 permissions:
   contents: read
@@ -17,86 +14,76 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check-and-dispatch:
-    name: Check 15m scanner due state
+  run:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
+      - name: Record cycle start
+        id: start
+        run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: Checkout main
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 1
 
-      - name: Decide whether to trigger
-        id: decide
+      - name: Check due state
+        id: check
+        continue-on-error: true
         run: |
           set -euo pipefail
-
           FILE="data/signals-15m.json"
 
           if [ ! -f "$FILE" ]; then
-            echo "reason=no_previous_scan" >> "$GITHUB_OUTPUT"
             echo "should_run=true" >> "$GITHUB_OUTPUT"
-            echo "No previous scan found; will dispatch."
+            echo "reason=no_previous_scan" >> "$GITHUB_OUTPUT"
+            echo "No previous scan; dispatching."
             exit 0
           fi
 
-          LAST_SCAN=$(node -e "
-            const fs = require('fs');
-            try {
-              const d = JSON.parse(fs.readFileSync('$FILE', 'utf8'));
-              const t = d.lastScanAt || d.updatedAt || '';
-              process.stdout.write(t);
-            } catch (e) {
-              process.stdout.write('');
-            }
-          ")
+          LAST=$(node -e "try{const d=JSON.parse(require('fs').readFileSync('$FILE','utf8'));process.stdout.write(d.lastScanAt||d.updatedAt||'')}catch(e){process.stdout.write('')}")
 
-          if [ -z "$LAST_SCAN" ]; then
-            echo "reason=missing_timestamp" >> "$GITHUB_OUTPUT"
+          if [ -z "$LAST" ]; then
             echo "should_run=true" >> "$GITHUB_OUTPUT"
-            echo "No lastScanAt in $FILE; will dispatch."
+            echo "reason=missing_timestamp" >> "$GITHUB_OUTPUT"
+            echo "No timestamp; dispatching."
             exit 0
           fi
 
           NOW=$(date -u +%s)
-
-          LAST_EPOCH=$(date -u -d "$LAST_SCAN" +%s 2>/dev/null || echo "")
+          LAST_EPOCH=$(date -u -d "$LAST" +%s 2>/dev/null || echo "")
 
           if [ -z "$LAST_EPOCH" ]; then
-            echo "reason=unparsable_timestamp" >> "$GITHUB_OUTPUT"
             echo "should_run=true" >> "$GITHUB_OUTPUT"
-            echo "Could not parse lastScanAt='$LAST_SCAN'; will dispatch."
+            echo "reason=unparsable_timestamp" >> "$GITHUB_OUTPUT"
+            echo "Unparsable; dispatching."
             exit 0
           fi
 
           DIFF=$((NOW - LAST_EPOCH))
+          echo "Last 15m scan: $LAST ($DIFF seconds ago)"
 
-          echo "Last 15m scan: $LAST_SCAN ($DIFF seconds ago)"
-
-          # 15 minutes = 900 seconds. Trigger when >= 13 minutes old
-          # so that a normal 15-minute cycle keeps a small safety margin.
-          THRESHOLD=780
-
-          if [ "$DIFF" -ge "$THRESHOLD" ]; then
-            echo "reason=due" >> "$GITHUB_OUTPUT"
+          if [ "$DIFF" -ge 780 ]; then
             echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "reason=due" >> "$GITHUB_OUTPUT"
             echo "15m scanner is due; will dispatch."
           else
-            echo "reason=too_soon" >> "$GITHUB_OUTPUT"
             echo "should_run=false" >> "$GITHUB_OUTPUT"
+            echo "reason=too_soon" >> "$GITHUB_OUTPUT"
             echo "15m scanner is not due yet; skipping."
           fi
 
       - name: Log decision
+        if: always()
         run: |
-          echo "Should run: ${{ steps.decide.outputs.should_run }}"
-          echo "Reason: ${{ steps.decide.outputs.reason }}"
+          echo "Should run: ${{ steps.check.outputs.should_run }}"
+          echo "Reason: ${{ steps.check.outputs.reason }}"
 
       - name: Dispatch 15m scanner
-        if: steps.decide.outputs.should_run == 'true'
+        if: steps.check.outputs.should_run == 'true'
+        continue-on-error: true
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -109,6 +96,32 @@ jobs:
             });
             console.log('Dispatched signals-15m.yml');
 
-      - name: Skip dispatch
-        if: steps.decide.outputs.should_run != 'true'
-        run: echo "Not dispatching; reason=${{ steps.decide.outputs.reason }}"
+      - name: Sleep until next cycle
+        if: always()
+        run: |
+          CYCLE_START=${{ steps.start.outputs.t }}
+          NOW=$(date +%s)
+          ELAPSED=$((NOW - CYCLE_START))
+          TARGET=260
+          if [ "$ELAPSED" -lt "$TARGET" ]; then
+            SLEEP=$((TARGET - ELAPSED))
+            echo "Sleeping ${SLEEP}s to complete 5-minute cycle."
+            sleep "$SLEEP"
+          else
+            echo "Cycle overshoot (${ELAPSED}s); no sleep needed."
+          fi
+
+      - name: Re-trigger self
+        if: always()
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'trigger-15m-signals.yml',
+              ref: 'main'
+            });
+            console.log('Re-triggered trigger-15m-signals.yml');
