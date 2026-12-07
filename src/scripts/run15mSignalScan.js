@@ -7,23 +7,17 @@
  * It reads the current leaders from relative-strength-leaders.json
  * and only analyzes the shortlist with the 15-minute timeframe.
  *
- * Pattern: correction followed by power return.
+ * Additionally, it produces data/leaders-15m-charts.json so the
+ * web dashboard can draw a large 15-minute chart inside every
+ * leader card, showing:
+ *   - price and BTC in cumulative form
+ *   - relative strength
+ *   - acceleration of relative strength
+ *   - volume with its own speed
  *
- * For a LONG signal:
- *   1. Relative strength was rising (peak formed).
- *   2. Relative strength corrected down (trough formed).
- *   3. Relative strength has started rising again with acceleration
- *      and rising volume.
- *   4. Price is still below the previous peak (we are in wave 2,
- *      not the end of wave 1).
- *
- * For SHORT signals, everything is mirrored.
- *
- * Each signal has exactly one structured TP and one structured SL.
- * A TP hit is a WIN. An SL hit is a LOSS.
- * Signals are removed only when their outcome is determined.
- *
- * Output file: data/signals-15m.json
+ * Output files:
+ *   - data/signals-15m.json         (signals, stats, dailyReports)
+ *   - data/leaders-15m-charts.json  (chart data per leader + BTC)
  */
 
 import fs from 'node:fs';
@@ -58,6 +52,8 @@ const MAX_SIGNALS_PER_SCAN = 20;
 const MONITORING_EVENT_INTERVAL_MS = 60 * 60 * 1000;
 const DAILY_REPORT_RETENTION_DAYS = 90;
 
+const CHARTS_CANDLE_LIMIT = 48;
+
 const DATA_DIR = path.resolve('data');
 const LEADERS_FILE = path.join(
   DATA_DIR,
@@ -66,6 +62,10 @@ const LEADERS_FILE = path.join(
 const OUTPUT_FILE = path.join(
   DATA_DIR,
   'signals-15m.json'
+);
+const CHARTS_FILE = path.join(
+  DATA_DIR,
+  'leaders-15m-charts.json'
 );
 
 const TF_MS = {
@@ -92,7 +92,7 @@ function safeNumber(value, fallback = 0) {
 
 function average(values) {
   if (!values.length) return 0;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
 }
 
 function atomicWriteJson(filePath, value) {
@@ -106,12 +106,21 @@ function atomicWriteJson(filePath, value) {
   fs.renameSync(tempPath, filePath);
 }
 
+function atomicWriteCompactJson(filePath, value) {
+  ensureDir(filePath);
+  const tempPath = `${filePath}.tmp`;
+  fs.writeFileSync(
+    tempPath,
+    JSON.stringify(value),
+    'utf8'
+  );
+  fs.renameSync(tempPath, filePath);
+}
+
 function readJson(filePath) {
   try {
     if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(
-      fs.readFileSync(filePath, 'utf8')
-    );
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
   } catch {
     return null;
   }
@@ -123,10 +132,7 @@ function getRetryAfterMs(response, attempt) {
   if (retryAfter) {
     const seconds = Number(retryAfter);
     if (Number.isFinite(seconds) && seconds >= 0) {
-      return Math.min(
-        seconds * 1000,
-        MAX_RETRY_DELAY_MS
-      );
+      return Math.min(seconds * 1000, MAX_RETRY_DELAY_MS);
     }
     const dateValue = Date.parse(retryAfter);
     if (Number.isFinite(dateValue)) {
@@ -143,9 +149,7 @@ function getRetryAfterMs(response, attempt) {
 }
 
 async function gateFetch(endpoint, params = {}, retries = MAX_RETRIES) {
-  const url = new URL(
-    `${GATE_BASE_URL}${endpoint}`
-  );
+  const url = new URL(`${GATE_BASE_URL}${endpoint}`);
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
       url.searchParams.append(key, String(value));
@@ -401,36 +405,24 @@ function findTroughAgnostic(arr, start, end) {
   return { idx: bestIdx, val: bestVal };
 }
 
-function detectCorrectionAndReturn(
-  series,
-  direction
-) {
+function detectCorrectionAndReturn(series, direction) {
   if (
     !Array.isArray(series) ||
     series.length < MIN_CANDLES_FOR_PATTERN
   ) {
-    return {
-      detected: false,
-      reason: 'insufficient_series'
-    };
+    return { detected: false, reason: 'insufficient_series' };
   }
 
   const closed = series.slice(0, -1);
 
   if (closed.length < MIN_CANDLES_FOR_PATTERN - 1) {
-    return {
-      detected: false,
-      reason: 'insufficient_closed'
-    };
+    return { detected: false, reason: 'insufficient_closed' };
   }
 
   const window = closed.slice(-WINDOW_SIZE);
 
   if (window.length < 20) {
-    return {
-      detected: false,
-      reason: 'insufficient_window'
-    };
+    return { detected: false, reason: 'insufficient_window' };
   }
 
   const strengths = window.map(candle =>
@@ -443,10 +435,7 @@ function detectCorrectionAndReturn(
   const volumeAverage = average(volumeWindow);
 
   if (volumeAverage <= 0) {
-    return {
-      detected: false,
-      reason: 'invalid_volume'
-    };
+    return { detected: false, reason: 'invalid_volume' };
   }
 
   const peakSearchEnd = Math.max(
@@ -454,17 +443,10 @@ function detectCorrectionAndReturn(
     Math.floor(window.length * 0.72)
   );
 
-  const peak = findPeakAgnostic(
-    strengths,
-    2,
-    peakSearchEnd
-  );
+  const peak = findPeakAgnostic(strengths, 2, peakSearchEnd);
 
   if (peak.idx === -1 || peak.val <= 0) {
-    return {
-      detected: false,
-      reason: 'no_positive_peak'
-    };
+    return { detected: false, reason: 'no_positive_peak' };
   }
 
   const trough = findTroughAgnostic(
@@ -474,14 +456,10 @@ function detectCorrectionAndReturn(
   );
 
   if (trough.idx === -1) {
-    return {
-      detected: false,
-      reason: 'no_correction'
-    };
+    return { detected: false, reason: 'no_correction' };
   }
 
   const drop = peak.val - trough.val;
-
   const dropRatio = drop / Math.max(peak.val, 0.000001);
 
   if (dropRatio < MIN_CORRECTION_DROP_RATIO) {
@@ -497,14 +475,10 @@ function detectCorrectionAndReturn(
   const prevPrev = strengths[strengths.length - 3] ?? prev;
 
   if (!(last > prev && last > 0)) {
-    return {
-      detected: false,
-      reason: 'power_not_returning'
-    };
+    return { detected: false, reason: 'power_not_returning' };
   }
 
-  const acceleration =
-    (last - prev) - (prev - prevPrev);
+  const acceleration = (last - prev) - (prev - prevPrev);
 
   const lastVolume = window[window.length - 1].volume;
   const prevVolume = window[window.length - 2].volume;
@@ -535,30 +509,15 @@ function detectCorrectionAndReturn(
 
   const currentPrice = lastCandle.close;
 
-  if (
-    direction === 'LONG' &&
-    currentPrice >= peakPrice
-  ) {
-    return {
-      detected: false,
-      reason: 'price_already_past_peak'
-    };
+  if (direction === 'LONG' && currentPrice >= peakPrice) {
+    return { detected: false, reason: 'price_already_past_peak' };
   }
 
-  if (
-    direction === 'SHORT' &&
-    currentPrice <= peakPrice
-  ) {
-    return {
-      detected: false,
-      reason: 'price_already_past_peak'
-    };
+  if (direction === 'SHORT' && currentPrice <= peakPrice) {
+    return { detected: false, reason: 'price_already_past_peak' };
   }
 
-  const correctionSlice = window.slice(
-    trough.idx,
-    window.length
-  );
+  const correctionSlice = window.slice(trough.idx, window.length);
 
   let correctionExtreme;
   if (direction === 'LONG') {
@@ -574,10 +533,7 @@ function detectCorrectionAndReturn(
   const atr = computeATR(closed, ATR_PERIOD);
 
   if (atr <= 0) {
-    return {
-      detected: false,
-      reason: 'invalid_atr'
-    };
+    return { detected: false, reason: 'invalid_atr' };
   }
 
   const entry = currentPrice;
@@ -588,29 +544,19 @@ function detectCorrectionAndReturn(
       : correctionExtreme + atr * SL_ATR_BUFFER;
 
   const target = peakPrice;
-
   const risk = Math.abs(entry - stopLoss);
   const reward = Math.abs(target - entry);
 
   if (risk <= 0) {
-    return {
-      detected: false,
-      reason: 'invalid_risk'
-    };
+    return { detected: false, reason: 'invalid_risk' };
   }
 
   if (risk < atr * MIN_SL_DISTANCE_ATR) {
-    return {
-      detected: false,
-      reason: 'stop_loss_too_tight'
-    };
+    return { detected: false, reason: 'stop_loss_too_tight' };
   }
 
   if (reward < atr * MIN_TP_DISTANCE_ATR) {
-    return {
-      detected: false,
-      reason: 'target_too_close'
-    };
+    return { detected: false, reason: 'target_too_close' };
   }
 
   const rrRatio = reward / risk;
@@ -639,9 +585,7 @@ function detectCorrectionAndReturn(
     correction: {
       strength: Number(trough.val.toFixed(6)),
       price: Number(correctionExtreme),
-      time: new Date(
-        window[trough.idx].time
-      ).toISOString(),
+      time: new Date(window[trough.idx].time).toISOString(),
       dropRatio: Number(dropRatio.toFixed(3))
     },
     returnPhase: {
@@ -655,14 +599,6 @@ function detectCorrectionAndReturn(
   };
 }
 
-function getResultFromStatus(status) {
-  if (status === 'HIT_TP') return 'WIN';
-  if (status === 'HIT_SL') return 'LOSS';
-  if (status === 'INVALIDATED') return 'INVALIDATED';
-  if (status === 'EXPIRED') return 'EXPIRED';
-  return null;
-}
-
 function getRMultiple(signal, closePrice) {
   const entry = safeNumber(signal.entryPrice);
   const stop = safeNumber(signal.stopLoss);
@@ -671,9 +607,7 @@ function getRMultiple(signal, closePrice) {
   const initialRisk = Math.abs(entry - stop);
   if (initialRisk <= 0) return null;
   const direction = signal.direction === 'LONG' ? 1 : -1;
-  return (
-    ((close - entry) * direction) / initialRisk
-  );
+  return ((close - entry) * direction) / initialRisk;
 }
 
 function appendEvent(signal, event) {
@@ -692,14 +626,8 @@ function getLastEventTime(signal) {
   return Number.isFinite(time) ? time : 0;
 }
 
-function checkSignalAgainstCandles(
-  signal,
-  candles
-) {
-  if (
-    !Array.isArray(candles) ||
-    candles.length === 0
-  ) {
+function checkSignalAgainstCandles(signal, candles) {
+  if (!Array.isArray(candles) || candles.length === 0) {
     return null;
   }
 
@@ -712,9 +640,7 @@ function checkSignalAgainstCandles(
     candle => candle.time >= entryTime
   );
 
-  if (newerCandles.length === 0) {
-    return null;
-  }
+  if (newerCandles.length === 0) return null;
 
   for (const candle of newerCandles) {
     const isLong = direction === 'LONG';
@@ -744,8 +670,7 @@ function checkSignalAgainstCandles(
         result: 'WIN',
         price: target,
         time: new Date(candle.time).toISOString(),
-        reason:
-          'Target was reached within the 15m candle.'
+        reason: 'Target was reached within the 15m candle.'
       };
     }
 
@@ -755,8 +680,7 @@ function checkSignalAgainstCandles(
         result: 'LOSS',
         price: stopLoss,
         time: new Date(candle.time).toISOString(),
-        reason:
-          'Stop-loss was reached within the 15m candle.'
+        reason: 'Stop-loss was reached within the 15m candle.'
       };
     }
   }
@@ -764,18 +688,10 @@ function checkSignalAgainstCandles(
   return null;
 }
 
-function checkInvalidation(
-  signal,
-  btcCandles,
-  altCandles
-) {
+function checkInvalidation(signal, btcCandles, altCandles) {
   const series = buildAlignedSeries(altCandles, btcCandles);
-
   const entryTime = new Date(signal.entryTime).getTime();
-
-  const relevant = series.filter(
-    point => point.time > entryTime
-  );
+  const relevant = series.filter(point => point.time > entryTime);
 
   if (relevant.length < 2) return null;
 
@@ -786,41 +702,30 @@ function checkInvalidation(
   }
 
   const direction = signal.direction;
-
   const lastTwo = closed.slice(-INVALIDATE_CONSECUTIVE_CANDLES);
-
   const strengths = lastTwo.map(point =>
     getStrengthValue(point.relRet, direction)
   );
 
-  const allWeakening = strengths.every(
-    strength => strength <= 0
-  );
+  const allWeakening = strengths.every(strength => strength <= 0);
 
   if (!allWeakening) return null;
 
   return {
     status: 'INVALIDATED',
     result: 'INVALIDATED',
-    price: safeNumber(
-      closed[closed.length - 1].close
-    ),
-    time: new Date(
-      closed[closed.length - 1].time
-    ).toISOString(),
+    price: safeNumber(closed[closed.length - 1].close),
+    time: new Date(closed[closed.length - 1].time).toISOString(),
     reason:
       'Relative strength reversed against the signal for two consecutive 15m candles.'
   };
 }
 
 function checkExpiry(signal) {
-  const entryTime = new Date(
-    signal.entryTime
-  ).getTime();
+  const entryTime = new Date(signal.entryTime).getTime();
   if (!Number.isFinite(entryTime)) return null;
 
   const ageMs = Date.now() - entryTime;
-
   if (ageMs < SIGNAL_EXPIRY_MS) return null;
 
   return {
@@ -832,28 +737,18 @@ function checkExpiry(signal) {
   };
 }
 
-function buildMonitoringEvent(
-  signal,
-  altCandles,
-  btcCandles
-) {
+function buildMonitoringEvent(signal, altCandles, btcCandles) {
   const last = getLastEventTime(signal);
   const now = Date.now();
 
-  if (now - last < MONITORING_EVENT_INTERVAL_MS) {
-    return null;
-  }
+  if (now - last < MONITORING_EVENT_INTERVAL_MS) return null;
 
   const series = buildAlignedSeries(altCandles, btcCandles);
-
   if (series.length < 2) return null;
 
   const lastClosed = series[series.length - 2];
   const direction = signal.direction;
-  const strength = getStrengthValue(
-    lastClosed.relRet,
-    direction
-  );
+  const strength = getStrengthValue(lastClosed.relRet, direction);
 
   const entry = safeNumber(signal.entryPrice);
   const target = safeNumber(signal.target);
@@ -862,8 +757,7 @@ function buildMonitoringEvent(
 
   const pnlPct =
     entry !== 0 && price !== null
-      ? ((price - entry) / entry) *
-        100 *
+      ? ((price - entry) / entry) * 100 *
         (direction === 'LONG' ? 1 : -1)
       : null;
 
@@ -877,27 +771,18 @@ function buildMonitoringEvent(
       ? ((Math.abs(stopLoss - price)) / Math.abs(stopLoss)) * 100
       : null;
 
-  let description = '';
-  if (strength > 0) {
-    description =
-      'Relative strength remains in the signal direction.';
-  } else {
-    description =
-      'Relative strength is weakening.';
-  }
+  const description =
+    strength > 0
+      ? 'Relative strength remains in the signal direction.'
+      : 'Relative strength is weakening.';
 
   return {
-    time: new Date(
-      lastClosed.time + TF_MS['15m']
-    ).toISOString(),
+    time: new Date(lastClosed.time + TF_MS['15m']).toISOString(),
     type: 'MONITORING',
     description,
     price: Number(price),
     relativeStrength: Number(strength.toFixed(6)),
-    pnlPct:
-      pnlPct !== null
-        ? Number(pnlPct.toFixed(3))
-        : null,
+    pnlPct: pnlPct !== null ? Number(pnlPct.toFixed(3)) : null,
     distanceToTpPct:
       distanceToTpPct !== null
         ? Number(distanceToTpPct.toFixed(3))
@@ -909,11 +794,7 @@ function buildMonitoringEvent(
   };
 }
 
-function createSignal(
-  leader,
-  detection,
-  btcSeriesStrength
-) {
+function createSignal(leader, detection) {
   const now = new Date().toISOString();
   const id = `${leader.symbol}_${leader.direction}_${Date.now()}`;
 
@@ -940,15 +821,9 @@ function createSignal(
     correction: detection.correction,
     returnPhase: detection.returnPhase,
 
-    btcStrengthAtSignal:
-      btcSeriesStrength !== null
-        ? Number(btcSeriesStrength.toFixed(6))
-        : null,
-
     leaderScore: leader.score ?? null,
     leaderState: leader.state ?? null,
-    leaderMatchQuality:
-      leader.matchQuality ?? null,
+    leaderMatchQuality: leader.matchQuality ?? null,
 
     events: [
       {
@@ -967,14 +842,10 @@ function createSignal(
   };
 }
 
-function isDuplicateAgainstHistory(
-  signalCandidate,
-  allSignals
-) {
+function isDuplicateAgainstHistory(signalCandidate, allSignals) {
   const symbol = signalCandidate.symbol;
   const direction = signalCandidate.direction;
-  const minGapMs =
-    MIN_HOURS_BETWEEN_SIGNALS * 60 * 60 * 1000;
+  const minGapMs = MIN_HOURS_BETWEEN_SIGNALS * 60 * 60 * 1000;
 
   return allSignals.some(existing => {
     if (
@@ -984,17 +855,13 @@ function isDuplicateAgainstHistory(
       return false;
     }
 
-    if (existing.status === 'ACTIVE') {
-      return true;
-    }
+    if (existing.status === 'ACTIVE') return true;
 
     const closedAt = existing.closedAt
       ? new Date(existing.closedAt).getTime()
       : 0;
 
-    if (!Number.isFinite(closedAt) || closedAt === 0) {
-      return false;
-    }
+    if (!Number.isFinite(closedAt) || closedAt === 0) return false;
 
     return Date.now() - closedAt < minGapMs;
   });
@@ -1012,7 +879,6 @@ function buildDailyReports(signals) {
 
   for (const signal of signals) {
     if (!signal.closedAt) continue;
-
     const dateKey = getDateKey(signal.closedAt);
     if (!dateKey) continue;
 
@@ -1029,15 +895,12 @@ function buildDailyReports(signals) {
     }
 
     const day = map.get(dateKey);
-
     day.closed++;
 
     if (signal.result === 'WIN') day.wins++;
     else if (signal.result === 'LOSS') day.losses++;
-    else if (signal.result === 'INVALIDATED')
-      day.invalidated++;
-    else if (signal.result === 'EXPIRED')
-      day.expired++;
+    else if (signal.result === 'INVALIDATED') day.invalidated++;
+    else if (signal.result === 'EXPIRED') day.expired++;
 
     if (Number.isFinite(signal.rMultiple)) {
       day.totalR += signal.rMultiple;
@@ -1055,23 +918,16 @@ function buildDailyReports(signals) {
     .sort((a, b) => a.date.localeCompare(b.date));
 
   return sorted.map(report => {
-    const totalFinished =
-      report.wins + report.losses;
-
+    const totalFinished = report.wins + report.losses;
     return {
       ...report,
       winRate:
         totalFinished > 0
           ? Number(
-              (
-                (report.wins / totalFinished) *
-                100
-              ).toFixed(2)
+              ((report.wins / totalFinished) * 100).toFixed(2)
             )
           : 0,
-      totalR: Number(
-        report.totalR.toFixed(4)
-      )
+      totalR: Number(report.totalR.toFixed(4))
     };
   });
 }
@@ -1100,17 +956,14 @@ function computeStats(signals) {
   return {
     totalSignals: signals.length,
     activeSignals: active,
-    closedSignals:
-      wins + losses + invalidated + expired,
+    closedSignals: wins + losses + invalidated + expired,
     wins,
     losses,
     invalidated,
     expired,
     winRate:
       finished > 0
-        ? Number(
-            ((wins / finished) * 100).toFixed(2)
-          )
+        ? Number(((wins / finished) * 100).toFixed(2))
         : 0,
     totalR: Number(totalR.toFixed(4))
   };
@@ -1125,10 +978,7 @@ async function fetchCandlesForSymbols(symbols) {
     start < list.length;
     start += ASSET_BATCH_SIZE
   ) {
-    const batch = list.slice(
-      start,
-      start + ASSET_BATCH_SIZE
-    );
+    const batch = list.slice(start, start + ASSET_BATCH_SIZE);
 
     const batchResults = await Promise.all(
       batch.map(async symbol => {
@@ -1193,15 +1043,123 @@ function getUniqueLeaders(leadersData) {
   return [...byKey.values()];
 }
 
+function buildCompactAlignedCandles(altCandles, btcCandles) {
+  if (
+    !Array.isArray(altCandles) ||
+    altCandles.length === 0
+  ) {
+    return [];
+  }
+
+  const btcTimeMap = new Map();
+  if (Array.isArray(btcCandles)) {
+    btcCandles.forEach(candle => {
+      btcTimeMap.set(candle.time, candle);
+    });
+  }
+
+  const startIdx = Math.max(
+    0,
+    altCandles.length - CHARTS_CANDLE_LIMIT
+  );
+
+  const result = [];
+
+  for (let i = startIdx; i < altCandles.length; i++) {
+    const candle = altCandles[i];
+    const prevCandle = i > 0 ? altCandles[i - 1] : null;
+    const btcCandle = btcTimeMap.get(candle.time);
+    const prevBtcCandle = prevCandle
+      ? btcTimeMap.get(prevCandle.time)
+      : null;
+
+    let altRet = null;
+    if (prevCandle && prevCandle.close > 0) {
+      altRet =
+        (candle.close - prevCandle.close) /
+        prevCandle.close;
+    }
+
+    let btcRet = null;
+    if (
+      btcCandle &&
+      prevBtcCandle &&
+      prevBtcCandle.close > 0
+    ) {
+      btcRet =
+        (btcCandle.close - prevBtcCandle.close) /
+        prevBtcCandle.close;
+    }
+
+    const relRet =
+      altRet !== null && btcRet !== null
+        ? altRet - btcRet
+        : null;
+
+    result.push([
+      candle.time,
+      Number(candle.open.toFixed(8)),
+      Number(candle.high.toFixed(8)),
+      Number(candle.low.toFixed(8)),
+      Number(candle.close.toFixed(8)),
+      Number(candle.volume.toFixed(4)),
+      altRet !== null
+        ? Number(altRet.toFixed(8))
+        : null,
+      btcRet !== null
+        ? Number(btcRet.toFixed(8))
+        : null,
+      relRet !== null
+        ? Number(relRet.toFixed(8))
+        : null
+    ]);
+  }
+
+  return result;
+}
+
+function buildCompactBtcCandles(btcCandles) {
+  if (!Array.isArray(btcCandles)) return [];
+  return btcCandles
+    .slice(-CHARTS_CANDLE_LIMIT)
+    .map(candle => [
+      candle.time,
+      Number(candle.open.toFixed(8)),
+      Number(candle.high.toFixed(8)),
+      Number(candle.low.toFixed(8)),
+      Number(candle.close.toFixed(8)),
+      Number(candle.volume.toFixed(4))
+    ]);
+}
+
+function buildChartsPayload(leaders, candleMap, btcCandles) {
+  const charts = {};
+
+  for (const leader of leaders) {
+    const candles = candleMap.get(leader.symbol) || [];
+    if (candles.length < 2) continue;
+
+    charts[leader.symbol] = {
+      direction: leader.direction,
+      candles: buildCompactAlignedCandles(candles, btcCandles)
+    };
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    candleLimit: CHARTS_CANDLE_LIMIT,
+    btc: buildCompactBtcCandles(btcCandles),
+    leaders: charts
+  };
+}
+
 async function main() {
   const startedAt = Date.now();
 
   console.log(
     '\n======================================================'
   );
-  console.log(
-    '⚡ 15-Minute Signal Scanner'
-  );
+  console.log('⚡ 15-Minute Signal Scanner');
   console.log(
     '======================================================'
   );
@@ -1215,9 +1173,7 @@ async function main() {
 
   const leadersData = readJson(LEADERS_FILE);
   if (!leadersData) {
-    console.log(
-      '[15M] Leaders file could not be parsed.'
-    );
+    console.log('[15M] Leaders file could not be parsed.');
     return;
   }
 
@@ -1244,11 +1200,9 @@ async function main() {
   );
 
   const symbolSet = new Set();
-
   for (const leader of leaders) {
     symbolSet.add(leader.symbol);
   }
-
   for (const signal of activeSignals) {
     symbolSet.add(signal.symbol);
   }
@@ -1268,8 +1222,7 @@ async function main() {
     `[15M] Fetching 15m candles for ${symbolSet.size} symbols...`
   );
 
-  const candleMap =
-    await fetchCandlesForSymbols(symbolSet);
+  const candleMap = await fetchCandlesForSymbols(symbolSet);
 
   const btcAlignedEmpty =
     !Array.isArray(btcCandles) ||
@@ -1284,20 +1237,13 @@ async function main() {
 
     const candles = candleMap.get(signal.symbol) || [];
 
-    const outcome = checkSignalAgainstCandles(
-      signal,
-      candles
-    );
-
+    const outcome = checkSignalAgainstCandles(signal, candles);
     if (outcome) {
       signal.status = outcome.status;
       signal.result = outcome.result;
       signal.closedAt = outcome.time;
       signal.closePrice = outcome.price;
-      signal.rMultiple = getRMultiple(
-        signal,
-        outcome.price
-      );
+      signal.rMultiple = getRMultiple(signal, outcome.price);
 
       appendEvent(signal, {
         time: outcome.time,
@@ -1306,7 +1252,6 @@ async function main() {
         price: outcome.price,
         rMultiple: signal.rMultiple
       });
-
       continue;
     }
 
@@ -1315,16 +1260,12 @@ async function main() {
       btcCandles,
       candles
     );
-
     if (invalidation) {
       signal.status = invalidation.status;
       signal.result = invalidation.result;
       signal.closedAt = invalidation.time;
       signal.closePrice = invalidation.price;
-      signal.rMultiple = getRMultiple(
-        signal,
-        invalidation.price
-      );
+      signal.rMultiple = getRMultiple(signal, invalidation.price);
 
       appendEvent(signal, {
         time: invalidation.time,
@@ -1333,12 +1274,10 @@ async function main() {
         price: invalidation.price,
         rMultiple: signal.rMultiple
       });
-
       continue;
     }
 
     const expiry = checkExpiry(signal);
-
     if (expiry) {
       signal.status = expiry.status;
       signal.result = expiry.result;
@@ -1351,7 +1290,6 @@ async function main() {
         type: expiry.status,
         description: expiry.reason
       });
-
       continue;
     }
 
@@ -1360,7 +1298,6 @@ async function main() {
       candles,
       btcCandles
     );
-
     if (monitoring) {
       appendEvent(signal, monitoring);
     }
@@ -1372,14 +1309,9 @@ async function main() {
     const candidates = [];
 
     for (const leader of leaders) {
-      if (
-        isDuplicateAgainstHistory(leader, signals)
-      ) {
-        continue;
-      }
+      if (isDuplicateAgainstHistory(leader, signals)) continue;
 
-      const candles =
-        candleMap.get(leader.symbol) || [];
+      const candles = candleMap.get(leader.symbol) || [];
 
       if (
         !Array.isArray(candles) ||
@@ -1388,48 +1320,32 @@ async function main() {
         continue;
       }
 
-      const series = buildAlignedSeries(
-        candles,
-        btcCandles
+      const series = buildAlignedSeries(candles, btcCandles);
+      const detection = detectCorrectionAndReturn(
+        series,
+        leader.direction
       );
-
-      const detection =
-        detectCorrectionAndReturn(
-          series,
-          leader.direction
-        );
 
       if (detection.detected) {
         const score =
-          (detection.rrRatio * 20) +
-          (Math.abs(
-            detection.returnPhase.acceleration
-          ) * 100) +
-          (detection.returnPhase.volumeRatioLast * 5) +
-          (safeNumber(leader.score) * 0.5);
+          detection.rrRatio * 20 +
+          Math.abs(detection.returnPhase.acceleration) * 100 +
+          detection.returnPhase.volumeRatioLast * 5 +
+          safeNumber(leader.score) * 0.5;
 
-        candidates.push({
-          leader,
-          detection,
-          score
-        });
+        candidates.push({ leader, detection, score });
       }
     }
 
     candidates.sort((a, b) => b.score - a.score);
 
-    const toCreate = candidates.slice(
-      0,
-      MAX_SIGNALS_PER_SCAN
-    );
+    const toCreate = candidates.slice(0, MAX_SIGNALS_PER_SCAN);
 
     for (const candidate of toCreate) {
       const signal = createSignal(
         candidate.leader,
-        candidate.detection,
-        null
+        candidate.detection
       );
-
       signals.unshift(signal);
       newlyCreated.push(signal);
     }
@@ -1449,6 +1365,18 @@ async function main() {
 
   atomicWriteJson(OUTPUT_FILE, output);
 
+  const chartsPayload = buildChartsPayload(
+    leaders,
+    candleMap,
+    btcCandles
+  );
+
+  atomicWriteCompactJson(CHARTS_FILE, chartsPayload);
+
+  const chartsFileSize = fs.statSync(CHARTS_FILE).size;
+  const chartsLeaderCount =
+    Object.keys(chartsPayload.leaders).length;
+
   console.log(
     `[15M] New signals this scan: ${newlyCreated.length}`
   );
@@ -1463,12 +1391,12 @@ async function main() {
     );
   }
 
-  const closedThisRun = signals.filter(
-    signal =>
+  const closedThisRun = signals.filter(signal => {
+    return (
       signal.closedAt &&
-      new Date(signal.closedAt).getTime() >=
-        startedAt
-  );
+      new Date(signal.closedAt).getTime() >= startedAt
+    );
+  });
 
   console.log(
     `[15M] Signals closed this run: ${closedThisRun.length}`
@@ -1494,12 +1422,18 @@ async function main() {
     `[15M] Wins: ${stats.wins} | Losses: ${stats.losses} | ` +
       `Invalidated: ${stats.invalidated} | Expired: ${stats.expired}`
   );
+  console.log(`[15M] Win rate: ${stats.winRate}%`);
+  console.log(`[15M] Total R: ${stats.totalR}`);
+
   console.log(
-    `[15M] Win rate: ${stats.winRate}%`
+    `[15M] Chart data saved: ${CHARTS_FILE}`
   );
   console.log(
-    `[15M] Total R: ${stats.totalR}`
+    `[15M] Charts included: ${chartsLeaderCount} leaders, ${(
+      chartsFileSize / 1024
+    ).toFixed(0)} KB`
   );
+
   console.log(
     `[15M] Completion time: ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
   );
@@ -1509,9 +1443,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(
-    '\n[15M] FATAL ERROR:',
-    error
-  );
+  console.error('\n[15M] FATAL ERROR:', error);
   process.exit(1);
 });
