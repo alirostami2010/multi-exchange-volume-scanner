@@ -11,8 +11,10 @@
  *
  * Performance: assets are fetched in controlled parallel batches;
  * the 1h and 4h candles for each asset are requested concurrently.
- * The scan therefore completes in roughly a third of the previous
- * time without changing any analytical logic or output format.
+ *
+ * Each list is capped at 50 leaders. Lists are never padded with
+ * weak or fabricated entries. If fewer than 50 assets qualify in
+ * the current market, only the qualifying ones are published.
  */
 
 import fs from 'node:fs';
@@ -33,6 +35,8 @@ const MAX_RETRY_DELAY_MS = 15000;
 const CANDLE_CONCURRENCY = 4;
 const CANDLE_DELAY_MS = 180;
 const ASSET_BATCH_SIZE = 6;
+
+const MAX_LEADERS_PER_LIST = 50;
 
 const MAX_RANK_SNAPSHOTS = 300;
 const MIN_SNAPSHOT_INTERVAL_MS =
@@ -325,7 +329,7 @@ async function gateFetch(
             Accept: 'application/json',
             'Content-Type': 'application/json',
             'User-Agent':
-              'RelativeStrengthScanner/1.3'
+              'RelativeStrengthScanner/1.4'
           },
           signal: controller.signal
         }
@@ -1025,7 +1029,7 @@ async function main() {
         assets
       },
       {
-        maxLeaders: 20
+        maxLeaders: MAX_LEADERS_PER_LIST
       }
     );
 
@@ -1036,8 +1040,11 @@ async function main() {
     methodology: {
       ...analysis.methodology,
       listPolicy: {
-        maximumPerList: 20,
-        guaranteedFillWhenEligibleAssetsExist: false,
+        maximumPerList:
+          MAX_LEADERS_PER_LIST,
+        guaranteedFillWhenEligibleAssetsExist:
+          false,
+        padding: 'never',
         matchQualities: [
           'CONFIRMED',
           'PARTIAL',
@@ -1070,6 +1077,8 @@ async function main() {
         analysis.longLeaders.length,
       shortLeaders:
         analysis.shortLeaders.length,
+      maximumPerList:
+        MAX_LEADERS_PER_LIST,
       executionDurationMs:
         Date.now() - startedAt
     },
@@ -1165,28 +1174,46 @@ async function main() {
     '\n[RS SCAN] Long leaders:'
   );
 
-  output.longLeaders.forEach(
-    (item, index) => {
-      console.log(
-        `${index + 1}. ${item.symbol} | ${item.direction} | Score: ${item.score} | State: ${item.state} | Quality: ${item.matchQuality}`
-      );
-    }
-  );
+  if (output.longLeaders.length === 0) {
+    console.log(
+      '  (none qualified in this market)'
+    );
+  } else {
+    output.longLeaders.forEach(
+      (item, index) => {
+        console.log(
+          `${index + 1}. ${item.symbol} | ${item.direction} | Score: ${item.score} | State: ${item.state} | Quality: ${item.matchQuality}`
+        );
+      }
+    );
+  }
 
   console.log(
     '\n[RS SCAN] Short leaders:'
   );
 
-  output.shortLeaders.forEach(
-    (item, index) => {
-      console.log(
-        `${index + 1}. ${item.symbol} | ${item.direction} | Score: ${item.score} | State: ${item.state} | Quality: ${item.matchQuality}`
-      );
-    }
-  );
+  if (output.shortLeaders.length === 0) {
+    console.log(
+      '  (none qualified in this market)'
+    );
+  } else {
+    output.shortLeaders.forEach(
+      (item, index) => {
+        console.log(
+          `${index + 1}. ${item.symbol} | ${item.direction} | Score: ${item.score} | State: ${item.state} | Quality: ${item.matchQuality}`
+        );
+      }
+    );
+  }
 
   console.log(
     `\n[RS SCAN] Output saved: ${OUTPUT_FILE}`
+  );
+  console.log(
+    `[RS SCAN] Long leaders published: ${output.longLeaders.length}/${MAX_LEADERS_PER_LIST}`
+  );
+  console.log(
+    `[RS SCAN] Short leaders published: ${output.shortLeaders.length}/${MAX_LEADERS_PER_LIST}`
   );
   console.log(
     `[RS SCAN] Rank history snapshots retained: ${rankSnapshots.length}`
