@@ -9,12 +9,10 @@
  * inside data/relative-strength-scan-state.json so the web
  * dashboard can draw each asset's rank path over time.
  *
- * Performance: assets are fetched in controlled parallel batches;
- * the 1h and 4h candles for each asset are requested concurrently.
- *
- * Each list is capped at 50 leaders. Lists are never padded with
- * weak or fabricated entries. If fewer than 50 assets qualify in
- * the current market, only the qualifying ones are published.
+ * Equity, edge-ETF, leveraged, and other non-crypto contract
+ * types are excluded with a precise and documented filter.
+ * The full exclusion report is saved in
+ * data/excluded-assets.json so future adjustments are simple.
  */
 
 import fs from 'node:fs';
@@ -60,6 +58,10 @@ const STATE_FILE = path.join(
   DATA_DIR,
   'relative-strength-scan-state.json'
 );
+const EXCLUDED_REPORT_FILE = path.join(
+  DATA_DIR,
+  'excluded-assets.json'
+);
 
 const EXCLUDED_PREFIXES = [
   'USDC_',
@@ -79,79 +81,88 @@ const EXCLUDED_PREFIXES = [
   'USD_'
 ];
 
-const EXCLUDED_SYMBOLS = new Set([
+const STABLECOIN_AND_FIAT_SYMBOLS = new Set([
   'USDT', 'USDC', 'USDE', 'FDUSD', 'TUSD',
   'DAI', 'FRAX', 'USDP', 'GUSD', 'PYUSD',
   'BUSD', 'EUR', 'EURI', 'AEUR', 'XUSD',
-  'USD',
+  'USD'
+]);
 
-  'XAUT', 'PAXG', 'PAXG_USDT', 'XAG',
-  'PAX', 'GOLD', 'SILVER',
+const COMMODITY_AND_METAL_SYMBOLS = new Set([
+  'XAUT', 'PAXG', 'XAU', 'XAG', 'PAX',
+  'GOLD', 'SILVER',
+  'OIL', 'WTI', 'BRENT', 'CL', 'NG'
+]);
 
-  'OIL', 'WTI', 'BRENT', 'CL', 'NG',
-  'XAU', 'XAG',
-
+const INDEX_SYMBOLS = new Set([
   'SPX', 'NDX', 'DJI', 'VIX',
-
-  'AAPL', 'TSLA', 'MSFT', 'AMZN',
-  'META', 'GOOGL', 'GOOG', 'NFLX',
-  'NVDA', 'COIN', 'MSTR', 'HOOD',
-  'AVGO', 'ORCL', 'QCOM', 'TSM',
-  'DELL', 'PLTR', 'AAOI', 'OPENAI',
-  'IREN', 'AXTI', 'ARM', 'AMD',
-  'INTC', 'CRM', 'UBER', 'LYFT',
-  'DIS', 'SBUX', 'WMT', 'BA', 'GE',
-  'GS', 'MS', 'JPM', 'V', 'MA',
-  'AXP', 'PYPL', 'SQ',
-
   'SPY', 'QQQ', 'DIA', 'IWM',
   'TQQQ', 'SQQQ', 'SOXL', 'SOXS',
   'SPXL', 'SPXS', 'QQQM', 'QQQS',
-
-  'GLD', 'SLV', 'SPG', 'TLT',
-  'IEF', 'SHY', 'HYG', 'LQD',
-  'ARKK', 'VXX',
-
+  'GLD', 'SLV', 'TLT', 'IEF', 'SHY',
+  'HYG', 'LQD', 'ARKK', 'VXX',
   'USO', 'UNG', 'KWEB', 'EEM',
-  'FXI', 'SMH', 'SOXX', 'XLK',
-  'XLF', 'XLE', 'XLV', 'XLP',
-  'XLY', 'XLI', 'XLB', 'XLU',
-  'XLRE',
+  'FXI', 'SMH', 'SOXX',
+  'XLK', 'XLF', 'XLE', 'XLV',
+  'XLP', 'XLY', 'XLI', 'XLB',
+  'XLU', 'XLRE'
+]);
 
-  'POWER',
-  'NVDL',
-  'NVD',
-  'SPYM',
-  'NVDX',
-  'NVDY'
+const EQUITY_SYMBOLS_BLACKLIST = new Set([
+  // Semiconductors and chips
+  'KIOXIA', 'HYGON', 'MCHP', 'INTW',
+  'AMD', 'NVDA', 'ARM', 'TSM', 'ASML',
+  'MU', 'INTC', 'QCOM', 'AVGO', 'BRCM',
+
+  // Tech / AI / enterprise names
+  'ACCELINK', 'SUNGROW', 'ZHIPU', 'ZHIPUHKD',
+  'LENOVO', 'SINOCERA', 'YJTECH', 'SHITECH',
+  'AMEC', 'SSTECH', 'OPENAI', 'KORU',
+
+  // EV / automotive
+  'GEELY', 'NIO', 'XPEV', 'RIVN',
+  'LCID', 'F', 'GM',
+
+  // Bitcoin miners
+  'CIFR', 'MARA', 'RIOT', 'HUT',
+  'BITF', 'CLSK',
+
+  // Healthcare / pharma
+  'HIMS', 'PFE', 'JNJ',
+
+  // Banks and finance
+  'JPM', 'GS', 'MS', 'BAC',
+  'WFC', 'C', 'AXP',
+
+  // Big tech
+  'AAPL', 'TSLA', 'MSFT', 'AMZN',
+  'META', 'GOOGL', 'GOOG',
+  'NFLX', 'HOOD', 'COIN', 'MSTR',
+
+  // Other stocks
+  'PLTR', 'IREN', 'AXTI', 'AAOI',
+  'DELL', 'ORCL', 'QCOM', 'UBER',
+  'LYFT', 'DIS', 'SBUX', 'WMT',
+  'BA', 'GE', 'PYPL', 'SQ',
+
+  // ETFs and funds (already in INDEX_SYMBOLS but kept here
+  // for safety when base symbol appears without _USDT)
+  'SPY', 'QQQ', 'DIA', 'IWM'
 ]);
 
 const LEVERAGED_PATTERNS = [
-  /_3L_/i,
-  /_3S_/i,
-  /_5L_/i,
-  /_5S_/i,
-  /3L_/i,
-  /3S_/i,
-  /5L_/i,
-  /5S_/i,
+  /(?:^|_)\d+L(?:_|$)/i,
+  /(?:^|_)\d+S(?:_|$)/i,
+  /(?:^|_)LONG(?:_|$)/i,
+  /(?:^|_)SHORT(?:_|$)/i,
   /UP_USDT$/i,
   /DOWN_USDT$/i,
   /BULL_USDT$/i,
   /BEAR_USDT$/i
 ];
 
-const ASSET_EXCLUSION_PATTERNS = [
-  /(?:^|_)UP(?:_|$)/i,
-  /(?:^|_)DOWN(?:_|$)/i,
-  /(?:^|_)BULL(?:_|$)/i,
-  /(?:^|_)BEAR(?:_|$)/i,
-  /(?:^|_)HEDGE(?:_|$)/i,
-  /(?:^|_)3L(?:_|$)/i,
-  /(?:^|_)3S(?:_|$)/i,
-  /(?:^|_)5L(?:_|$)/i,
-  /(?:^|_)5S(?:_|$)/i,
-  /(?:^|_)(?:POWER|NVDL|NVD|SPYM|GOLD|SILVER|OIL|WTI|BRENT|STOCK|STOCKS|INDEX|NDX|SPX)(?:_|$)/i
+const EQUITY_SUFFIX_PATTERNS = [
+  /HKD$/i
 ];
 
 function ensureDir(filePath) {
@@ -329,7 +340,7 @@ async function gateFetch(
             Accept: 'application/json',
             'Content-Type': 'application/json',
             'User-Agent':
-              'RelativeStrengthScanner/1.4'
+              'RelativeStrengthScanner/1.5'
           },
           signal: controller.signal
         }
@@ -342,7 +353,6 @@ async function gateFetch(
 
         error.status = response.status;
         error.response = response;
-
         lastError = error;
 
         const retryable =
@@ -512,21 +522,6 @@ function isExcludedAsset(contract) {
     };
   }
 
-  if (
-    EXCLUDED_SYMBOLS.has(
-      upperContract
-    ) ||
-    EXCLUDED_SYMBOLS.has(
-      baseSymbol
-    )
-  ) {
-    return {
-      excluded: true,
-      reason:
-        'excluded_symbol'
-    };
-  }
-
   for (
     const prefix of EXCLUDED_PREFIXES
   ) {
@@ -543,6 +538,57 @@ function isExcludedAsset(contract) {
     }
   }
 
+  if (
+    STABLECOIN_AND_FIAT_SYMBOLS.has(
+      upperContract
+    ) ||
+    STABLECOIN_AND_FIAT_SYMBOLS.has(
+      baseSymbol
+    )
+  ) {
+    return {
+      excluded: true,
+      reason:
+        'stablecoin_or_fiat'
+    };
+  }
+
+  if (
+    COMMODITY_AND_METAL_SYMBOLS.has(
+      baseSymbol
+    )
+  ) {
+    return {
+      excluded: true,
+      reason:
+        'commodity_or_metal'
+    };
+  }
+
+  if (
+    INDEX_SYMBOLS.has(
+      baseSymbol
+    )
+  ) {
+    return {
+      excluded: true,
+      reason:
+        'index_or_etf'
+    };
+  }
+
+  if (
+    EQUITY_SYMBOLS_BLACKLIST.has(
+      baseSymbol
+    )
+  ) {
+    return {
+      excluded: true,
+      reason:
+        'equity_symbol'
+    };
+  }
+
   for (
     const pattern of LEVERAGED_PATTERNS
   ) {
@@ -552,21 +598,21 @@ function isExcludedAsset(contract) {
       return {
         excluded: true,
         reason:
-          'leveraged_or_inverse_product'
+          'leveraged_product'
       };
     }
   }
 
   for (
-    const pattern of ASSET_EXCLUSION_PATTERNS
+    const pattern of EQUITY_SUFFIX_PATTERNS
   ) {
     if (
-      pattern.test(upperContract)
+      pattern.test(baseSymbol)
     ) {
       return {
         excluded: true,
         reason:
-          'synthetic_or_non_crypto_asset'
+          'equity_suffix_hkd'
       };
     }
   }
@@ -611,6 +657,7 @@ async function fetchUniverse() {
 
   const eligible = [];
   const excluded = [];
+  const exclusionCounts = {};
 
   for (const ticker of tickers) {
     const contract =
@@ -638,9 +685,10 @@ async function fetchUniverse() {
     ) {
       excluded.push({
         symbol: contract,
-        reason:
-          'in_delisting'
+        reason: 'in_delisting'
       });
+      exclusionCounts['in_delisting'] =
+        (exclusionCounts['in_delisting'] ?? 0) + 1;
       continue;
     }
 
@@ -650,9 +698,10 @@ async function fetchUniverse() {
     if (exclusion.excluded) {
       excluded.push({
         symbol: contract,
-        reason:
-          exclusion.reason
+        reason: exclusion.reason
       });
+      exclusionCounts[exclusion.reason] =
+        (exclusionCounts[exclusion.reason] ?? 0) + 1;
       continue;
     }
 
@@ -666,9 +715,10 @@ async function fetchUniverse() {
     if (volumeQuote <= 0) {
       excluded.push({
         symbol: contract,
-        reason:
-          'missing_quote_volume'
+        reason: 'missing_quote_volume'
       });
+      exclusionCounts['missing_quote_volume'] =
+        (exclusionCounts['missing_quote_volume'] ?? 0) + 1;
       continue;
     }
 
@@ -697,9 +747,23 @@ async function fetchUniverse() {
     `[RS SCAN] Universe: ${eligible.length} eligible | ${excluded.length} excluded.`
   );
 
+  const reasonBreakdown = Object.entries(
+    exclusionCounts
+  )
+    .sort((a, b) => b[1] - a[1])
+    .map(([reason, count]) => `${reason}: ${count}`)
+    .join(' | ');
+
+  if (reasonBreakdown) {
+    console.log(
+      `[RS SCAN] Exclusion reasons: ${reasonBreakdown}`
+    );
+  }
+
   return {
     eligible,
-    excluded
+    excluded,
+    exclusionCounts
   };
 }
 
@@ -989,6 +1053,23 @@ async function main() {
     );
   }
 
+  atomicWriteJson(
+    EXCLUDED_REPORT_FILE,
+    {
+      generatedAt: new Date().toISOString(),
+      summary: {
+        eligible: universe.eligible.length,
+        excluded: universe.excluded.length,
+        reasonCounts: universe.exclusionCounts
+      },
+      excluded: universe.excluded
+    }
+  );
+
+  console.log(
+    `[RS SCAN] Exclusion report saved: ${EXCLUDED_REPORT_FILE}`
+  );
+
   console.log(
     '[RS SCAN] Fetching BTC 1h/4h candles...'
   );
@@ -1053,9 +1134,11 @@ async function main() {
       },
       exclusionPolicy: {
         description:
-          'Stablecoins, fiat pairs, leveraged/inverse products, metals, commodities, equity indices, stocks, ETFs, non-Latin names and similar non-crypto structures are excluded before analysis.',
+          'Stablecoins, fiat pairs, commodities, metals, indices, ETFs, equities (including all HK-listed tickers), leveraged/inverse products, and non-Latin contract names are excluded before analysis. Only crypto contracts proceed to relative-strength scoring.',
         excludedCount:
-          universe.excluded.length
+          universe.excluded.length,
+        reasonCounts:
+          universe.exclusionCounts
       }
     },
     btc: {
