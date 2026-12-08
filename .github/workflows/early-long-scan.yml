@@ -1,0 +1,157 @@
+name: Early Long Scanner
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: early-long-scanner
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan 15m early-long candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check idempotency
+        id: idempotency
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FILE="data/early-long-candidates.json"
+
+          if [ ! -f "$FILE" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "No previous file; proceeding."
+            exit 0
+          fi
+
+          LAST_SCAN=$(node -e "
+            const fs = require('fs');
+            try {
+              const d = JSON.parse(fs.readFileSync('$FILE', 'utf8'));
+              const t = d.generatedAt || (d.summary && d.summary.generatedAt) || '';
+              process.stdout.write(t);
+            } catch (e) {
+              process.stdout.write('');
+            }
+          ")
+
+          if [ -z "$LAST_SCAN" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "No timestamp; proceeding."
+            exit 0
+          fi
+
+          NOW=$(date -u +%s)
+          LAST_EPOCH=$(date -u -d "$LAST_SCAN" +%s 2>/dev/null || echo "")
+
+          if [ -z "$LAST_EPOCH" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "Unparsable timestamp '$LAST_SCAN'; proceeding."
+            exit 0
+          fi
+
+          DIFF=$((NOW - LAST_EPOCH))
+          echo "Last early-long scan: $LAST_SCAN ($DIFF seconds ago)"
+
+          # Skip only if a run happened less than 8 minutes ago.
+          # The controller uses a 15-minute cycle with a 13-minute
+          # minimum interval. 8 minutes here acts as a safety net
+          # against accidental double dispatch.
+          if [ "$DIFF" -lt 480 ]; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            echo "Recent scan detected; skipping."
+          else
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "Scan is due; proceeding."
+          fi
+
+      - name: Run early-long scanner
+        if: steps.idempotency.outputs.should_run == 'true'
+        run: node src/scripts/runEarlyLongScan.js
+
+      - name: Upload scan artifacts
+        if: always() && steps.idempotency.outputs.should_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: early-long-${{ github.run_id }}
+          path: |
+            data/early-long-candidates.json
+            data/early-long-excluded.json
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: Save early-long data
+        if: steps.idempotency.outputs.should_run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -- \
+            data/early-long-candidates.json \
+            data/early-long-excluded.json 2>/dev/null || true
+
+          if git diff --cached --quiet; then
+            echo "No early-long data changes to save."
+            exit 0
+          fi
+
+          git commit -m "Update early-long candidates"
+
+          MAX_ATTEMPTS=5
+          DELAY=5
+
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "Push attempt ${attempt}/${MAX_ATTEMPTS}"
+
+            if git push origin HEAD:main; then
+              echo "Early-long data saved successfully."
+              exit 0
+            fi
+
+            echo "::warning::Push failed; rebasing onto latest main..."
+
+            git fetch --depth=10 origin main
+
+            if git rebase origin/main; then
+              if git push origin HEAD:main; then
+                echo "Early-long data saved after rebase."
+                exit 0
+              fi
+            else
+              git rebase --abort || true
+            fi
+
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "Waiting ${DELAY} seconds before retry..."
+              sleep "$DELAY"
+              DELAY=$((DELAY * 2))
+            fi
+          done
+
+          echo "::error::Unable to persist early-long data."
+          exit 1
