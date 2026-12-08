@@ -1,0 +1,14 @@
+{
+  "name": "early-long-scanner",
+  "version": "1.0.0",
+  "description": "Early LONG signal scanner. 15m timeframe. Structural SL/TP. No fixed percentages.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/scripts/runEarlyLongScan.js",
+    "check": "node --check src/analysis/earlyLongStrength.js && node --check src/scripts/runEarlyLongScan.js",
+    "test": "node src/scripts/runEarlyLongScan.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
