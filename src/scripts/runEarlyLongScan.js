@@ -3,19 +3,22 @@
  *
  * Early LONG signal scanner.
  *
- * Steps:
- *   1. Load previous signals and check ACTIVE ones for WIN/LOSS/EXPIRED.
- *   2. Fetch the current USDT futures universe from Gate.
- *   3. Fetch 15m candles for BTC and every eligible asset.
- *   4. Analyze for early-long candidates (same logic as before).
- *   5. Convert new candidates into signals with structural SL and TP.
- *   6. Save signals, daily reports, and stats.
+ * Signal definition:
+ *   - SL and TP are structural (recent 32-candle high/low with ATR buffer)
+ *   - No fixed percentage for either
+ *   - Long-only, 15m timeframe
  *
- * Only LONG. Only 15m. No fixed percent SL or TP.
- * Stop-loss and take-profit are both derived from the recent 32-candle
- * structure of the asset, with an ATR-based buffer.
+ * Signal classification:
+ *   - isStrong = state === 'STARTING' OR score >= 75
+ *   - Everything else = normal
  *
- * Closed signals remain in the file. They are the source of daily reports.
+ * Outcome rules:
+ *   - WIN  : price reaches TP
+ *   - LOSS : price reaches SL
+ *   - EXPIRED : 24 hours passed without TP or SL
+ *
+ * Daily reports are grouped by detection date and split into
+ * strong vs normal so win rates are visible separately.
  */
 
 import fs from 'node:fs';
@@ -48,6 +51,8 @@ const COOLDOWN_MS = 60 * 60 * 1000;
 
 const MAX_CANDIDATES = 30;
 const MAX_SIGNAL_HISTORY_DAYS = 90;
+
+const STRONG_SCORE_THRESHOLD = 75;
 
 const DATA_DIR = path.resolve('data');
 const SIGNALS_FILE = path.join(
@@ -199,7 +204,7 @@ async function gateFetch(endpoint, params = {}, retries = MAX_RETRIES) {
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          'User-Agent': 'EarlyLongScanner/2.0'
+          'User-Agent': 'EarlyLongScanner/2.1'
         },
         signal: controller.signal
       });
@@ -420,16 +425,8 @@ async function fetchUniverse() {
     `[SIGNAL] Universe: ${eligible.length} eligible | ${excluded.length} excluded.`
   );
 
-  if (Object.keys(reasonCounts).length) {
-    console.log(
-      `[SIGNAL] Exclusion reasons: ${Object.entries(reasonCounts)
-        .map(([r, c]) => `${r}: ${c}`)
-        .join(' | ')}`
-    );
-  }
-
   return { eligible, excluded, reasonCounts };
-}
+  }
 
 let activeRequests = 0;
 const pendingResolvers = [];
@@ -495,7 +492,7 @@ async function fetchAllCandles(symbols) {
   return map;
 }
 
-// ─── Structural SL and TP calculation ────────────────────────
+// ─── Structural SL and TP ───────────────────────────────────
 function calculateStructuralSLTP(candles) {
   if (!Array.isArray(candles) || candles.length < STRUCTURE_LOOKBACK + 2) {
     return null;
@@ -516,24 +513,15 @@ function calculateStructuralSLTP(candles) {
 
   if (!Number.isFinite(maxHigh) || !Number.isFinite(minLow)) return null;
 
-  // SL: below recent structure with ATR buffer
   let sl = minLow - atr * SL_ATR_BUFFER;
-
-  // Ensure it isn't too tight
   const minSl = entry - atr * MIN_SL_ATR;
   if (sl > minSl) sl = minSl;
-
-  // Sanity: SL must be below entry
   if (sl >= entry) return null;
 
-  // TP: at recent high with small ATR buffer
   let tp = maxHigh + atr * TP_ATR_BUFFER;
-
-  // Ensure it isn't too close
   const minTp = entry + atr * MIN_TP_ATR;
   if (tp < minTp) tp = minTp;
 
-  // If structure is below entry (already broke out), use ATR fallback
   if (tp <= entry) {
     tp = entry + atr * 2;
   }
@@ -545,19 +533,27 @@ function calculateStructuralSLTP(candles) {
     sl,
     tp,
     atr,
-    structural: {
-      lookbackMax: maxHigh,
-      lookbackMin: minLow
-    }
+    structural: { lookbackMax: maxHigh, lookbackMin: minLow }
   };
 }
 
-// ─── Signal lifecycle ────────────────────────────────────────
+// ─── Signal construction ────────────────────────────────────
+function computeIsStrong(candidate) {
+  const score = Number(candidate?.score) || 0;
+  const state = candidate?.state;
+
+  if (state === 'STARTING') return true;
+  if (score >= STRONG_SCORE_THRESHOLD) return true;
+
+  return false;
+}
+
 function buildSignalFromCandidate(candidate, candles) {
   const sltp = calculateStructuralSLTP(candles);
   if (!sltp) return null;
 
   const now = new Date().toISOString();
+  const isStrong = computeIsStrong(candidate);
 
   return {
     id: `${candidate.symbol}_LONG_${Date.now()}`,
@@ -565,6 +561,7 @@ function buildSignalFromCandidate(candidate, candles) {
     direction: 'LONG',
     status: 'ACTIVE',
     result: null,
+    isStrong,
 
     entry: Number(sltp.entry.toFixed(8)),
     sl: Number(sltp.sl.toFixed(8)),
@@ -680,7 +677,7 @@ function applyOutcome(signal, outcome) {
   signal.outcomeReason = outcome.reason;
 }
 
-// ─── Cooldown and per-symbol uniqueness ─────────────────────
+// ─── Blocked symbols ───────────────────────────────────────
 function buildActiveSymbolSet(signals) {
   const set = new Set();
   for (const s of signals) {
@@ -702,12 +699,39 @@ function buildCooldownSymbolSet(signals) {
   return set;
 }
 
-// ─── Reports ─────────────────────────────────────────────────
+// ─── Reports and stats ─────────────────────────────────────
 function getDateKey(iso) {
   if (!iso) return null;
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return null;
   return d.toISOString().slice(0, 10);
+}
+
+function classifyAggregates(list) {
+  const agg = {
+    detected: 0,
+    wins: 0,
+    losses: 0,
+    expired: 0,
+    active: 0
+  };
+
+  for (const s of list) {
+    agg.detected++;
+    if (s.status === 'WIN') agg.wins++;
+    else if (s.status === 'LOSS') agg.losses++;
+    else if (s.status === 'EXPIRED') agg.expired++;
+    else if (s.status === 'ACTIVE') agg.active++;
+  }
+
+  const finished = agg.wins + agg.losses;
+  return {
+    ...agg,
+    finished,
+    winRate: finished > 0
+      ? Number(((agg.wins / finished) * 100).toFixed(2))
+      : null
+  };
 }
 
 function buildDailyReports(signals) {
@@ -720,21 +744,16 @@ function buildDailyReports(signals) {
     if (!map.has(dateKey)) {
       map.set(dateKey, {
         date: dateKey,
-        detected: 0,
-        wins: 0,
-        losses: 0,
-        expired: 0,
-        active: 0
+        all: [],
+        strong: [],
+        normal: []
       });
     }
 
-    const day = map.get(dateKey);
-    day.detected++;
-
-    if (signal.status === 'WIN') day.wins++;
-    else if (signal.status === 'LOSS') day.losses++;
-    else if (signal.status === 'EXPIRED') day.expired++;
-    else if (signal.status === 'ACTIVE') day.active++;
+    const bucket = map.get(dateKey);
+    bucket.all.push(signal);
+    if (signal.isStrong) bucket.strong.push(signal);
+    else bucket.normal.push(signal);
   }
 
   const cutoff = new Date();
@@ -742,55 +761,35 @@ function buildDailyReports(signals) {
   const cutoffKey = cutoff.toISOString().slice(0, 10);
 
   return [...map.values()]
-    .filter(r => r.date >= cutoffKey)
+    .filter(b => b.date >= cutoffKey)
     .sort((a, b) => b.date.localeCompare(a.date))
-    .map(r => {
-      const finished = r.wins + r.losses;
-      return {
-        ...r,
-        finished,
-        winRate: finished > 0
-          ? Number(((r.wins / finished) * 100).toFixed(2))
-          : 0
-      };
-    });
+    .map(b => ({
+      date: b.date,
+      all: classifyAggregates(b.all),
+      strong: classifyAggregates(b.strong),
+      normal: classifyAggregates(b.normal)
+    }));
 }
 
 function computeStats(signals) {
-  let active = 0;
-  let wins = 0;
-  let losses = 0;
-  let expired = 0;
+  const all = classifyAggregates(signals);
+  const strong = classifyAggregates(signals.filter(s => s.isStrong));
+  const normal = classifyAggregates(signals.filter(s => !s.isStrong));
+
   let totalR = 0;
-
   for (const s of signals) {
-    if (s.status === 'ACTIVE') active++;
-    else if (s.status === 'WIN') wins++;
-    else if (s.status === 'LOSS') losses++;
-    else if (s.status === 'EXPIRED') expired++;
-
-    if (Number.isFinite(s.rMultiple)) {
-      totalR += s.rMultiple;
-    }
+    if (Number.isFinite(s.rMultiple)) totalR += s.rMultiple;
   }
 
-  const finished = wins + losses;
-
   return {
-    total: signals.length,
-    active,
-    wins,
-    losses,
-    expired,
-    finished,
-    winRate: finished > 0
-      ? Number(((wins / finished) * 100).toFixed(2))
-      : 0,
+    all,
+    strong,
+    normal,
     totalR: Number(totalR.toFixed(4))
   };
 }
 
-// ─── Main ────────────────────────────────────────────────────
+// ─── Main ───────────────────────────────────────────────────
 async function main() {
   const startedAt = Date.now();
 
@@ -808,21 +807,15 @@ async function main() {
     ? [...previous.signals]
     : [];
 
-  console.log(
-    `[SIGNAL] Loaded ${signals.length} signals from previous state.`
-  );
+  console.log(`[SIGNAL] Loaded ${signals.length} signals from previous state.`);
 
   const activeAtStart = signals.filter(s => s.status === 'ACTIVE');
-  console.log(
-    `[SIGNAL] Active signals at start: ${activeAtStart.length}`
-  );
+  console.log(`[SIGNAL] Active signals at start: ${activeAtStart.length}`);
 
   const universe = await fetchUniverse();
 
   if (universe.eligible.length < 5) {
-    throw new Error(
-      `Only ${universe.eligible.length} eligible assets found.`
-    );
+    throw new Error(`Only ${universe.eligible.length} eligible assets found.`);
   }
 
   atomicWriteJson(EXCLUDED_REPORT_FILE, {
@@ -832,20 +825,12 @@ async function main() {
     excluded: universe.excluded
   });
 
-  console.log(
-    `[SIGNAL] Exclusion report saved to ${EXCLUDED_REPORT_FILE}`
-  );
-
-  console.log('[SIGNAL] Fetching BTC 15m candles...');
+  console.log(`[SIGNAL] Fetching BTC 15m candles...`);
   const btcCandles = await fetch15mCandles('BTC_USDT');
 
   if (!Array.isArray(btcCandles) || btcCandles.length < 96) {
-    throw new Error(
-      `Insufficient BTC 15m candles: got ${btcCandles.length}.`
-    );
+    throw new Error(`Insufficient BTC 15m candles: got ${btcCandles.length}.`);
   }
-
-  console.log(`[SIGNAL] BTC candles: ${btcCandles.length}`);
 
   const activeSymbolsAtStart = buildActiveSymbolSet(signals);
   const symbolsToFetch = new Set([
@@ -854,19 +839,17 @@ async function main() {
   ]);
 
   console.log(
-    `[SIGNAL] Fetching 15m candles for ${symbolsToFetch.size} symbols (universe + active signals)...`
+    `[SIGNAL] Fetching 15m candles for ${symbolsToFetch.size} symbols...`
   );
 
   const candleMap = await fetchAllCandles(symbolsToFetch);
   console.log(`[SIGNAL] Candles received for ${candleMap.size} symbols.`);
 
-  // 1. Update active signals
   console.log('[SIGNAL] Checking active signals for outcomes...');
   const justClosed = [];
 
   for (const signal of signals) {
     if (signal.status !== 'ACTIVE') continue;
-
     const candles = candleMap.get(signal.symbol) || [];
     const outcome = checkSignalOutcome(signal, candles);
 
@@ -881,40 +864,24 @@ async function main() {
     for (const s of justClosed) {
       console.log(
         `[SIGNAL]   ${s.symbol} ${s.status} ` +
-          `R=${s.rMultiple !== null ? s.rMultiple.toFixed(2) : 'n/a'} ` +
-          `price=${s.closePrice ?? 'n/a'}`
+        `${s.isStrong ? '(STRONG)' : '(normal)'} ` +
+        `R=${s.rMultiple !== null ? s.rMultiple.toFixed(2) : 'n/a'}`
       );
     }
   } else {
     console.log('[SIGNAL] No active signals closed this run.');
   }
 
-  // 2. Analyze new candidates
   const activeSymbols = buildActiveSymbolSet(signals);
   const cooldownSymbols = buildCooldownSymbolSet(signals);
-
-  const blocked = new Set([
-    ...activeSymbols,
-    ...cooldownSymbols
-  ]);
+  const blocked = new Set([...activeSymbols, ...cooldownSymbols]);
 
   const assignableAssets = universe.eligible
     .filter(a => !blocked.has(a.symbol))
-    .map(a => ({
-      symbol: a.symbol,
-      candles: candleMap.get(a.symbol) || []
-    }))
+    .map(a => ({ symbol: a.symbol, candles: candleMap.get(a.symbol) || [] }))
     .filter(a => a.candles.length > 0);
 
-  console.log(
-    `[SIGNAL] Analyzing ${assignableAssets.length} assets for new candidates.`
-  );
-  console.log(
-    `[SIGNAL]   Blocked by active signal: ${activeSymbols.size}`
-  );
-  console.log(
-    `[SIGNAL]   Blocked by cooldown: ${cooldownSymbols.size}`
-  );
+  console.log(`[SIGNAL] Analyzing ${assignableAssets.length} assets for new candidates.`);
 
   const result = analyzeEarlyLongCandidates(
     assignableAssets,
@@ -922,11 +889,8 @@ async function main() {
     MAX_CANDIDATES
   );
 
-  console.log(
-    `[SIGNAL] Qualified candidates found: ${result.candidates.length}`
-  );
+  console.log(`[SIGNAL] Qualified candidates: ${result.candidates.length}`);
 
-  // 3. Create signals from candidates
   const newSignals = [];
 
   for (const candidate of result.candidates) {
@@ -934,9 +898,7 @@ async function main() {
     const signal = buildSignalFromCandidate(candidate, candles);
 
     if (!signal) {
-      console.log(
-        `[SIGNAL]   Skipped ${candidate.symbol} (structural SL/TP not viable).`
-      );
+      console.log(`[SIGNAL]   Skipped ${candidate.symbol} (SL/TP not viable).`);
       continue;
     }
 
@@ -948,18 +910,14 @@ async function main() {
     console.log(`[SIGNAL] ${newSignals.length} new signal(s) created:`);
     for (const s of newSignals) {
       console.log(
-        `[SIGNAL]   + ${s.symbol} [${s.state}] ` +
-          `entry=${s.entry} ` +
-          `SL=${s.sl} ` +
-          `TP=${s.tp} ` +
-          `score=${s.score}`
+        `[SIGNAL]   + ${s.symbol} [${s.state}]${s.isStrong ? ' ⭐STRONG' : ''} ` +
+        `entry=${s.entry} SL=${s.sl} TP=${s.tp} score=${s.score}`
       );
     }
   } else {
     console.log('[SIGNAL] No new signals this run.');
   }
 
-  // 4. Trim signal history to keep file size manageable
   const cutoff = Date.now() - MAX_SIGNAL_HISTORY_DAYS * 24 * 60 * 60 * 1000;
   const trimmedSignals = signals.filter(s => {
     if (s.status === 'ACTIVE') return true;
@@ -974,12 +932,10 @@ async function main() {
     );
   }
 
-  // 5. Build reports and stats
   const finalSignals = trimmedSignals;
   const dailyReports = buildDailyReports(finalSignals);
   const stats = computeStats(finalSignals);
 
-  // 6. Save
   const output = {
     generatedAt: new Date().toISOString(),
     timeframe: '15m',
@@ -994,8 +950,9 @@ async function main() {
       qualifiedCandidates: result.candidates.length,
       newSignals: newSignals.length,
       closedThisRun: justClosed.length,
-      activeSignals: stats.active,
-      totalSignals: stats.total,
+      activeSignals: stats.all.active,
+      strongActive: stats.strong.active,
+      totalSignals: stats.all.detected,
       btcCandleCount: btcCandles.length,
       executionDurationMs: Date.now() - startedAt
     }
@@ -1003,32 +960,43 @@ async function main() {
 
   atomicWriteJson(SIGNALS_FILE, output);
 
-  console.log('\n[SIGNAL] Stats:');
-  console.log(`[SIGNAL]   Total signals: ${stats.total}`);
-  console.log(`[SIGNAL]   Active: ${stats.active}`);
-  console.log(`[SIGNAL]   Wins: ${stats.wins}`);
-  console.log(`[SIGNAL]   Losses: ${stats.losses}`);
-  console.log(`[SIGNAL]   Expired: ${stats.expired}`);
-  console.log(`[SIGNAL]   Win rate: ${stats.winRate}%`);
-  console.log(`[SIGNAL]   Total R: ${stats.totalR}`);
+  console.log('\n[SIGNAL] Stats (all):');
+  console.log(`[SIGNAL]   Detected: ${stats.all.detected}`);
+  console.log(`[SIGNAL]   Active: ${stats.all.active}`);
+  console.log(`[SIGNAL]   Wins: ${stats.all.wins}`);
+  console.log(`[SIGNAL]   Losses: ${stats.all.losses}`);
+  console.log(`[SIGNAL]   Expired: ${stats.all.expired}`);
+  console.log(`[SIGNAL]   Win rate: ${stats.all.winRate ?? '—'}%`);
+
+  console.log('\n[SIGNAL] Stats (strong):');
+  console.log(`[SIGNAL]   Detected: ${stats.strong.detected}`);
+  console.log(`[SIGNAL]   Active: ${stats.strong.active}`);
+  console.log(`[SIGNAL]   Wins: ${stats.strong.wins}`);
+  console.log(`[SIGNAL]   Losses: ${stats.strong.losses}`);
+  console.log(`[SIGNAL]   Win rate: ${stats.strong.winRate ?? '—'}%`);
+
+  console.log('\n[SIGNAL] Stats (normal):');
+  console.log(`[SIGNAL]   Detected: ${stats.normal.detected}`);
+  console.log(`[SIGNAL]   Active: ${stats.normal.active}`);
+  console.log(`[SIGNAL]   Wins: ${stats.normal.wins}`);
+  console.log(`[SIGNAL]   Losses: ${stats.normal.losses}`);
+  console.log(`[SIGNAL]   Win rate: ${stats.normal.winRate ?? '—'}%`);
+
+  console.log(`[SIGNAL]   Total R (all): ${stats.totalR}`);
 
   if (dailyReports.length) {
-    console.log('[SIGNAL] Recent daily reports:');
+    console.log('[SIGNAL] Recent daily reports (top 5):');
     for (const r of dailyReports.slice(0, 5)) {
       console.log(
         `[SIGNAL]   ${r.date} | ` +
-          `detected: ${r.detected} | ` +
-          `W: ${r.wins} | L: ${r.losses} | ` +
-          `expired: ${r.expired} | ` +
-          `active: ${r.active} | ` +
-          `win rate: ${r.winRate}%`
+        `all: ${r.all.wins}W/${r.all.losses}L/${r.all.active}A (${r.all.winRate ?? '—'}%) | ` +
+        `strong: ${r.strong.wins}W/${r.strong.losses}L (${r.strong.winRate ?? '—'}%) | ` +
+        `normal: ${r.normal.wins}W/${r.normal.losses}L (${r.normal.winRate ?? '—'}%)`
       );
     }
   }
 
-  console.log(
-    `\n[SIGNAL] Output saved to ${SIGNALS_FILE}`
-  );
+  console.log(`\n[SIGNAL] Output saved to ${SIGNALS_FILE}`);
   console.log(
     `[SIGNAL] Completed in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
   );
