@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>کاندیدهای اولیه صعود — ۱۵ دقیقه</title>
+  <title>سیگنال‌های اولیه صعود — ۱۵ دقیقه</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
     * { font-family: 'Vazirmatn', sans-serif; }
@@ -37,10 +37,10 @@
     .leader-card { transition: all 0.25s ease; }
     .leader-card:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
 
-    .starting-border { border-right: 3px solid #10b981; }
-    .building-border { border-right: 3px solid #06b6d4; }
-    .emerging-border { border-right: 3px solid #8b5cf6; }
-    .watch-border { border-right: 3px solid #64748b; }
+    .status-active { border-right: 3px solid #10b981; }
+    .status-win { border-right: 3px solid #22c55e; }
+    .status-loss { border-right: 3px solid #f43f5e; }
+    .status-expired { border-right: 3px solid #64748b; }
 
     .rank-badge {
       width: 34px; height: 34px;
@@ -53,32 +53,31 @@
     .rank-3 { background: linear-gradient(135deg, #d97706, #92400e); color: #fef3c7; }
     .rank-default { background: rgba(255,255,255,0.06); color: #94a3b8; }
 
-    .state-badge {
+    .badge {
       font-size: 10px; padding: 4px 10px; border-radius: 8px;
       font-weight: 700; letter-spacing: 0.02em; border-width: 1px;
     }
+    .badge-active { background: rgba(16,185,129,0.20); color: #6ee7b7; border-color: rgba(16,185,129,0.5); }
+    .badge-win { background: rgba(34,197,94,0.20); color: #86efac; border-color: rgba(34,197,94,0.5); }
+    .badge-loss { background: rgba(244,63,94,0.20); color: #fda4af; border-color: rgba(244,63,94,0.5); }
+    .badge-expired { background: rgba(100,116,139,0.20); color: #cbd5e1; border-color: rgba(100,116,139,0.5); }
 
-    .state-starting {
-      background: linear-gradient(135deg, rgba(16,185,129,0.30), rgba(16,185,129,0.10));
-      color: #6ee7b7;
-      border-color: rgba(16,185,129,0.6);
-      box-shadow: 0 0 20px rgba(16,185,129,0.35);
+    .badge-strong {
+      background: linear-gradient(135deg, rgba(251,191,36,0.28), rgba(251,191,36,0.10));
+      color: #fcd34d;
+      border-color: rgba(251,191,36,0.6);
+      box-shadow: 0 0 14px rgba(251,191,36,0.35);
     }
-    .state-building {
-      background: rgba(6,182,212,0.20);
-      color: #67e8f9;
-      border-color: rgba(6,182,212,0.5);
-    }
-    .state-emerging {
-      background: rgba(139,92,246,0.20);
-      color: #c4b5fd;
-      border-color: rgba(139,92,246,0.5);
-    }
-    .state-watch {
+    .badge-normal {
       background: rgba(100,116,139,0.20);
       color: #cbd5e1;
-      border-color: rgba(100,116,139,0.5);
+      border-color: rgba(100,116,139,0.4);
     }
+
+    .badge-starting { background: rgba(16,185,129,0.20); color: #6ee7b7; border-color: rgba(16,185,129,0.5); }
+    .badge-building { background: rgba(6,182,212,0.20); color: #67e8f9; border-color: rgba(6,182,212,0.5); }
+    .badge-emerging { background: rgba(139,92,246,0.20); color: #c4b5fd; border-color: rgba(139,92,246,0.5); }
+    .badge-watch { background: rgba(100,116,139,0.20); color: #cbd5e1; border-color: rgba(100,116,139,0.5); }
 
     .pulse-dot {
       width: 8px; height: 8px; border-radius: 50%;
@@ -100,7 +99,7 @@
       background: rgba(2,6,23,0.5);
       border: 1px solid rgba(255,255,255,0.05);
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 8px 10px;
     }
 
     .filter-select {
@@ -112,6 +111,26 @@
       background-size: 16px;
       padding-left: 32px;
       padding-right: 12px;
+    }
+
+    .timer-text { font-family: 'JetBrains Mono', monospace; }
+
+    .report-row {
+      display: grid;
+      grid-template-columns: 100px 1fr 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .report-row:last-child { border-bottom: none; }
+    .report-row:hover { background: rgba(255,255,255,0.02); }
+    @media (max-width: 640px) {
+      .report-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+        padding: 12px;
+      }
     }
 
     @keyframes fadeIn {
@@ -148,7 +167,7 @@
           <span class="text-2xl">🌱</span>
         </div>
         <div>
-          <h1 class="text-2xl md:text-3xl font-black text-white tracking-tight">کاندیدهای اولیه صعود</h1>
+          <h1 class="text-2xl md:text-3xl font-black text-white tracking-tight">سیگنال‌های اولیه صعود</h1>
           <p class="text-slate-400 text-sm mt-1">ارزهایی که تازه شروع به قوی‌تر شدن نسبت به بیت‌کوین کرده‌اند — تایم‌فریم ۱۵ دقیقه</p>
         </div>
       </div>
@@ -160,33 +179,44 @@
     </div>
   </header>
 
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-    <div class="glass rounded-2xl p-4 fade-in">
-      <div class="text-xs text-slate-400 font-medium">بررسی‌شده</div>
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 fade-in">
+    <div class="glass rounded-2xl p-4">
+      <div class="text-xs text-slate-400 font-medium">سیگنال فعال</div>
       <div class="flex items-baseline justify-between mt-2">
-        <div id="stat-analyzed" class="text-2xl font-black font-mono text-white">—</div>
-        <span class="text-xl">🌐</span>
+        <div id="stat-active" class="text-2xl font-black font-mono text-emerald-400">—</div>
+        <span class="text-lg">🎯</span>
       </div>
     </div>
-    <div class="glass rounded-2xl p-4 fade-in">
-      <div class="text-xs text-slate-400 font-medium">حذف‌شده</div>
+    <div class="glass rounded-2xl p-4">
+      <div class="text-xs text-slate-400 font-medium">قویِ فعال</div>
       <div class="flex items-baseline justify-between mt-2">
-        <div id="stat-excluded" class="text-2xl font-black font-mono text-slate-400">—</div>
-        <span class="text-xl">🚫</span>
+        <div id="stat-strong-active" class="text-2xl font-black font-mono text-amber-300">—</div>
+        <span class="text-lg">⭐</span>
       </div>
     </div>
-    <div class="glass rounded-2xl p-4 fade-in">
-      <div class="text-xs text-slate-400 font-medium">کاندید نهایی</div>
-      <div class="flex items-baseline justify-between mt-2">
-        <div id="stat-candidates" class="text-2xl font-black font-mono text-emerald-400">—</div>
-        <span class="text-xl">🎯</span>
+    <div class="glass rounded-2xl p-4">
+      <div class="text-xs text-slate-400 font-medium">موفق / ناموفق</div>
+      <div class="flex items-baseline justify-between mt-2 gap-1">
+        <div class="flex items-baseline gap-1">
+          <span id="stat-wins" class="text-xl font-black font-mono text-emerald-400">—</span>
+          <span class="text-slate-600 text-sm">/</span>
+          <span id="stat-losses" class="text-xl font-black font-mono text-rose-400">—</span>
+        </div>
+        <span class="text-lg">📊</span>
       </div>
     </div>
-    <div class="glass rounded-2xl p-4 fade-in">
-      <div class="text-xs text-slate-400 font-medium">آماده شروع</div>
+    <div class="glass rounded-2xl p-4">
+      <div class="text-xs text-slate-400 font-medium">درصد موفقیت قوی</div>
       <div class="flex items-baseline justify-between mt-2">
-        <div id="stat-starting" class="text-2xl font-black font-mono text-emerald-300">—</div>
-        <span class="text-xl">🔥</span>
+        <div id="stat-strong-winrate" class="text-2xl font-black font-mono text-amber-300">—</div>
+        <span class="text-lg">🔥</span>
+      </div>
+    </div>
+    <div class="glass rounded-2xl p-4 col-span-2 lg:col-span-1">
+      <div class="text-xs text-slate-400 font-medium">درصد موفقیت کل</div>
+      <div class="flex items-baseline justify-between mt-2">
+        <div id="stat-all-winrate" class="text-2xl font-black font-mono text-cyan-300">—</div>
+        <span class="text-lg">📈</span>
       </div>
     </div>
   </div>
@@ -196,21 +226,27 @@
       <div class="flex items-center gap-2 flex-wrap flex-1 min-w-0">
         <span class="text-xs text-slate-400 whitespace-nowrap">🔍 فیلتر:</span>
         <select id="filter-select" class="filter-select bg-slate-900/60 border border-slate-700/60 text-slate-200 rounded-lg py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 flex-1 max-w-md">
-          <option value="all">📋 همه کاندیدها</option>
-          <optgroup label="🎯 وضعیت">
-            <option value="starting">آماده شروع (STARTING)</option>
-            <option value="building">در حال قوی‌تر شدن (BUILDING)</option>
-            <option value="emerging">در حال ظهور (EMERGING)</option>
-            <option value="watch">زیر نظر (WATCH)</option>
+          <option value="active_first">⭐ فعال‌ها اول، سپس بسته‌شده‌ها</option>
+          <optgroup label="📊 وضعیت">
+            <option value="active_only">فقط فعال</option>
+            <option value="win_only">فقط موفق</option>
+            <option value="loss_only">فقط ناموفق</option>
+            <option value="expired_only">فقط منقضی</option>
+            <option value="closed_only">همه بسته‌شده‌ها</option>
           </optgroup>
-          <optgroup label="📊 معیارها">
-            <option value="high_room">فاصله زیاد از اوج (≥ ۷۰٪)</option>
-            <option value="high_volume">حجم بالا (≥ ۱٫۵x)</option>
-            <option value="low_position">نزدیک کف رنج (≤ ۳۰٪)</option>
+          <optgroup label="🏆 قوت">
+            <option value="strong_only">⭐ فقط سیگنال‌های قوی</option>
+            <option value="normal_only">سیگنال‌های معمولی</option>
           </optgroup>
-          <optgroup label="🏆 کیفیت">
-            <option value="score_above_75">امتیاز ۷۵ یا بالاتر</option>
-            <option value="score_above_60">امتیاز ۶۰ یا بالاتر</option>
+          <optgroup label="🎯 حالت اولیه">
+            <option value="starting_only">STARTING</option>
+            <option value="building_only">BUILDING</option>
+            <option value="emerging_only">EMERGING</option>
+          </optgroup>
+          <optgroup label="⏱ زمان">
+            <option value="last_hour">فقط ۱ ساعت اخیر</option>
+            <option value="last_6h">فقط ۶ ساعت اخیر</option>
+            <option value="last_24h">فقط ۲۴ ساعت اخیر</option>
           </optgroup>
         </select>
       </div>
@@ -223,58 +259,50 @@
     </div>
   </div>
 
-  <section id="candidates-container" class="space-y-5"></section>
+  <section id="signals-container" class="space-y-5"></section>
+
+  <section class="glass rounded-2xl p-5 fade-in">
+    <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+      <h2 class="text-lg font-black text-white flex items-center gap-2">
+        <span>📊</span>
+        <span>گزارش روزانه</span>
+      </h2>
+      <div class="text-xs text-slate-500">
+        موفقیت بر اساس سیگنال‌های بسته‌شده هر روز
+      </div>
+    </div>
+    <div id="daily-reports" class="space-y-2"></div>
+  </section>
 
   <footer class="glass rounded-2xl p-5 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-3 fade-in">
     <div class="flex items-center gap-2 flex-wrap">
       <span class="inline-block w-2 h-2 rounded-full" style="background:#f59e0b"></span><span>BTC</span>
       <span class="inline-block w-2 h-2 rounded-full ml-3" style="background:#34d399"></span><span>ارز</span>
       <span class="inline-block w-2 h-2 rounded-full ml-3" style="background:#38bdf8"></span><span>قدرت نسبی</span>
-      <span class="inline-block w-2 h-2 rounded-full ml-3" style="background:#94a3b8"></span><span>حجم</span>
     </div>
-    <div>فقط ارزهای ابتدای حرکت صعودی نسبت به بیت‌کوین</div>
+    <div>قدرت نسبی = بازده ارز منهای بازده بیت‌کوین</div>
   </footer>
 </div>
 <script>
-  const CANDIDATES_URL = './data/early-long-candidates.json';
+  const SIGNALS_URL = './data/early-long-signals.json';
 
-  const stateMeta = {
-    STARTING: {
-      label: 'آماده شروع',
-      labelShort: 'STARTING',
-      badgeClass: 'state-starting',
-      borderClass: 'starting-border',
-      color: '#10b981',
-      emoji: '🔥'
-    },
-    BUILDING: {
-      label: 'در حال قوی‌تر شدن',
-      labelShort: 'BUILDING',
-      badgeClass: 'state-building',
-      borderClass: 'building-border',
-      color: '#06b6d4',
-      emoji: '📈'
-    },
-    EMERGING: {
-      label: 'در حال ظهور',
-      labelShort: 'EMERGING',
-      badgeClass: 'state-emerging',
-      borderClass: 'emerging-border',
-      color: '#8b5cf6',
-      emoji: '🌱'
-    },
-    WATCH: {
-      label: 'زیر نظر',
-      labelShort: 'WATCH',
-      badgeClass: 'state-watch',
-      borderClass: 'watch-border',
-      color: '#64748b',
-      emoji: '👀'
-    }
+  const statusMeta = {
+    ACTIVE: { label: 'فعال', class: 'badge-active', border: 'status-active', color: '#10b981' },
+    WIN: { label: 'موفق', class: 'badge-win', border: 'status-win', color: '#22c55e' },
+    LOSS: { label: 'ناموفق', class: 'badge-loss', border: 'status-loss', color: '#f43f5e' },
+    EXPIRED: { label: 'منقضی', class: 'badge-expired', border: 'status-expired', color: '#64748b' }
   };
 
-  let candidatesData = null;
-  let currentFilter = 'all';
+  const stateMeta = {
+    STARTING: { label: 'STARTING', class: 'badge-starting' },
+    BUILDING: { label: 'BUILDING', class: 'badge-building' },
+    EMERGING: { label: 'EMERGING', class: 'badge-emerging' },
+    WATCH: { label: 'WATCH', class: 'badge-watch' }
+  };
+
+  let data = null;
+  let currentFilter = 'active_first';
+  let timerInterval = null;
 
   function escapeHtml(v) {
     return String(v ?? '')
@@ -309,10 +337,10 @@
     return n.toFixed(decimals);
   }
 
-  function formatPct(v) {
+  function formatPct(v, decimals = 1) {
     const n = Number(v);
     if (!Number.isFinite(n)) return '—';
-    return n.toFixed(1) + '٪';
+    return n.toFixed(decimals) + '٪';
   }
 
   function safeNum(v) {
@@ -320,165 +348,148 @@
     return Number.isFinite(n) ? n : null;
   }
 
-  function getStateMeta(state) {
-    return stateMeta[state] || stateMeta.WATCH;
+  // ─── Live timer ──────────────────────────────────────────────
+  function formatElapsed(fromIso, toTime) {
+    if (!fromIso) return '—';
+    const from = new Date(fromIso).getTime();
+    if (!Number.isFinite(from)) return '—';
+    const to = toTime || Date.now();
+    const diff = Math.max(0, to - from);
+    const totalSec = Math.floor(diff / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+    const seconds = totalSec % 60;
+
+    const parts = [];
+    if (days > 0) parts.push(`${days} روز`);
+    if (hours > 0) parts.push(`${hours} ساعت`);
+    if (minutes > 0) parts.push(`${minutes} دقیقه`);
+    if (parts.length === 0) parts.push(`${seconds} ثانیه`);
+
+    return parts.join(' و ');
   }
 
-  // ─── Big 15-minute chart ──────────────────────────────────
-  function renderBig15mChart(candidate, btcCandles) {
-    const candles = candidate.candles || [];
+  function updateAllTimers() {
+    const now = Date.now();
+    const els = document.querySelectorAll('[data-timer-from]');
+    els.forEach(el => {
+      const from = el.getAttribute('data-timer-from');
+      const suffix = el.getAttribute('data-timer-suffix') || 'از صدور';
+      el.textContent = `${formatElapsed(from, now)} ${suffix}`;
+    });
+  }
 
-    if (candles.length < 4) {
+  function startTimer() {
+    if (timerInterval) clearInterval(timerInterval);
+    updateAllTimers();
+    timerInterval = setInterval(updateAllTimers, 1000);
+  }
+
+  // ─── Big trend chart: asset vs BTC cumulative return ─────────
+  function renderTrendChart(candles, symbol) {
+    if (!Array.isArray(candles) || candles.length < 4) {
       return '<div class="text-slate-600 text-[11px] flex items-center justify-center h-full">داده کافی نیست</div>';
     }
 
     const W = 720;
-    const H = 260;
+    const H = 220;
     const PAD = 24;
-    const priceH = 130;
-    const rsH = 60;
-    const volumeH = 40;
-    const priceTop = PAD;
-    const rsTop = priceTop + priceH + 8;
-    const volumeTop = rsTop + rsH + 8;
 
-    // Build BTC price map aligned by time
-    const btcByTime = new Map();
-    if (Array.isArray(btcCandles)) {
-      for (const b of btcCandles) {
-        if (Array.isArray(b) && b.length >= 2) {
-          btcByTime.set(Number(b[0]), Number(b[1]));
-        }
-      }
+    // candles format: [time, close, volume, relReturn]
+    const time0 = candles[0][0];
+    const close0 = candles[0][1];
+    if (!close0 || close0 <= 0) {
+      return '<div class="text-slate-600 text-[11px] flex items-center justify-center h-full">داده کافی نیست</div>';
     }
 
-    // Cumulative alt return (normalized to first candle = 0)
-    const firstAltClose = Number(candles[0][1]) || 1;
-    const altCum = candles.map(c => {
+    // Cumulative asset return
+    const assetCum = candles.map(c => {
       const close = Number(c[1]);
       if (!Number.isFinite(close) || close <= 0) return null;
-      return ((close - firstAltClose) / firstAltClose) * 100;
+      return ((close - close0) / close0) * 100;
     });
 
-    // Cumulative BTC return from same starting time
-    const firstBtcClose = (() => {
-      const firstTime = Number(candles[0][0]);
-      for (const b of btcCandles || []) {
-        if (Array.isArray(b) && Number(b[0]) >= firstTime - 900000) {
-          return Number(b[1]);
-        }
-      }
-      return null;
-    })();
-
-    const btcCum = candles.map(c => {
-      const close = btcByTime.get(Number(c[0]));
-      if (!Number.isFinite(close) || !Number.isFinite(firstBtcClose) || firstBtcClose <= 0) return null;
-      return ((close - firstBtcClose) / firstBtcClose) * 100;
+    // Cumulative relative strength
+    let relCum = 0;
+    const relCumArr = candles.map(c => {
+      const r = Number(c[3]);
+      if (!Number.isFinite(r)) return null;
+      relCum += r * 100;
+      return relCum;
     });
 
-    // Relative strength (cumulative RS) — from candle[3] which is per-candle relReturn
-    let relAccum = 0;
-    const relCum = candles.map(c => {
-      const relRet = Number(c[3]);
-      if (!Number.isFinite(relRet)) return null;
-      relAccum += relRet * 100;
-      return relAccum;
+    // Reverse-engineer approximate BTC cumulative from asset - rel
+    // (BTC cum ≈ asset cum - relative strength cum)
+    const btcCumApprox = candles.map((c, i) => {
+      if (!Number.isFinite(assetCum[i]) || !Number.isFinite(relCumArr[i])) return null;
+      return assetCum[i] - relCumArr[i];
     });
 
-    const volumes = candles.map(c => Number(c[2]) || 0);
+    const allValues = [...assetCum, ...btcCumApprox].filter(v => Number.isFinite(v));
+    if (allValues.length < 4) {
+      return '<div class="text-slate-600 text-[11px] flex items-center justify-center h-full">داده کافی نیست</div>';
+    }
 
-    const validAlt = altCum.filter(v => Number.isFinite(v));
-    const validBtc = btcCum.filter(v => Number.isFinite(v));
-    const allPrices = [...validAlt, ...validBtc];
+    const minV = Math.min(...allValues);
+    const maxV = Math.max(...allValues);
+    const range = maxV - minV || 1;
 
-    let priceMax = Math.max(...allPrices, 0.01);
-    let priceMin = Math.min(...allPrices);
-    if (!Number.isFinite(priceMin)) priceMin = 0;
-    const priceRange = priceMax - priceMin || 1;
-
-    const step = (W - PAD * 2) / Math.max(candles.length - 1, 1);
+    const step = (W - PAD * 2) / (candles.length - 1);
     const x = i => PAD + i * step;
-    const yPrice = v => priceTop + priceH - ((v - priceMin) / priceRange) * priceH;
+    const y = v => H - PAD - ((v - minV) / range) * (H - PAD * 2);
 
-    const validRel = relCum.filter(v => Number.isFinite(v));
-    const relMax = Math.max(...validRel, 0.01);
-    const relMin = Math.min(...validRel);
-    const relRange = relMax - relMin || 1;
-    const yRel = v => rsTop + rsH - ((v - relMin) / relRange) * rsH;
-
-    const volMax = Math.max(...volumes, 0.0001);
-    const yVol = v => volumeTop + volumeH - (v / volMax) * volumeH;
-
-    const altPath = [];
+    const assetPath = [];
     const btcPath = [];
     const relPath = [];
 
     for (let i = 0; i < candles.length; i++) {
-      if (Number.isFinite(altCum[i])) altPath.push([x(i), yPrice(altCum[i])]);
-      if (Number.isFinite(btcCum[i])) btcPath.push([x(i), yPrice(btcCum[i])]);
-      if (Number.isFinite(relCum[i])) relPath.push([x(i), yRel(relCum[i])]);
+      if (Number.isFinite(assetCum[i])) assetPath.push([x(i), y(assetCum[i])]);
+      if (Number.isFinite(btcCumApprox[i])) btcPath.push([x(i), y(btcCumApprox[i])]);
+      if (Number.isFinite(relCumArr[i])) {
+        // Map relCum to same y-axis scale (visual approximation)
+        const relScaled = (relCumArr[i] / 100) * range + minV;
+        relPath.push([x(i), y(relScaled)]);
+      }
     }
 
-    const altPoly = altPath.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+    const assetPoly = assetPath.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
     const btcPoly = btcPath.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
     const relPoly = relPath.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
 
-    const fillAltBtc = [
-      ...altPath.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`),
+    const fillPoly = [
+      ...assetPath.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`),
       ...btcPath.slice().reverse().map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`)
     ].join(' ');
 
-    const volumeBars = [];
-    for (let i = 0; i < candles.length; i++) {
-      const barW = Math.max(2, step * 0.7);
-      const barX = x(i) - barW / 2;
-      const barY = yVol(volumes[i]);
-      const barH = volumeTop + volumeH - barY;
-      volumeBars.push(
-        `<rect x="${barX.toFixed(1)}" y="${barY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" fill="rgba(148,163,184,0.35)" />`
-      );
-    }
+    // Zero line
+    const zeroY = minV < 0 && maxV > 0 ? y(0) : null;
 
-    // Mark the latest candle
-    const lastIdx = candles.length - 1;
-    const lastAlt = altCum[lastIdx];
-    const lastRel = relCum[lastIdx];
-    const markerX = x(lastIdx);
+    const lastAsset = assetPath[assetPath.length - 1];
+    const lastBtc = btcPath[btcPath.length - 1];
 
     return `
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="w-full h-full" style="display:block">
-        <text x="${PAD}" y="${PAD - 8}" font-size="10" fill="#64748b" font-weight="bold">قیمت تجمعی (٪)</text>
-        <rect x="${PAD}" y="${priceTop}" width="${W - PAD * 2}" height="${priceH}" fill="rgba(2,6,23,0.35)" rx="4"/>
-        <polygon points="${fillAltBtc}" fill="rgba(16,185,129,0.20)" />
-        <polyline points="${btcPoly}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-opacity="0.85" />
-        <polyline points="${altPoly}" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
-
-        <text x="${PAD}" y="${rsTop - 4}" font-size="10" fill="#64748b" font-weight="bold">قدرت نسبی تجمعی (٪)</text>
-        <line x1="${PAD}" y1="${(rsTop + rsH).toFixed(1)}" x2="${W - PAD}" y2="${(rsTop + rsH).toFixed(1)}" stroke="rgba(148,163,184,0.15)" stroke-width="0.5"/>
-        <polyline points="${relPoly}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-
-        <text x="${PAD}" y="${volumeTop - 4}" font-size="10" fill="#64748b" font-weight="bold">حجم معاملات</text>
-        ${volumeBars.join('')}
-
-        ${Number.isFinite(lastAlt) ? `<circle cx="${markerX.toFixed(1)}" cy="${yPrice(lastAlt).toFixed(1)}" r="4" fill="#34d399" />` : ''}
-        ${Number.isFinite(lastRel) ? `<circle cx="${markerX.toFixed(1)}" cy="${yRel(lastRel).toFixed(1)}" r="4" fill="#38bdf8" />` : ''}
-
-        <line x1="${markerX.toFixed(1)}" y1="${priceTop}" x2="${markerX.toFixed(1)}" y2="${volumeTop + volumeH}" stroke="rgba(34,211,238,0.5)" stroke-width="1" stroke-dasharray="3,3"/>
+        ${zeroY !== null ? `<line x1="${PAD}" y1="${zeroY.toFixed(1)}" x2="${W - PAD}" y2="${zeroY.toFixed(1)}" stroke="rgba(148,163,184,0.25)" stroke-width="0.8" stroke-dasharray="3,3"/>` : ''}
+        <polygon points="${fillPoly}" fill="rgba(16,185,129,0.18)" />
+        <polyline points="${btcPoly}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" />
+        <polyline points="${assetPoly}" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+        <polyline points="${relPoly}" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="4,3" stroke-opacity="0.8" />
+        ${lastBtc ? `<circle cx="${lastBtc[0].toFixed(1)}" cy="${lastBtc[1].toFixed(1)}" r="3" fill="#f59e0b" />` : ''}
+        ${lastAsset ? `<circle cx="${lastAsset[0].toFixed(1)}" cy="${lastAsset[1].toFixed(1)}" r="3.5" fill="#34d399" />` : ''}
       </svg>
     `;
   }
 
-  // ─── Compact volume bar chart ─────────────────────────────
+  // ─── Mini volume chart ───────────────────────────────────────
   function renderVolumeChart(candles) {
     if (!Array.isArray(candles) || candles.length < 2) {
       return '<div class="text-slate-600 text-[10px] flex items-center justify-center h-full">—</div>';
     }
 
     const W = 240;
-    const H = 60;
+    const H = 55;
     const PAD = 4;
-
     const volumes = candles.map(c => Number(c[2]) || 0);
     const volMax = Math.max(...volumes, 0.0001);
     const step = (W - PAD * 2) / candles.length;
@@ -488,8 +499,8 @@
       const x = PAD + i * step;
       const h = (v / volMax) * (H - PAD * 2);
       const y = H - PAD - h;
-      const isLatest = i >= volumes.length - 3;
-      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${isLatest ? 'rgba(52,211,153,0.7)' : 'rgba(148,163,184,0.35)'}" />`;
+      const recent = i >= volumes.length - 3;
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${recent ? 'rgba(52,211,153,0.7)' : 'rgba(148,163,184,0.30)'}" />`;
     });
 
     return `
@@ -499,186 +510,311 @@
     `;
   }
 
-  // ─── Relative strength per-candle chart ───────────────────
-  function renderRelStrengthChart(candles) {
+  // ─── Mini relative-strength per candle ───────────────────────
+  function renderRelBars(candles) {
     if (!Array.isArray(candles) || candles.length < 3) {
       return '<div class="text-slate-600 text-[10px] flex items-center justify-center h-full">—</div>';
     }
 
     const W = 240;
-    const H = 60;
+    const H = 55;
     const PAD = 4;
-
     const values = candles.map(c => Number(c[3]) * 100).filter(v => Number.isFinite(v));
     if (values.length < 2) {
       return '<div class="text-slate-600 text-[10px] flex items-center justify-center h-full">—</div>';
     }
 
-    const maxAbs = Math.max(Math.abs(Math.max(...values)), Math.abs(Math.min(...values)), 0.01);
+    const maxAbs = Math.max(Math.abs(Math.max(...values, 0)), Math.abs(Math.min(...values, 0)), 0.01);
     const midY = H / 2;
-    const step = (W - PAD * 2) / (values.length - 1);
-    const toY = v => midY - (v / maxAbs) * (midY - PAD);
+    const step = (W - PAD * 2) / values.length;
+    const barW = Math.max(1.5, step * 0.7);
 
-    const points = values.map((v, i) => [PAD + i * step, toY(v)]);
-    const linePath = points.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
-
-    const latest = points[points.length - 1];
-    const latestValue = values[values.length - 1];
+    const bars = values.map((v, i) => {
+      const x = PAD + i * step;
+      const h = (Math.abs(v) / maxAbs) * (midY - PAD);
+      const y = v >= 0 ? midY - h : midY;
+      const color = v >= 0 ? 'rgba(52,211,153,0.75)' : 'rgba(251,113,133,0.75)';
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(h, 1).toFixed(1)}" fill="${color}" />`;
+    });
 
     return `
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="w-full h-full" style="display:block">
-        <line x1="${PAD}" y1="${midY}" x2="${W - PAD}" y2="${midY}" stroke="rgba(148,163,184,0.2)" stroke-width="0.5"/>
-        <polyline points="${linePath}" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
-        <circle cx="${latest[0].toFixed(1)}" cy="${latest[1].toFixed(1)}" r="2.5" fill="${latestValue >= 0 ? '#34d399' : '#fb7185'}" />
+        <line x1="${PAD}" y1="${midY}" x2="${W - PAD}" y2="${midY}" stroke="rgba(148,163,184,0.20)" stroke-width="0.5"/>
+        ${bars.join('')}
       </svg>
     `;
   }
   
-  // ─── Render a single candidate card ───────────────────────
-  function renderCandidate(candidate, index, btcCandles) {
-    const stateInfo = getStateMeta(candidate.state);
+  // ─── Render one signal card ─────────────────────────────────
+  function renderSignalCard(signal, rankForActive) {
+    const status = statusMeta[signal.status] || statusMeta.ACTIVE;
+    const state = stateMeta[signal.state] || stateMeta.WATCH;
 
-    const score = safeNum(candidate.score) ?? 0;
-    const roomPct = safeNum(candidate.roomPct) ?? 0;
-    const volumeRatio = safeNum(candidate.volumeRatio3vs20) ?? 0;
-    const positionPct = safeNum(candidate.pricePositionPct) ?? 100;
-    const freshPct = safeNum(candidate.fresh8CandlesPct) ?? 0;
-    const slope = safeNum(candidate.slope) ?? 0;
-    const acceleration = safeNum(candidate.acceleration) ?? 0;
+    const isActive = signal.status === 'ACTIVE';
+    const isStrong = signal.isStrong === true;
 
-    const rankClass =
-      index === 0 ? 'rank-1' :
-      index === 1 ? 'rank-2' :
-      index === 2 ? 'rank-3' :
+    const rankBadgeClass =
+      isActive && rankForActive === 1 ? 'rank-1' :
+      isActive && rankForActive === 2 ? 'rank-2' :
+      isActive && rankForActive === 3 ? 'rank-3' :
       'rank-default';
 
+    const timerFrom = signal.detectedAt;
+    const closedTimerFrom = signal.closedAt;
+
+    const entry = safeNum(signal.entry);
+    const sl = safeNum(signal.sl);
+    const tp = safeNum(signal.tp);
+    const rMultiple = safeNum(signal.rMultiple);
+
+    const entryToSlPct =
+      entry && sl ? ((entry - sl) / entry) * 100 : null;
+    const entryToTpPct =
+      entry && tp ? ((tp - entry) / entry) * 100 : null;
+
+    const candles = signal.candles || [];
+
     return `
-      <article class="leader-card glass rounded-2xl p-5 ${stateInfo.borderClass} fade-in" style="animation-delay: ${Math.min(index * 0.04, 0.6)}s">
+      <article class="leader-card glass rounded-2xl p-5 ${status.border} fade-in">
         <div class="flex items-start justify-between gap-4 flex-wrap">
-          <div class="flex items-center gap-3">
-            <div class="rank-badge ${rankClass}">${toPersianNumber(index + 1)}</div>
+          <div class="flex items-center gap-3 flex-wrap">
+            ${isActive ? `<div class="rank-badge ${rankBadgeClass}">${toPersianNumber(rankForActive)}</div>` : ''}
             <div>
               <div class="flex items-center gap-2 flex-wrap">
-                <h3 class="font-mono font-black text-lg text-white">${escapeHtml(candidate.symbol)}</h3>
-                <span class="state-badge ${stateInfo.badgeClass}">${escapeHtml(stateInfo.label)}</span>
+                <h3 class="font-mono font-black text-lg text-white">${escapeHtml(signal.symbol)}</h3>
+                <span class="badge ${status.class}">${status.label}</span>
+                ${isStrong ? `<span class="badge badge-strong">⭐ قوی</span>` : `<span class="badge badge-normal">معمولی</span>`}
+                <span class="badge ${state.class}">${state.label}</span>
               </div>
-              <div class="text-[11px] text-slate-500 mt-0.5">
-                تشخیص در ${formatDateTime(candidate.detectedAt)}
+              <div class="text-[11px] text-slate-500 mt-1.5 flex items-center gap-2 flex-wrap">
+                <span>📅 صدور: ${formatDateTime(timerFrom)}</span>
+                ${isActive
+                  ? `<span class="timer-text text-emerald-400 font-bold" data-timer-from="${timerFrom}" data-timer-suffix="از صدور">—</span>`
+                  : closedTimerFrom
+                    ? `<span class="timer-text text-slate-400">مدت: ${formatElapsed(timerFrom, new Date(closedTimerFrom).getTime())}</span>`
+                    : ''
+                }
               </div>
             </div>
           </div>
           <div class="text-right">
-            <div class="text-[10px] text-slate-500">امتیاز کل</div>
-            <div class="font-mono font-black text-2xl" style="color: ${stateInfo.color}">${formatNumber(score, 1)}</div>
-          </div>
-        </div>
-
-        <div class="mt-4 chart-box">
-          <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-            <span class="text-[11px] font-bold text-slate-300">نمودار ۱۵ دقیقه — مقایسه با BTC</span>
-            <div class="flex items-center gap-3 text-[10px] text-slate-500">
-              <span class="flex items-center gap-1">
-                <span class="inline-block w-2 h-2 rounded-full" style="background:#f59e0b"></span>BTC
-              </span>
-              <span class="flex items-center gap-1">
-                <span class="inline-block w-2 h-2 rounded-full" style="background:#34d399"></span>${escapeHtml(candidate.symbol)}
-              </span>
-              <span class="flex items-center gap-1">
-                <span class="inline-block w-2 h-2 rounded-full" style="background:#38bdf8"></span>قدرت نسبی
-              </span>
+            <div class="text-[10px] text-slate-500">امتیاز اولیه</div>
+            <div class="font-mono font-black text-xl ${isStrong ? 'text-amber-300' : 'text-slate-300'}">
+              ${formatNumber(signal.score, 1)}
             </div>
           </div>
-          <div class="h-[260px]">
-            ${renderBig15mChart(candidate, btcCandles)}
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mt-4">
+          <div class="metric-box">
+            <div class="text-[10px] text-slate-500">ورود</div>
+            <div class="font-mono font-bold text-white mt-1 text-sm">${formatNumber(entry, 6)}</div>
+          </div>
+          <div class="metric-box">
+            <div class="text-[10px] text-rose-400">حد ضرر</div>
+            <div class="font-mono font-bold text-rose-300 mt-1 text-sm">${formatNumber(sl, 6)}</div>
+            <div class="text-[9px] text-rose-500/70">−${formatPct(entryToSlPct, 2)}</div>
+          </div>
+          <div class="metric-box">
+            <div class="text-[10px] text-emerald-400">هدف</div>
+            <div class="font-mono font-bold text-emerald-300 mt-1 text-sm">${formatNumber(tp, 6)}</div>
+            <div class="text-[9px] text-emerald-500/70">+${formatPct(entryToTpPct, 2)}</div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
-          <div class="metric-box">
-            <div class="text-[10px] text-slate-500">فاصله از اوج قدرت</div>
-            <div class="font-mono font-bold text-emerald-300 mt-1 text-lg">${formatPct(roomPct)}</div>
-            <div class="text-[9px] text-slate-500 mt-0.5">هر چه بیشتر، ابتدای راه‌تر</div>
+        <div class="chart-box mt-3">
+          <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+            <span class="text-[11px] font-bold text-slate-300">مسابقه ارز و بیت‌کوین (تمایل)</span>
+            <div class="flex items-center gap-3 text-[10px] text-slate-500">
+              <span class="flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:#f59e0b"></span>BTC</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:#34d399"></span>${escapeHtml(signal.symbol)}</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:#38bdf8"></span>قدرت نسبی</span>
+            </div>
           </div>
-          <div class="metric-box">
-            <div class="text-[10px] text-slate-500">حجم اخیر</div>
-            <div class="font-mono font-bold text-cyan-300 mt-1 text-lg">${formatNumber(volumeRatio, 2)}x</div>
-            <div class="text-[9px] text-slate-500 mt-0.5">نسبت ۳ کندل به ۲۰ کندل</div>
-          </div>
-          <div class="metric-box">
-            <div class="text-[10px] text-slate-500">موقعیت قیمت در رنج</div>
-            <div class="font-mono font-bold text-violet-300 mt-1 text-lg">${formatPct(positionPct)}</div>
-            <div class="text-[9px] text-slate-500 mt-0.5">۰٪ = کف، ۱۰۰٪ = سقف</div>
-          </div>
-          <div class="metric-box">
-            <div class="text-[10px] text-slate-500">حرکت ۸ کندل اخیر</div>
-            <div class="font-mono font-bold mt-1 text-lg ${Math.abs(freshPct) < 1 ? 'text-slate-200' : 'text-amber-300'}">${freshPct >= 0 ? '+' : ''}${formatNumber(freshPct, 2)}٪</div>
-            <div class="text-[9px] text-slate-500 mt-0.5">اگر زیاد باشد، دیگر ابتدای راه نیست</div>
+          <div class="h-[220px]">
+            ${renderTrendChart(candles, signal.symbol)}
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3">
           <div class="chart-box">
             <div class="text-[10px] text-slate-500 mb-1">قدرت نسبی در هر کندل</div>
-            <div class="h-[60px]">
-              ${renderRelStrengthChart(candidate.candles)}
-            </div>
+            <div class="h-[55px]">${renderRelBars(candles)}</div>
           </div>
           <div class="chart-box">
-            <div class="text-[10px] text-slate-500 mb-1">حجم در هر کندل (۳ کندل آخر پررنگ)</div>
-            <div class="h-[60px]">
-              ${renderVolumeChart(candidate.candles)}
-            </div>
+            <div class="text-[10px] text-slate-500 mb-1">حجم در هر کندل</div>
+            <div class="h-[55px]">${renderVolumeChart(candles)}</div>
           </div>
         </div>
 
-        <div class="mt-3 pt-3 border-t border-slate-800/60 grid grid-cols-2 gap-2 text-[11px]">
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">شیب قدرت</span>
-            <span class="font-mono ${slope > 0 ? 'text-emerald-400' : 'text-rose-400'}">${slope > 0 ? '+' : ''}${formatNumber(slope * 100000, 3)}</span>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
+          <div class="metric-box">
+            <div class="text-[10px] text-slate-500">فاصله از اوج</div>
+            <div class="font-mono font-bold text-cyan-300 text-sm mt-1">${formatPct(signal.roomPct)}</div>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">شتاب</span>
-            <span class="font-mono ${acceleration > 0 ? 'text-emerald-400' : 'text-rose-400'}">${acceleration > 0 ? '+' : ''}${formatNumber(acceleration * 100000, 3)}</span>
+          <div class="metric-box">
+            <div class="text-[10px] text-slate-500">حجم اخیر</div>
+            <div class="font-mono font-bold text-cyan-300 text-sm mt-1">${formatNumber(signal.volumeRatio, 2)}x</div>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">RS فعلی</span>
-            <span class="font-mono text-slate-300">${formatNumber(candidate.currentRS * 10000, 2)}</span>
+          <div class="metric-box">
+            <div class="text-[10px] text-slate-500">موقعیت قیمت</div>
+            <div class="font-mono font-bold text-violet-300 text-sm mt-1">${formatPct(signal.pricePositionPct)}</div>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">RS اوج</span>
-            <span class="font-mono text-slate-300">${formatNumber(candidate.peakRS * 10000, 2)}</span>
+          <div class="metric-box">
+            <div class="text-[10px] text-slate-500">حرکت ۸ کندل</div>
+            <div class="font-mono font-bold text-slate-200 text-sm mt-1">${formatNumber(signal.fresh8Pct, 2)}٪</div>
           </div>
         </div>
+
+        ${!isActive && rMultiple !== null ? `
+          <div class="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-between flex-wrap gap-2">
+            <div class="text-[11px] text-slate-400">
+              خروج: <span class="font-mono text-slate-300">${formatNumber(signal.closePrice, 6)}</span>
+              ${closedTimerFrom ? ` · بسته‌شده در ${formatDateTime(closedTimerFrom)}` : ''}
+            </div>
+            <div class="font-mono font-black text-lg ${rMultiple >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+              ${rMultiple >= 0 ? '+' : ''}${rMultiple.toFixed(2)}R
+            </div>
+          </div>
+        ` : ''}
       </article>
     `;
   }
 
-  // ─── Filtering ────────────────────────────────────────────
-  function candidateMatchesFilter(candidate) {
-    if (currentFilter === 'all') return true;
-
-    switch (currentFilter) {
-      case 'starting':
-        return candidate.state === 'STARTING';
-      case 'building':
-        return candidate.state === 'BUILDING';
-      case 'emerging':
-        return candidate.state === 'EMERGING';
-      case 'watch':
-        return candidate.state === 'WATCH';
-      case 'high_room':
-        return Number(candidate.roomPct) >= 70;
-      case 'high_volume':
-        return Number(candidate.volumeRatio3vs20) >= 1.5;
-      case 'low_position':
-        return Number(candidate.pricePositionPct) <= 30;
-      case 'score_above_75':
-        return Number(candidate.score) >= 75;
-      case 'score_above_60':
-        return Number(candidate.score) >= 60;
-      default:
-        return true;
+  // ─── Daily reports ──────────────────────────────────────────
+  function renderWinRateBadge(winRate) {
+    if (winRate === null || winRate === undefined) {
+      return `<span class="text-slate-500 text-xs">—</span>`;
     }
+    const n = Number(winRate);
+    let color = 'text-slate-300';
+    if (n >= 70) color = 'text-emerald-300';
+    else if (n >= 50) color = 'text-cyan-300';
+    else if (n >= 30) color = 'text-amber-300';
+    else color = 'text-rose-400';
+    return `<span class="${color} font-mono font-bold">${n.toFixed(1)}٪</span>`;
+  }
+
+  function renderReportRow(report) {
+    return `
+      <div class="report-row">
+        <div>
+          <div class="font-mono text-slate-300 font-bold text-sm">${escapeHtml(report.date)}</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">${toPersianNumber(report.all?.detected || 0)} سیگنال</div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-500">همه</div>
+          <div class="flex items-center gap-2 mt-1">
+            <span class="font-mono text-emerald-400 text-xs">${toPersianNumber(report.all?.wins || 0)}W</span>
+            <span class="font-mono text-rose-400 text-xs">${toPersianNumber(report.all?.losses || 0)}L</span>
+            <span class="font-mono text-slate-500 text-xs">${toPersianNumber(report.all?.active || 0)}A</span>
+            ${renderWinRateBadge(report.all?.winRate)}
+          </div>
+        </div>
+        <div>
+          <div class="text-[10px] text-amber-400">⭐ قوی</div>
+          <div class="flex items-center gap-2 mt-1">
+            <span class="font-mono text-emerald-400 text-xs">${toPersianNumber(report.strong?.wins || 0)}W</span>
+            <span class="font-mono text-rose-400 text-xs">${toPersianNumber(report.strong?.losses || 0)}L</span>
+            <span class="font-mono text-slate-500 text-xs">${toPersianNumber(report.strong?.active || 0)}A</span>
+            ${renderWinRateBadge(report.strong?.winRate)}
+          </div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400">معمولی</div>
+          <div class="flex items-center gap-2 mt-1">
+            <span class="font-mono text-emerald-400 text-xs">${toPersianNumber(report.normal?.wins || 0)}W</span>
+            <span class="font-mono text-rose-400 text-xs">${toPersianNumber(report.normal?.losses || 0)}L</span>
+            <span class="font-mono text-slate-500 text-xs">${toPersianNumber(report.normal?.active || 0)}A</span>
+            ${renderWinRateBadge(report.normal?.winRate)}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDailyReports() {
+    const container = document.getElementById('daily-reports');
+    if (!data) {
+      container.innerHTML = '<div class="text-slate-500 text-center py-4 text-sm">در حال بارگذاری…</div>';
+      return;
+    }
+
+    const reports = Array.isArray(data.dailyReports) ? data.dailyReports : [];
+
+    if (reports.length === 0) {
+      container.innerHTML = `
+        <div class="text-center py-6 text-slate-500 text-sm">
+          هنوز گزارشی ساخته نشده. بعد از بسته‌شدن اولین سیگنال‌ها، گزارش روزانه اینجا ظاهر می‌شود.
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = reports
+      .slice(0, 30)
+      .map(renderReportRow)
+      .join('');
+  }
+
+  // ─── Filtering ──────────────────────────────────────────────
+  function filterSignals(signals) {
+    const now = Date.now();
+    const oneHour = 60 * 60 * 1000;
+
+    return signals.filter(s => {
+      switch (currentFilter) {
+        case 'active_first':
+          return true;
+        case 'active_only':
+          return s.status === 'ACTIVE';
+        case 'win_only':
+          return s.status === 'WIN';
+        case 'loss_only':
+          return s.status === 'LOSS';
+        case 'expired_only':
+          return s.status === 'EXPIRED';
+        case 'closed_only':
+          return s.status !== 'ACTIVE';
+        case 'strong_only':
+          return s.isStrong === true;
+        case 'normal_only':
+          return s.isStrong !== true;
+        case 'starting_only':
+          return s.state === 'STARTING';
+        case 'building_only':
+          return s.state === 'BUILDING';
+        case 'emerging_only':
+          return s.state === 'EMERGING';
+        case 'last_hour':
+          return now - new Date(s.detectedAt).getTime() <= oneHour;
+        case 'last_6h':
+          return now - new Date(s.detectedAt).getTime() <= oneHour * 6;
+        case 'last_24h':
+          return now - new Date(s.detectedAt).getTime() <= oneHour * 24;
+        default:
+          return true;
+      }
+    });
+  }
+
+  function sortSignals(signals) {
+    if (currentFilter === 'active_first') {
+      return [...signals].sort((a, b) => {
+        const aActive = a.status === 'ACTIVE' ? 0 : 1;
+        const bActive = b.status === 'ACTIVE' ? 0 : 1;
+        if (aActive !== bActive) return aActive - bActive;
+
+        const aStrong = a.isStrong ? 0 : 1;
+        const bStrong = b.isStrong ? 0 : 1;
+        if (aStrong !== bStrong) return aStrong - bStrong;
+
+        return new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime();
+      });
+    }
+    return [...signals].sort((a, b) =>
+      new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime()
+    );
   }
 
   function updateFilterCount(shown, total) {
@@ -688,109 +824,95 @@
     if (totalEl) totalEl.textContent = toPersianNumber(total);
   }
 
-  function getFilterLabel(value) {
-    const labels = {
-      starting: 'آماده شروع',
-      building: 'در حال قوی‌تر شدن',
-      emerging: 'در حال ظهور',
-      watch: 'زیر نظر',
-      high_room: 'فاصله زیاد از اوج',
-      high_volume: 'حجم بالا',
-      low_position: 'نزدیک کف رنج',
-      score_above_75: 'امتیاز ۷۵ یا بالاتر',
-      score_above_60: 'امتیاز ۶۰ یا بالاتر'
-    };
-    return labels[value] || value;
-  }
-
-  function renderNoMatch() {
-    const label = getFilterLabel(currentFilter);
-    return `
-      <div class="glass rounded-2xl p-10 text-center fade-in">
-        <div class="text-5xl mb-3">🔍</div>
-        <div class="text-slate-300 font-bold mb-1">هیچ کاندیدی با فیلتر «${escapeHtml(label)}» مطابقت ندارد</div>
-        <div class="text-slate-500 text-sm">فیلتر دیگری را انتخاب کن یا «همه کاندیدها» را برگردان.</div>
-      </div>
-    `;
-  }
-
-  function renderEmpty() {
+  function renderEmptyState() {
     return `
       <div class="glass rounded-2xl p-12 text-center fade-in">
         <div class="text-6xl mb-4">🌾</div>
-        <div class="text-slate-200 font-bold mb-2 text-lg">در این لحظه هیچ ارزی در ابتدای حرکت صعودی نسبت به بیت‌کوین نیست</div>
+        <div class="text-slate-200 font-bold mb-2 text-lg">در این لحظه سیگنال فعالی وجود ندارد</div>
         <div class="text-slate-500 text-sm max-w-lg mx-auto leading-relaxed">
-          این طبیعی است. اسکنر فقط ارزهایی را گزارش می‌کند که هم‌زمان چند شرط سخت را پاس کنند:
-          قدرت نسبی مثبت ولی کوچک، فاصله زیاد از اوج، شتاب مثبت، حجم در حال بیدار شدن، قیمت در نیمه پایینی رنج،
-          و حرکت بزرگ قبلی نداشته باشند. در بازارهای آرام ممکن است ساعاتی هیچ ارزی واجد شرایط نباشد.
-        </div>
-        <div class="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500">
-          <span class="pulse-dot bg-emerald-500"></span>
-          <span>صفحه هر ۳ دقیقه به‌روزرسانی می‌شود</span>
+          اسکنر فقط ارزهایی را گزارش می‌کند که هم‌زمان چند شرط سخت را پاس کنند:
+          قدرت نسبی مثبت ولی کوچک، فاصله زیاد از اوج، شتاب مثبت، حجم در حال بیدار شدن،
+          و قیمت در نیمه پایینی رنج. در بازارهای آرام ممکن است ساعاتی هیچ سیگنالی صادر نشود.
         </div>
       </div>
     `;
   }
 
   function renderList() {
-    const container = document.getElementById('candidates-container');
-    if (!candidatesData) return;
+    const container = document.getElementById('signals-container');
+    if (!data) return;
 
-    const allCandidates = Array.isArray(candidatesData.candidates)
-      ? candidatesData.candidates
-      : [];
+    const allSignals = Array.isArray(data.signals) ? data.signals : [];
 
-    if (!allCandidates.length) {
-      container.innerHTML = renderEmpty();
+    if (allSignals.length === 0) {
+      container.innerHTML = renderEmptyState();
       updateFilterCount(0, 0);
       return;
     }
 
-    const filtered = allCandidates.filter(candidateMatchesFilter);
+    const filtered = filterSignals(allSignals);
+    const sorted = sortSignals(filtered);
 
-    updateFilterCount(filtered.length, allCandidates.length);
+    updateFilterCount(filtered.length, allSignals.length);
 
-    if (!filtered.length) {
-      container.innerHTML = renderNoMatch();
+    if (sorted.length === 0) {
+      container.innerHTML = `
+        <div class="glass rounded-2xl p-10 text-center fade-in">
+          <div class="text-5xl mb-3">🔍</div>
+          <div class="text-slate-300 font-bold">هیچ سیگنالی با این فیلتر مطابقت ندارد</div>
+          <div class="text-slate-500 text-sm mt-2">فیلتر دیگری را انتخاب کن.</div>
+        </div>
+      `;
       return;
     }
 
-    const btcCandles = candidatesData.btcCandles || [];
+    let activeRank = 0;
+    container.innerHTML = sorted.map(s => {
+      let rankForActive = 0;
+      if (s.status === 'ACTIVE') {
+        activeRank++;
+        rankForActive = activeRank;
+      }
+      return renderSignalCard(s, rankForActive);
+    }).join('');
 
-    container.innerHTML = filtered
-      .map((c, i) => {
-        const originalIndex = allCandidates.indexOf(c);
-        return renderCandidate(c, originalIndex, btcCandles);
-      })
-      .join('');
+    startTimer();
   }
 
+  // ─── Summary ────────────────────────────────────────────────
   function renderSummary() {
-    if (!candidatesData) return;
+    if (!data) return;
 
-    const summary = candidatesData.summary || {};
-    const candidates = Array.isArray(candidatesData.candidates)
-      ? candidatesData.candidates
-      : [];
+    const stats = data.stats || {};
+    const sAll = stats.all || {};
+    const sStrong = stats.strong || {};
 
-    document.getElementById('stat-analyzed').textContent =
-      toPersianNumber(summary.analyzed ?? summary.fetchedAssets ?? 0);
+    document.getElementById('stat-active').textContent =
+      toPersianNumber(sAll.active || 0);
+    document.getElementById('stat-strong-active').textContent =
+      toPersianNumber(sStrong.active || 0);
+    document.getElementById('stat-wins').textContent =
+      toPersianNumber(sAll.wins || 0);
+    document.getElementById('stat-losses').textContent =
+      toPersianNumber(sAll.losses || 0);
 
-    document.getElementById('stat-excluded').textContent =
-      toPersianNumber(summary.excludedAssets ?? 0);
+    const strongWinRate = sStrong.winRate;
+    document.getElementById('stat-strong-winrate').textContent =
+      strongWinRate !== null && strongWinRate !== undefined
+        ? toPersianNumber(strongWinRate.toFixed(1)) + '٪'
+        : '—';
 
-    document.getElementById('stat-candidates').textContent =
-      toPersianNumber(candidates.length);
-
-    const startingCount = candidates.filter(c => c.state === 'STARTING').length;
-    document.getElementById('stat-starting').textContent =
-      toPersianNumber(startingCount);
+    const allWinRate = sAll.winRate;
+    document.getElementById('stat-all-winrate').textContent =
+      allWinRate !== null && allWinRate !== undefined
+        ? toPersianNumber(allWinRate.toFixed(1)) + '٪'
+        : '—';
 
     document.getElementById('last-update').textContent =
-      formatDateTime(candidatesData.generatedAt);
+      formatDateTime(data.generatedAt);
   }
 
-  // ─── Filters ──────────────────────────────────────────────
+  // ─── Filters and load ───────────────────────────────────────
   function bindFilters() {
     const select = document.getElementById('filter-select');
     if (!select) return;
@@ -802,7 +924,7 @@
   }
 
   function renderSkeleton() {
-    const c = document.getElementById('candidates-container');
+    const c = document.getElementById('signals-container');
     c.innerHTML = Array.from({ length: 2 })
       .map(() => '<div class="skeleton h-[520px]"></div>')
       .join('');
@@ -811,24 +933,21 @@
   async function loadData() {
     renderSkeleton();
     try {
-      const res = await fetch(`${CANDIDATES_URL}?t=${Date.now()}`);
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      candidatesData = await res.json();
+      const res = await fetch(`${SIGNALS_URL}?t=${Date.now()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
 
       renderSummary();
       renderList();
+      renderDailyReports();
     } catch (error) {
-      const c = document.getElementById('candidates-container');
+      const c = document.getElementById('signals-container');
       c.innerHTML = `
         <div class="glass rounded-2xl p-10 text-center">
           <div class="text-4xl mb-3">⚠️</div>
           <div class="text-rose-400 font-bold mb-2">خطا در بارگذاری</div>
           <div class="text-slate-500 text-xs font-mono">${escapeHtml(error.message)}</div>
-          <div class="text-slate-500 text-xs mt-3">اگر اسکنر هنوز یک بار اجرا نشده، فایل <span class="font-mono">data/early-long-candidates.json</span> وجود ندارد.</div>
+          <div class="text-slate-500 text-xs mt-3">اگر اسکنر هنوز یک بار اجرا نشده، فایل <span class="font-mono">data/early-long-signals.json</span> وجود ندارد.</div>
         </div>
       `;
     }
