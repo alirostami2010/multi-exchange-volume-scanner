@@ -1,24 +1,18 @@
 /**
  * src/scripts/runEarlyLongScan.js
  *
- * Early LONG signal scanner.
+ * Early LONG signal scanner. Logic version 2.0.
  *
- * Signal definition:
- *   - SL and TP are structural (recent 32-candle high/low with ATR buffer)
- *   - No fixed percentage for either
- *   - Long-only, 15m timeframe
- *
- * Signal classification:
- *   - isStrong = state === 'STARTING' OR score >= 75
- *   - Everything else = normal
- *
- * Outcome rules:
- *   - WIN  : price reaches TP
- *   - LOSS : price reaches SL
- *   - EXPIRED : 24 hours passed without TP or SL
- *
- * Daily reports are grouped by detection date and split into
- * strong vs normal so win rates are visible separately.
+ * Changes from 1.0:
+ *   - CANDLE_LIMIT       : 96      -> 200     (space for analysis and signal checks)
+ *   - EXPIRY_MS          : 24h     -> 6h      (short lifecycle matches 15m timeframe)
+ *   - SL                 : structural low of last 8 candles - 0.4 ATR
+ *   - SL capped between  : 0.3% and 2% of entry
+ *   - TP                 : nearest high of last 16 candles or 2.5x risk
+ *   - TP capped between  : 1% and 4% of entry
+ *   - MAX_ACTIVE_SIGNALS : unlimited -> 15
+ *   - Legacy ACTIVE signals (logicVersion !== '2.0') auto-expire on load
+ *   - Detailed rejection breakdown logged at the end of every run
  */
 
 import fs from 'node:fs';
@@ -27,6 +21,8 @@ import path from 'node:path';
 import {
   analyzeEarlyLongCandidates
 } from '../analysis/earlyLongStrength.js';
+
+const LOGIC_VERSION = '2.0';
 
 const GATE_BASE_URL = 'https://api.gateio.ws/api/v4';
 
@@ -39,30 +35,31 @@ const CANDLE_CONCURRENCY = 4;
 const CANDLE_DELAY_MS = 180;
 const ASSET_BATCH_SIZE = 6;
 
-const CANDLE_LIMIT = 96;
-const STRUCTURE_LOOKBACK = 32;
+const CANDLE_LIMIT = 200;
+
+const SL_STRUCTURE_CANDLES = 8;
+const TP_STRUCTURE_CANDLES = 16;
 const ATR_PERIOD = 14;
-const SL_ATR_BUFFER = 0.3;
-const TP_ATR_BUFFER = 0.1;
-const MIN_SL_ATR = 0.7;
-const MIN_TP_ATR = 1.0;
-const EXPIRY_MS = 24 * 60 * 60 * 1000;
+const SL_ATR_BUFFER = 0.4;
+
+const MIN_SL_PCT = 0.003;
+const MAX_SL_PCT = 0.02;
+const MIN_TP_PCT = 0.01;
+const MAX_TP_PCT = 0.04;
+const TP_RISK_MULTIPLIER = 2.5;
+
+const EXPIRY_MS = 6 * 60 * 60 * 1000;
 const COOLDOWN_MS = 60 * 60 * 1000;
 
+const MAX_ACTIVE_SIGNALS = 15;
 const MAX_CANDIDATES = 30;
 const MAX_SIGNAL_HISTORY_DAYS = 90;
 
 const STRONG_SCORE_THRESHOLD = 75;
 
 const DATA_DIR = path.resolve('data');
-const SIGNALS_FILE = path.join(
-  DATA_DIR,
-  'early-long-signals.json'
-);
-const EXCLUDED_REPORT_FILE = path.join(
-  DATA_DIR,
-  'early-long-excluded.json'
-);
+const SIGNALS_FILE = path.join(DATA_DIR, 'early-long-signals.json');
+const EXCLUDED_REPORT_FILE = path.join(DATA_DIR, 'early-long-excluded.json');
 
 const EXCLUDED_PREFIXES = [
   'USDC_', 'FDUSD_', 'USDE_', 'TUSD_', 'DAI_',
@@ -204,7 +201,7 @@ async function gateFetch(endpoint, params = {}, retries = MAX_RETRIES) {
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          'User-Agent': 'EarlyLongScanner/2.1'
+          'User-Agent': `EarlyLongScanner/${LOGIC_VERSION}`
         },
         signal: controller.signal
       });
@@ -257,10 +254,7 @@ async function gateFetch(endpoint, params = {}, retries = MAX_RETRIES) {
     }
   }
 
-  throw (
-    lastError ??
-    new Error(`Gate API request failed: ${endpoint}`)
-  );
+  throw lastError ?? new Error(`Gate API request failed: ${endpoint}`);
 }
 
 function normalizeCandle(candle) {
@@ -311,9 +305,7 @@ function computeATR(candles, period = ATR_PERIOD) {
 }
 
 function getBaseSymbol(contract) {
-  return String(contract ?? '')
-    .replace(/_USDT$/i, '')
-    .toUpperCase();
+  return String(contract ?? '').replace(/_USDT$/i, '').toUpperCase();
 }
 
 function hasNonLatin(value) {
@@ -425,8 +417,16 @@ async function fetchUniverse() {
     `[SIGNAL] Universe: ${eligible.length} eligible | ${excluded.length} excluded.`
   );
 
-  return { eligible, excluded, reasonCounts };
+  if (Object.keys(reasonCounts).length) {
+    console.log(
+      `[SIGNAL] Exclusion reasons: ${Object.entries(reasonCounts)
+        .map(([r, c]) => `${r}: ${c}`)
+        .join(' | ')}`
+    );
   }
+
+  return { eligible, excluded, reasonCounts };
+}
 
 let activeRequests = 0;
 const pendingResolvers = [];
@@ -492,100 +492,152 @@ async function fetchAllCandles(symbols) {
   return map;
 }
 
-// ─── Structural SL and TP ───────────────────────────────────
+// ─── Structural SL/TP with percent caps ───────────────────
 function calculateStructuralSLTP(candles) {
-  if (!Array.isArray(candles) || candles.length < STRUCTURE_LOOKBACK + 2) {
-    return null;
+  if (!Array.isArray(candles) || candles.length < TP_STRUCTURE_CANDLES + 2) {
+    return { rejected: true, reason: 'insufficient_candles' };
   }
 
   const closed = candles.slice(0, -1);
-  if (closed.length < STRUCTURE_LOOKBACK + 1) return null;
-
-  const entry = candles[candles.length - 1].close;
-  if (!Number.isFinite(entry) || entry <= 0) return null;
-
-  const atr = computeATR(closed);
-  if (atr <= 0) return null;
-
-  const lookback = closed.slice(-STRUCTURE_LOOKBACK);
-  const maxHigh = Math.max(...lookback.map(c => c.high));
-  const minLow = Math.min(...lookback.map(c => c.low));
-
-  if (!Number.isFinite(maxHigh) || !Number.isFinite(minLow)) return null;
-
-  let sl = minLow - atr * SL_ATR_BUFFER;
-  const minSl = entry - atr * MIN_SL_ATR;
-  if (sl > minSl) sl = minSl;
-  if (sl >= entry) return null;
-
-  let tp = maxHigh + atr * TP_ATR_BUFFER;
-  const minTp = entry + atr * MIN_TP_ATR;
-  if (tp < minTp) tp = minTp;
-
-  if (tp <= entry) {
-    tp = entry + atr * 2;
+  if (closed.length < TP_STRUCTURE_CANDLES + 1) {
+    return { rejected: true, reason: 'insufficient_closed_candles' };
   }
 
-  if (tp <= entry) return null;
+  const entry = candles[candles.length - 1].close;
+  if (!Number.isFinite(entry) || entry <= 0) {
+    return { rejected: true, reason: 'invalid_entry' };
+  }
+
+  const atr = computeATR(closed);
+  if (atr <= 0) {
+    return { rejected: true, reason: 'invalid_atr' };
+  }
+
+  // SL from last 8 candles
+  const slLookback = closed.slice(-SL_STRUCTURE_CANDLES);
+  const slBase = Math.min(...slLookback.map(c => c.low));
+  let sl = slBase - atr * SL_ATR_BUFFER;
+
+  // SL percent caps
+  const slDistance = entry - sl;
+  const slPct = slDistance / entry;
+  if (slPct < MIN_SL_PCT) {
+    sl = entry * (1 - MIN_SL_PCT);
+  } else if (slPct > MAX_SL_PCT) {
+    sl = entry * (1 - MAX_SL_PCT);
+  }
+
+  if (sl >= entry) {
+    return { rejected: true, reason: 'sl_above_entry' };
+  }
+
+  // TP from last 16 candles or risk multiple
+  const tpLookback = closed.slice(-TP_STRUCTURE_CANDLES);
+  const highsAboveEntry = tpLookback
+    .map(c => c.high)
+    .filter(h => h > entry)
+    .sort((a, b) => a - b);
+
+  const finalRisk = entry - sl;
+  const riskTarget = entry + finalRisk * TP_RISK_MULTIPLIER;
+
+  let tp;
+  if (highsAboveEntry.length > 0) {
+    // Prefer the first structural high above entry
+    // but not before riskTarget is at least 1.5x
+    const structuralTarget = highsAboveEntry[0];
+    tp = Math.min(structuralTarget, riskTarget);
+    if (tp < entry + finalRisk * 1.5) {
+      tp = Math.min(riskTarget, structuralTarget * 1.02);
+    }
+  } else {
+    tp = riskTarget;
+  }
+
+  // TP percent caps
+  const tpDistance = tp - entry;
+  const tpPct = tpDistance / entry;
+  if (tpPct < MIN_TP_PCT) {
+    tp = entry * (1 + MIN_TP_PCT);
+  } else if (tpPct > MAX_TP_PCT) {
+    tp = entry * (1 + MAX_TP_PCT);
+  }
+
+  if (tp <= entry) {
+    return { rejected: true, reason: 'tp_below_entry' };
+  }
 
   return {
+    rejected: false,
     entry,
     sl,
     tp,
     atr,
-    structural: { lookbackMax: maxHigh, lookbackMin: minLow }
+    slPct: (entry - sl) / entry,
+    tpPct: (tp - entry) / entry,
+    structural: {
+      slBase,
+      slLookbackCount: slLookback.length,
+      tpLookbackCount: tpLookback.length
+    }
   };
 }
 
-// ─── Signal construction ────────────────────────────────────
+// ─── Signal construction ─────────────────────────────────
 function computeIsStrong(candidate) {
-  const score = Number(candidate?.score) || 0;
-  const state = candidate?.state;
-
-  if (state === 'STARTING') return true;
-  if (score >= STRONG_SCORE_THRESHOLD) return true;
-
+  if (candidate?.state === 'STARTING') return true;
+  if ((Number(candidate?.score) || 0) >= STRONG_SCORE_THRESHOLD) return true;
   return false;
 }
 
 function buildSignalFromCandidate(candidate, candles) {
-  const sltp = calculateStructuralSLTP(candles);
-  if (!sltp) return null;
+  const result = calculateStructuralSLTP(candles);
+
+  if (result.rejected) {
+    return { rejected: true, reason: result.reason };
+  }
 
   const now = new Date().toISOString();
   const isStrong = computeIsStrong(candidate);
 
   return {
-    id: `${candidate.symbol}_LONG_${Date.now()}`,
-    symbol: candidate.symbol,
-    direction: 'LONG',
-    status: 'ACTIVE',
-    result: null,
-    isStrong,
+    rejected: false,
+    signal: {
+      id: `${candidate.symbol}_LONG_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      logicVersion: LOGIC_VERSION,
+      symbol: candidate.symbol,
+      direction: 'LONG',
+      status: 'ACTIVE',
+      result: null,
+      isStrong,
 
-    entry: Number(sltp.entry.toFixed(8)),
-    sl: Number(sltp.sl.toFixed(8)),
-    tp: Number(sltp.tp.toFixed(8)),
-    atr: Number(sltp.atr.toFixed(8)),
+      entry: Number(result.entry.toFixed(8)),
+      sl: Number(result.sl.toFixed(8)),
+      tp: Number(result.tp.toFixed(8)),
+      atr: Number(result.atr.toFixed(8)),
+      slPct: Number((result.slPct * 100).toFixed(3)),
+      tpPct: Number((result.tpPct * 100).toFixed(3)),
 
-    detectedAt: now,
-    closedAt: null,
-    closePrice: null,
-    rMultiple: null,
+      detectedAt: now,
+      closedAt: null,
+      closePrice: null,
+      rMultiple: null,
 
-    score: candidate.score,
-    state: candidate.state,
-    roomPct: candidate.roomPct,
-    volumeRatio: candidate.volumeRatio3vs20,
-    pricePositionPct: candidate.pricePositionPct,
-    fresh8Pct: candidate.fresh8CandlesPct,
+      score: candidate.score,
+      state: candidate.state,
+      roomPct: candidate.roomPct,
+      volumeRatio: candidate.volumeRatio3vs20,
+      pricePositionPct: candidate.pricePositionPct,
+      fresh8Pct: candidate.fresh8CandlesPct,
 
-    structural: {
-      lookbackMax: Number(sltp.structural.lookbackMax.toFixed(8)),
-      lookbackMin: Number(sltp.structural.lookbackMin.toFixed(8))
-    },
+      structural: {
+        slBase: Number(result.structural.slBase.toFixed(8)),
+        slLookbackCount: result.structural.slLookbackCount,
+        tpLookbackCount: result.structural.tpLookbackCount
+      },
 
-    candles: candidate.candles
+      candles: candidate.candles
+    }
   };
 }
 
@@ -593,7 +645,6 @@ function calculateR(signal, exitPrice) {
   const entry = safeNumber(signal.entry);
   const sl = safeNumber(signal.sl);
   const exit = safeNumber(exitPrice);
-
   if (!entry || !sl || !exit) return null;
   const initialRisk = entry - sl;
   if (initialRisk <= 0) return null;
@@ -611,7 +662,7 @@ function checkSignalOutcome(signal, candles) {
         result: 'EXPIRED',
         closePrice: null,
         closedAt: new Date().toISOString(),
-        reason: 'Expired without sufficient candle data to confirm outcome.'
+        reason: 'Expired without candle data.'
       };
     }
     return null;
@@ -629,7 +680,7 @@ function checkSignalOutcome(signal, candles) {
         result: 'LOSS',
         closePrice: signal.sl,
         closedAt: new Date(candle.time).toISOString(),
-        reason: 'Both TP and SL were reached in the same candle; treated conservatively as LOSS.'
+        reason: 'Both TP and SL in same candle; conservative LOSS.'
       };
     }
 
@@ -639,7 +690,7 @@ function checkSignalOutcome(signal, candles) {
         result: 'WIN',
         closePrice: signal.tp,
         closedAt: new Date(candle.time).toISOString(),
-        reason: 'Price reached the structural take-profit level.'
+        reason: 'Reached structural TP.'
       };
     }
 
@@ -649,7 +700,7 @@ function checkSignalOutcome(signal, candles) {
         result: 'LOSS',
         closePrice: signal.sl,
         closedAt: new Date(candle.time).toISOString(),
-        reason: 'Price hit the structural stop-loss level.'
+        reason: 'Hit structural SL.'
       };
     }
   }
@@ -661,7 +712,7 @@ function checkSignalOutcome(signal, candles) {
       result: 'EXPIRED',
       closePrice: last ? Number(last.close.toFixed(8)) : null,
       closedAt: new Date().toISOString(),
-      reason: 'Expired after 24 hours without hitting TP or SL.'
+      reason: `Expired after ${EXPIRY_MS / 3600000}h without TP or SL.`
     };
   }
 
@@ -677,7 +728,23 @@ function applyOutcome(signal, outcome) {
   signal.outcomeReason = outcome.reason;
 }
 
-// ─── Blocked symbols ───────────────────────────────────────
+// ─── Legacy cleanup ──────────────────────────────────────
+function cleanupLegacySignals(signals) {
+  let cleaned = 0;
+  for (const signal of signals) {
+    if (signal.status !== 'ACTIVE') continue;
+    if (signal.logicVersion === LOGIC_VERSION) continue;
+
+    signal.status = 'DISCARDED';
+    signal.result = 'DISCARDED';
+    signal.closedAt = new Date().toISOString();
+    signal.outcomeReason = `Legacy signal (logicVersion=${signal.logicVersion ?? 'unknown'}). Discarded under logic 2.0.`;
+    cleaned++;
+  }
+  return cleaned;
+}
+
+// ─── Blocked symbols ─────────────────────────────────────
 function buildActiveSymbolSet(signals) {
   const set = new Set();
   for (const s of signals) {
@@ -699,7 +766,36 @@ function buildCooldownSymbolSet(signals) {
   return set;
 }
 
-// ─── Reports and stats ─────────────────────────────────────
+// ─── Active cap management ───────────────────────────────
+function enforceActiveCap(signals, newSignal) {
+  const actives = signals.filter(s => s.status === 'ACTIVE');
+
+  if (actives.length < MAX_ACTIVE_SIGNALS) {
+    return { accepted: true, discarded: null };
+  }
+
+  const weakest = actives.reduce((w, s) => {
+    if (!w) return s;
+    if (Number(s.score) < Number(w.score)) return s;
+    return w;
+  }, null);
+
+  if (!weakest) {
+    return { accepted: true, discarded: null };
+  }
+
+  if (Number(newSignal.score) > Number(weakest.score)) {
+    weakest.status = 'DISCARDED';
+    weakest.result = 'DISCARDED';
+    weakest.closedAt = new Date().toISOString();
+    weakest.outcomeReason = `Replaced by higher-score signal ${newSignal.symbol} (score ${newSignal.score} vs ${weakest.score}).`;
+    return { accepted: true, discarded: weakest };
+  }
+
+  return { accepted: false, discarded: null };
+}
+
+// ─── Reports and stats ──────────────────────────────────
 function getDateKey(iso) {
   if (!iso) return null;
   const d = new Date(iso);
@@ -708,14 +804,7 @@ function getDateKey(iso) {
 }
 
 function classifyAggregates(list) {
-  const agg = {
-    detected: 0,
-    wins: 0,
-    losses: 0,
-    expired: 0,
-    active: 0
-  };
-
+  const agg = { detected: 0, wins: 0, losses: 0, expired: 0, active: 0 };
   for (const s of list) {
     agg.detected++;
     if (s.status === 'WIN') agg.wins++;
@@ -723,7 +812,6 @@ function classifyAggregates(list) {
     else if (s.status === 'EXPIRED') agg.expired++;
     else if (s.status === 'ACTIVE') agg.active++;
   }
-
   const finished = agg.wins + agg.losses;
   return {
     ...agg,
@@ -736,20 +824,12 @@ function classifyAggregates(list) {
 
 function buildDailyReports(signals) {
   const map = new Map();
-
   for (const signal of signals) {
     const dateKey = getDateKey(signal.detectedAt);
     if (!dateKey) continue;
-
     if (!map.has(dateKey)) {
-      map.set(dateKey, {
-        date: dateKey,
-        all: [],
-        strong: [],
-        normal: []
-      });
+      map.set(dateKey, { date: dateKey, all: [], strong: [], normal: [] });
     }
-
     const bucket = map.get(dateKey);
     bucket.all.push(signal);
     if (signal.isStrong) bucket.strong.push(signal);
@@ -789,31 +869,30 @@ function computeStats(signals) {
   };
 }
 
-// ─── Main ───────────────────────────────────────────────────
+// ─── Main ──────────────────────────────────────────────────
 async function main() {
   const startedAt = Date.now();
 
   console.log('\n======================================================');
-  console.log('🌱 Early-Long Signal Scanner');
+  console.log(`🌱 Early-Long Signal Scanner (logic ${LOGIC_VERSION})`);
   console.log('======================================================');
 
-  const previous = readJson(SIGNALS_FILE) || {
-    signals: [],
-    dailyReports: [],
-    stats: null
-  };
+  const previous = readJson(SIGNALS_FILE) || { signals: [], dailyReports: [], stats: null };
 
-  const signals = Array.isArray(previous.signals)
-    ? [...previous.signals]
-    : [];
+  const signals = Array.isArray(previous.signals) ? [...previous.signals] : [];
 
   console.log(`[SIGNAL] Loaded ${signals.length} signals from previous state.`);
 
+  // Legacy cleanup
+  const legacyCleaned = cleanupLegacySignals(signals);
+  if (legacyCleaned > 0) {
+    console.log(`[SIGNAL] Discarded ${legacyCleaned} legacy ACTIVE signal(s) from older logic versions.`);
+  }
+
   const activeAtStart = signals.filter(s => s.status === 'ACTIVE');
-  console.log(`[SIGNAL] Active signals at start: ${activeAtStart.length}`);
+  console.log(`[SIGNAL] Active signals at start: ${activeAtStart.length}/${MAX_ACTIVE_SIGNALS}`);
 
   const universe = await fetchUniverse();
-
   if (universe.eligible.length < 5) {
     throw new Error(`Only ${universe.eligible.length} eligible assets found.`);
   }
@@ -825,12 +904,14 @@ async function main() {
     excluded: universe.excluded
   });
 
-  console.log(`[SIGNAL] Fetching BTC 15m candles...`);
+  console.log('[SIGNAL] Fetching BTC 15m candles...');
   const btcCandles = await fetch15mCandles('BTC_USDT');
 
   if (!Array.isArray(btcCandles) || btcCandles.length < 96) {
     throw new Error(`Insufficient BTC 15m candles: got ${btcCandles.length}.`);
   }
+
+  console.log(`[SIGNAL] BTC candles: ${btcCandles.length}`);
 
   const activeSymbolsAtStart = buildActiveSymbolSet(signals);
   const symbolsToFetch = new Set([
@@ -838,9 +919,7 @@ async function main() {
     ...activeSymbolsAtStart
   ]);
 
-  console.log(
-    `[SIGNAL] Fetching 15m candles for ${symbolsToFetch.size} symbols...`
-  );
+  console.log(`[SIGNAL] Fetching 15m candles for ${symbolsToFetch.size} symbols...`);
 
   const candleMap = await fetchAllCandles(symbolsToFetch);
   console.log(`[SIGNAL] Candles received for ${candleMap.size} symbols.`);
@@ -872,6 +951,7 @@ async function main() {
     console.log('[SIGNAL] No active signals closed this run.');
   }
 
+  // Analyze new candidates
   const activeSymbols = buildActiveSymbolSet(signals);
   const cooldownSymbols = buildCooldownSymbolSet(signals);
   const blocked = new Set([...activeSymbols, ...cooldownSymbols]);
@@ -883,27 +963,54 @@ async function main() {
 
   console.log(`[SIGNAL] Analyzing ${assignableAssets.length} assets for new candidates.`);
 
-  const result = analyzeEarlyLongCandidates(
-    assignableAssets,
-    btcCandles,
-    MAX_CANDIDATES
-  );
+  const result = analyzeEarlyLongCandidates(assignableAssets, btcCandles, MAX_CANDIDATES);
 
   console.log(`[SIGNAL] Qualified candidates: ${result.candidates.length}`);
 
+  if (result.rejectionBreakdown) {
+    const entries = Object.entries(result.rejectionBreakdown)
+      .sort((a, b) => b[1] - a[1]);
+    console.log('[SIGNAL] Rejection breakdown:');
+    for (const [reason, count] of entries) {
+      console.log(`[SIGNAL]   - ${reason}: ${count}`);
+    }
+  }
+
+  // Build new signals
   const newSignals = [];
+  const sltpRejections = {};
 
   for (const candidate of result.candidates) {
     const candles = candleMap.get(candidate.symbol) || [];
-    const signal = buildSignalFromCandidate(candidate, candles);
+    const built = buildSignalFromCandidate(candidate, candles);
 
-    if (!signal) {
-      console.log(`[SIGNAL]   Skipped ${candidate.symbol} (SL/TP not viable).`);
+    if (built.rejected) {
+      sltpRejections[built.reason] = (sltpRejections[built.reason] || 0) + 1;
       continue;
     }
 
-    signals.unshift(signal);
-    newSignals.push(signal);
+    const cap = enforceActiveCap(signals, built.signal);
+
+    if (!cap.accepted) {
+      sltpRejections['active_cap_rejected'] = (sltpRejections['active_cap_rejected'] || 0) + 1;
+      continue;
+    }
+
+    if (cap.discarded) {
+      console.log(
+        `[SIGNAL]   Discarded weaker active ${cap.discarded.symbol} (score ${cap.discarded.score}) in favor of ${built.signal.symbol} (score ${built.signal.score}).`
+      );
+    }
+
+    signals.unshift(built.signal);
+    newSignals.push(built.signal);
+  }
+
+  if (Object.keys(sltpRejections).length) {
+    console.log('[SIGNAL] SL/TP/cap rejections:');
+    for (const [reason, count] of Object.entries(sltpRejections)) {
+      console.log(`[SIGNAL]   - ${reason}: ${count}`);
+    }
   }
 
   if (newSignals.length) {
@@ -911,13 +1018,14 @@ async function main() {
     for (const s of newSignals) {
       console.log(
         `[SIGNAL]   + ${s.symbol} [${s.state}]${s.isStrong ? ' ⭐STRONG' : ''} ` +
-        `entry=${s.entry} SL=${s.sl} TP=${s.tp} score=${s.score}`
+        `entry=${s.entry} SL=${s.sl} (${s.slPct}%) TP=${s.tp} (${s.tpPct}%) score=${s.score}`
       );
     }
   } else {
     console.log('[SIGNAL] No new signals this run.');
   }
 
+  // Trim old signals
   const cutoff = Date.now() - MAX_SIGNAL_HISTORY_DAYS * 24 * 60 * 60 * 1000;
   const trimmedSignals = signals.filter(s => {
     if (s.status === 'ACTIVE') return true;
@@ -927,9 +1035,7 @@ async function main() {
   });
 
   if (trimmedSignals.length !== signals.length) {
-    console.log(
-      `[SIGNAL] Trimmed ${signals.length - trimmedSignals.length} signals older than ${MAX_SIGNAL_HISTORY_DAYS} days.`
-    );
+    console.log(`[SIGNAL] Trimmed ${signals.length - trimmedSignals.length} signals older than ${MAX_SIGNAL_HISTORY_DAYS} days.`);
   }
 
   const finalSignals = trimmedSignals;
@@ -938,6 +1044,7 @@ async function main() {
 
   const output = {
     generatedAt: new Date().toISOString(),
+    logicVersion: LOGIC_VERSION,
     timeframe: '15m',
     direction: 'LONG_ONLY',
     signals: finalSignals,
@@ -950,10 +1057,14 @@ async function main() {
       qualifiedCandidates: result.candidates.length,
       newSignals: newSignals.length,
       closedThisRun: justClosed.length,
+      legacyCleaned,
       activeSignals: stats.all.active,
       strongActive: stats.strong.active,
+      maxActiveAllowed: MAX_ACTIVE_SIGNALS,
       totalSignals: stats.all.detected,
       btcCandleCount: btcCandles.length,
+      rejectionBreakdown: result.rejectionBreakdown || {},
+      sltpRejections,
       executionDurationMs: Date.now() - startedAt
     }
   };
@@ -962,7 +1073,7 @@ async function main() {
 
   console.log('\n[SIGNAL] Stats (all):');
   console.log(`[SIGNAL]   Detected: ${stats.all.detected}`);
-  console.log(`[SIGNAL]   Active: ${stats.all.active}`);
+  console.log(`[SIGNAL]   Active: ${stats.all.active}/${MAX_ACTIVE_SIGNALS}`);
   console.log(`[SIGNAL]   Wins: ${stats.all.wins}`);
   console.log(`[SIGNAL]   Losses: ${stats.all.losses}`);
   console.log(`[SIGNAL]   Expired: ${stats.all.expired}`);
@@ -997,9 +1108,7 @@ async function main() {
   }
 
   console.log(`\n[SIGNAL] Output saved to ${SIGNALS_FILE}`);
-  console.log(
-    `[SIGNAL] Completed in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
-  );
+  console.log(`[SIGNAL] Completed in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
   console.log('======================================================\n');
 }
 
