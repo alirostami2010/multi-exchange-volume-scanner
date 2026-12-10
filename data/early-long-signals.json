@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T13:04:29.569Z",
+  "generatedAt": "2026-12-10T13:14:51.047Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -245176,11 +245176,11 @@
     "totalR": 0
   },
   "summary": {
-    "analyzed": 914,
+    "analyzed": 913,
     "eligibleAssets": 931,
     "excludedAssets": 108,
-    "qualifiedCandidates": 1,
-    "newSignals": 1,
+    "qualifiedCandidates": 2,
+    "newSignals": 0,
     "closedThisRun": 0,
     "legacyCleaned": 0,
     "activeSignals": 15,
@@ -245189,17 +245189,21 @@
     "totalSignals": 305,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "volume_below_threshold": 4,
-      "current_rs_not_positive": 720,
-      "rs_not_rising": 29,
-      "last_two_rs_not_positive": 135,
-      "price_position_too_high": 6,
-      "too_close_to_peak": 12,
-      "acceleration_not_positive": 4,
+      "current_rs_not_positive": 768,
+      "last_two_rs_not_positive": 88,
+      "rs_not_rising": 16,
+      "price_position_too_high": 5,
+      "volume_below_threshold": 11,
+      "too_close_to_peak": 14,
       "insufficient_alt_candles": 1,
-      "volume_not_growing": 2
+      "acceleration_not_positive": 5,
+      "volume_not_growing": 2,
+      "freshness_too_high": 1
     },
-    "sltpRejections": {},
-    "executionDurationMs": 99739
+    "sltpRejections": {
+      "invalid_atr": 1,
+      "active_cap_rejected": 1
+    },
+    "executionDurationMs": 99544
   }
 }
