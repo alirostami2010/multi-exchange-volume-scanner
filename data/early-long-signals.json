@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T05:33:04.732Z",
+  "generatedAt": "2026-12-10T05:43:03.413Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -202246,7 +202246,7 @@
     "analyzed": 915,
     "eligibleAssets": 933,
     "excludedAssets": 106,
-    "qualifiedCandidates": 0,
+    "qualifiedCandidates": 3,
     "newSignals": 0,
     "closedThisRun": 0,
     "legacyCleaned": 0,
@@ -202256,15 +202256,19 @@
     "totalSignals": 270,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "last_two_rs_not_positive": 631,
-      "current_rs_not_positive": 162,
-      "too_close_to_peak": 80,
-      "rs_not_rising": 38,
+      "last_two_rs_not_positive": 169,
+      "current_rs_not_positive": 147,
+      "rs_not_rising": 423,
+      "too_close_to_peak": 123,
+      "volume_below_threshold": 32,
       "insufficient_alt_candles": 1,
-      "volume_below_threshold": 2,
-      "price_position_too_high": 1
+      "acceleration_not_positive": 10,
+      "price_position_too_high": 5,
+      "volume_not_growing": 2
     },
-    "sltpRejections": {},
-    "executionDurationMs": 108451
+    "sltpRejections": {
+      "active_cap_rejected": 3
+    },
+    "executionDurationMs": 90346
   }
 }
