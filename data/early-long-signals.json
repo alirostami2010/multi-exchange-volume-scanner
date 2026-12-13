@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T13:48:43.589Z",
+  "generatedAt": "2026-12-13T13:58:53.246Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -616879,10 +616879,10 @@
     "totalR": 0
   },
   "summary": {
-    "analyzed": 852,
-    "eligibleAssets": 873,
-    "excludedAssets": 162,
-    "qualifiedCandidates": 0,
+    "analyzed": 854,
+    "eligibleAssets": 875,
+    "excludedAssets": 160,
+    "qualifiedCandidates": 1,
     "newSignals": 0,
     "closedThisRun": 0,
     "legacyCleaned": 0,
@@ -616892,14 +616892,17 @@
     "totalSignals": 608,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "acceleration_not_positive": 1,
-      "current_rs_not_positive": 763,
-      "volume_below_threshold": 6,
-      "last_two_rs_not_positive": 74,
-      "rs_not_rising": 2,
-      "too_close_to_peak": 6
+      "too_close_to_peak": 17,
+      "volume_below_threshold": 12,
+      "current_rs_not_positive": 701,
+      "last_two_rs_not_positive": 103,
+      "rs_not_rising": 13,
+      "acceleration_not_positive": 5,
+      "volume_not_growing": 2
     },
-    "sltpRejections": {},
-    "executionDurationMs": 92061
+    "sltpRejections": {
+      "active_cap_rejected": 1
+    },
+    "executionDurationMs": 88013
   }
 }
