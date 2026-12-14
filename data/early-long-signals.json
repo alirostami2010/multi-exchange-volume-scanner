@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T06:42:59.445Z",
+  "generatedAt": "2026-12-14T06:53:22.297Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -717475,11 +717475,11 @@
     "totalR": 0
   },
   "summary": {
-    "analyzed": 865,
-    "eligibleAssets": 883,
-    "excludedAssets": 152,
+    "analyzed": 866,
+    "eligibleAssets": 884,
+    "excludedAssets": 151,
     "qualifiedCandidates": 1,
-    "newSignals": 1,
+    "newSignals": 0,
     "closedThisRun": 0,
     "legacyCleaned": 0,
     "activeSignals": 15,
@@ -717488,15 +717488,17 @@
     "totalSignals": 690,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "too_close_to_peak": 67,
-      "last_two_rs_not_positive": 199,
-      "current_rs_not_positive": 534,
-      "rs_not_rising": 35,
-      "volume_below_threshold": 17,
-      "acceleration_not_positive": 5,
-      "price_position_too_high": 7
+      "last_two_rs_not_positive": 493,
+      "current_rs_not_positive": 298,
+      "rs_not_rising": 27,
+      "too_close_to_peak": 39,
+      "volume_below_threshold": 5,
+      "acceleration_not_positive": 2,
+      "volume_not_growing": 1
     },
-    "sltpRejections": {},
-    "executionDurationMs": 96767
+    "sltpRejections": {
+      "active_cap_rejected": 1
+    },
+    "executionDurationMs": 102530
   }
 }
