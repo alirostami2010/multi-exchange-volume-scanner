@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T07:48:16.537Z",
+  "generatedAt": "2026-12-17T07:59:15.111Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -17161,8 +17161,8 @@
       "logicVersion": "2.0",
       "symbol": "PREDICT_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.7279,
       "sl": 0.713342,
@@ -17171,7 +17171,7 @@
       "slPct": 2,
       "tpPct": 2.098,
       "detectedAt": "2026-12-17T01:57:34.378Z",
-      "closedAt": null,
+      "closedAt": "2026-12-17T07:59:14.821Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 94.81,
@@ -18380,7 +18380,8 @@
           2778,
           0.00299546
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "HUAGONGTECH_USDT_LONG_1797469589492_863ha7",
@@ -1135532,8 +1135533,8 @@
         "detected": 18,
         "wins": 0,
         "losses": 0,
-        "expired": 2,
-        "active": 15,
+        "expired": 3,
+        "active": 14,
         "finished": 0,
         "winRate": null
       },
@@ -1135541,8 +1135542,8 @@
         "detected": 16,
         "wins": 0,
         "losses": 0,
-        "expired": 2,
-        "active": 13,
+        "expired": 3,
+        "active": 12,
         "finished": 0,
         "winRate": null
       },
@@ -1135832,8 +1135833,8 @@
       "detected": 1031,
       "wins": 0,
       "losses": 0,
-      "expired": 319,
-      "active": 15,
+      "expired": 320,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -1135841,8 +1135842,8 @@
       "detected": 982,
       "wins": 0,
       "losses": 0,
-      "expired": 319,
-      "active": 13,
+      "expired": 320,
+      "active": 12,
       "finished": 0,
       "winRate": null
     },
@@ -1135863,22 +1135864,24 @@
     "excludedAssets": 121,
     "qualifiedCandidates": 0,
     "newSignals": 0,
-    "closedThisRun": 0,
+    "closedThisRun": 1,
     "legacyCleaned": 0,
-    "activeSignals": 15,
-    "strongActive": 13,
+    "activeSignals": 14,
+    "strongActive": 12,
     "maxActiveAllowed": 15,
     "totalSignals": 1031,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "current_rs_not_positive": 790,
-      "rs_not_rising": 18,
-      "last_two_rs_not_positive": 75,
-      "volume_below_threshold": 2,
-      "acceleration_not_positive": 1,
-      "too_close_to_peak": 8
+      "current_rs_not_positive": 754,
+      "last_two_rs_not_positive": 89,
+      "rs_not_rising": 17,
+      "volume_below_threshold": 10,
+      "volume_not_growing": 2,
+      "freshness_too_high": 1,
+      "too_close_to_peak": 16,
+      "acceleration_not_positive": 5
     },
     "sltpRejections": {},
-    "executionDurationMs": 105370
+    "executionDurationMs": 87913
   }
 }
