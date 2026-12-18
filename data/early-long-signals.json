@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T17:40:58.912Z",
+  "generatedAt": "2026-12-18T17:51:24.811Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -22083,8 +22083,8 @@
       "logicVersion": "2.0",
       "symbol": "RLC_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.2988,
       "sl": 0.29693714,
@@ -22093,7 +22093,7 @@
       "slPct": 0.623,
       "tpPct": 1.559,
       "detectedAt": "2026-12-18T11:44:31.514Z",
-      "closedAt": null,
+      "closedAt": "2026-12-18T17:51:24.323Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 97.92,
@@ -23302,7 +23302,8 @@
           7039,
           0.00304736
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "DUSK_USDT_LONG_1797593638992_5zmx9z",
@@ -1301125,8 +1301126,8 @@
         "detected": 70,
         "wins": 0,
         "losses": 0,
-        "expired": 20,
-        "active": 13,
+        "expired": 21,
+        "active": 12,
         "finished": 0,
         "winRate": null
       },
@@ -1301134,8 +1301135,8 @@
         "detected": 67,
         "wins": 0,
         "losses": 0,
-        "expired": 20,
-        "active": 13,
+        "expired": 21,
+        "active": 12,
         "finished": 0,
         "winRate": null
       },
@@ -1301455,8 +1301456,8 @@
       "detected": 1166,
       "wins": 0,
       "losses": 0,
-      "expired": 376,
-      "active": 13,
+      "expired": 377,
+      "active": 12,
       "finished": 0,
       "winRate": null
     },
@@ -1301464,8 +1301465,8 @@
       "detected": 1112,
       "wins": 0,
       "losses": 0,
-      "expired": 376,
-      "active": 13,
+      "expired": 377,
+      "active": 12,
       "finished": 0,
       "winRate": null
     },
@@ -1301486,23 +1301487,23 @@
     "excludedAssets": 114,
     "qualifiedCandidates": 0,
     "newSignals": 0,
-    "closedThisRun": 0,
+    "closedThisRun": 1,
     "legacyCleaned": 0,
-    "activeSignals": 13,
-    "strongActive": 13,
+    "activeSignals": 12,
+    "strongActive": 12,
     "maxActiveAllowed": 15,
     "totalSignals": 1166,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "current_rs_not_positive": 678,
-      "volume_below_threshold": 1,
-      "last_two_rs_not_positive": 159,
-      "too_close_to_peak": 52,
-      "rs_not_rising": 9,
-      "acceleration_not_positive": 2,
+      "current_rs_not_positive": 764,
+      "last_two_rs_not_positive": 74,
+      "too_close_to_peak": 23,
+      "rs_not_rising": 32,
+      "volume_below_threshold": 3,
+      "acceleration_not_positive": 5,
       "insufficient_alt_candles": 4
     },
     "sltpRejections": {},
-    "executionDurationMs": 107806
+    "executionDurationMs": 91729
   }
 }
