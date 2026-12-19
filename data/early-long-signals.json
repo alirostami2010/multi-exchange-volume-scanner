@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T19:32:10.084Z",
+  "generatedAt": "2026-12-19T19:42:37.970Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -30671,8 +30671,8 @@
       "logicVersion": "2.0",
       "symbol": "AIXBT_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.01099,
       "sl": 0.01090143,
@@ -30681,7 +30681,7 @@
       "slPct": 0.806,
       "tpPct": 2.015,
       "detectedAt": "2026-12-19T13:37:22.185Z",
-      "closedAt": null,
+      "closedAt": "2026-12-19T19:42:37.687Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 97.06,
@@ -31890,15 +31890,16 @@
           0,
           0.0024393
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "HYUNDAI_USDT_LONG_1797687442185_q4hdbk",
       "logicVersion": "2.0",
       "symbol": "HYUNDAI_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 206.7,
       "sl": 206.0799,
@@ -31907,7 +31908,7 @@
       "slPct": 0.3,
       "tpPct": 1,
       "detectedAt": "2026-12-19T13:37:22.185Z",
-      "closedAt": null,
+      "closedAt": "2026-12-19T19:42:37.687Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 97.12,
@@ -33116,7 +33117,8 @@
           3069,
           0.00195574
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "TWT_USDT_LONG_1797684311850_jh0pa5",
@@ -1428707,8 +1428709,8 @@
         "detected": 78,
         "wins": 0,
         "losses": 0,
-        "expired": 22,
-        "active": 15,
+        "expired": 24,
+        "active": 13,
         "finished": 0,
         "winRate": null
       },
@@ -1428716,8 +1428718,8 @@
         "detected": 75,
         "wins": 0,
         "losses": 0,
-        "expired": 22,
-        "active": 15,
+        "expired": 24,
+        "active": 13,
         "finished": 0,
         "winRate": null
       },
@@ -1429067,8 +1429069,8 @@
       "detected": 1270,
       "wins": 0,
       "losses": 0,
-      "expired": 421,
-      "active": 15,
+      "expired": 423,
+      "active": 13,
       "finished": 0,
       "winRate": null
     },
@@ -1429076,8 +1429078,8 @@
       "detected": 1211,
       "wins": 0,
       "losses": 0,
-      "expired": 421,
-      "active": 15,
+      "expired": 423,
+      "active": 13,
       "finished": 0,
       "winRate": null
     },
@@ -1429098,22 +1429100,22 @@
     "excludedAssets": 153,
     "qualifiedCandidates": 0,
     "newSignals": 0,
-    "closedThisRun": 0,
+    "closedThisRun": 2,
     "legacyCleaned": 0,
-    "activeSignals": 15,
-    "strongActive": 15,
+    "activeSignals": 13,
+    "strongActive": 13,
     "maxActiveAllowed": 15,
     "totalSignals": 1270,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "current_rs_not_positive": 751,
-      "rs_not_rising": 15,
-      "last_two_rs_not_positive": 83,
-      "too_close_to_peak": 11,
+      "current_rs_not_positive": 763,
+      "last_two_rs_not_positive": 73,
+      "too_close_to_peak": 9,
       "acceleration_not_positive": 3,
-      "volume_below_threshold": 3
+      "rs_not_rising": 7,
+      "volume_below_threshold": 11
     },
     "sltpRejections": {},
-    "executionDurationMs": 85027
+    "executionDurationMs": 105364
   }
 }
