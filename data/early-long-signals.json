@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T15:53:36.231Z",
+  "generatedAt": "2026-12-21T16:04:11.166Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -40481,8 +40481,8 @@
       "logicVersion": "2.0",
       "symbol": "LSK_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.1172,
       "sl": 0.11655429,
@@ -40491,7 +40491,7 @@
       "slPct": 0.551,
       "tpPct": 1.377,
       "detectedAt": "2026-12-21T09:58:36.777Z",
-      "closedAt": null,
+      "closedAt": "2026-12-21T16:04:10.776Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 95.32,
@@ -41700,15 +41700,16 @@
           11309,
           0.00087035
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "KAS_USDT_LONG_1797847116777_fciicn",
       "logicVersion": "2.0",
       "symbol": "KAS_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.02107,
       "sl": 0.02091229,
@@ -41717,7 +41718,7 @@
       "slPct": 0.749,
       "tpPct": 1.871,
       "detectedAt": "2026-12-21T09:58:36.777Z",
-      "closedAt": null,
+      "closedAt": "2026-12-21T16:04:10.776Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 96,
@@ -42926,7 +42927,8 @@
           74,
           0.0027724
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "SCR_USDT_LONG_1797846470254_l6iyb3",
@@ -1678955,8 +1678957,8 @@
         "detected": 71,
         "wins": 0,
         "losses": 0,
-        "expired": 17,
-        "active": 15,
+        "expired": 19,
+        "active": 13,
         "finished": 0,
         "winRate": null
       },
@@ -1678964,8 +1678966,8 @@
         "detected": 69,
         "wins": 0,
         "losses": 0,
-        "expired": 17,
-        "active": 15,
+        "expired": 19,
+        "active": 13,
         "finished": 0,
         "winRate": null
       },
@@ -1679375,8 +1679377,8 @@
       "detected": 1474,
       "wins": 0,
       "losses": 0,
-      "expired": 497,
-      "active": 15,
+      "expired": 499,
+      "active": 13,
       "finished": 0,
       "winRate": null
     },
@@ -1679384,8 +1679386,8 @@
       "detected": 1411,
       "wins": 0,
       "losses": 0,
-      "expired": 497,
-      "active": 15,
+      "expired": 499,
+      "active": 13,
       "finished": 0,
       "winRate": null
     },
@@ -1679401,27 +1679403,27 @@
     "totalR": 0
   },
   "summary": {
-    "analyzed": 900,
-    "eligibleAssets": 915,
-    "excludedAssets": 120,
+    "analyzed": 901,
+    "eligibleAssets": 916,
+    "excludedAssets": 119,
     "qualifiedCandidates": 0,
     "newSignals": 0,
-    "closedThisRun": 0,
+    "closedThisRun": 2,
     "legacyCleaned": 0,
-    "activeSignals": 15,
-    "strongActive": 15,
+    "activeSignals": 13,
+    "strongActive": 13,
     "maxActiveAllowed": 15,
     "totalSignals": 1474,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "current_rs_not_positive": 683,
-      "last_two_rs_not_positive": 158,
-      "too_close_to_peak": 44,
-      "rs_not_rising": 10,
-      "acceleration_not_positive": 2,
-      "volume_below_threshold": 3
+      "current_rs_not_positive": 743,
+      "too_close_to_peak": 32,
+      "volume_below_threshold": 3,
+      "rs_not_rising": 42,
+      "last_two_rs_not_positive": 73,
+      "acceleration_not_positive": 8
     },
     "sltpRejections": {},
-    "executionDurationMs": 88994
+    "executionDurationMs": 100532
   }
 }
