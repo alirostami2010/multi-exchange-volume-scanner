@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T11:21:48.059Z",
+  "generatedAt": "2026-12-21T11:32:07.886Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -29433,8 +29433,8 @@
       "logicVersion": "2.0",
       "symbol": "SNX_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.1123,
       "sl": 0.1119631,
@@ -29443,7 +29443,7 @@
       "slPct": 0.3,
       "tpPct": 1,
       "detectedAt": "2026-12-21T05:27:13.499Z",
-      "closedAt": null,
+      "closedAt": "2026-12-21T11:32:07.605Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 96.4,
@@ -30652,15 +30652,16 @@
           0,
           0.0013176
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "EBAY_USDT_LONG_1797830833499_w6tavz",
       "logicVersion": "2.0",
       "symbol": "EBAY_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 101.34,
       "sl": 101.03598,
@@ -30669,7 +30670,7 @@
       "slPct": 0.3,
       "tpPct": 1,
       "detectedAt": "2026-12-21T05:27:13.499Z",
-      "closedAt": null,
+      "closedAt": "2026-12-21T11:32:07.605Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 97.81,
@@ -31878,7 +31879,8 @@
           0,
           0.0013176
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "SHEIN_USDT_LONG_1797830232529_jonlzd",
@@ -1654416,8 +1654418,8 @@
         "detected": 51,
         "wins": 0,
         "losses": 0,
-        "expired": 10,
-        "active": 14,
+        "expired": 12,
+        "active": 12,
         "finished": 0,
         "winRate": null
       },
@@ -1654425,8 +1654427,8 @@
         "detected": 49,
         "wins": 0,
         "losses": 0,
-        "expired": 10,
-        "active": 14,
+        "expired": 12,
+        "active": 12,
         "finished": 0,
         "winRate": null
       },
@@ -1654836,8 +1654838,8 @@
       "detected": 1454,
       "wins": 0,
       "losses": 0,
-      "expired": 490,
-      "active": 14,
+      "expired": 492,
+      "active": 12,
       "finished": 0,
       "winRate": null
     },
@@ -1654845,8 +1654847,8 @@
       "detected": 1391,
       "wins": 0,
       "losses": 0,
-      "expired": 490,
-      "active": 14,
+      "expired": 492,
+      "active": 12,
       "finished": 0,
       "winRate": null
     },
@@ -1654862,28 +1654864,28 @@
     "totalR": 0
   },
   "summary": {
-    "analyzed": 886,
+    "analyzed": 888,
     "eligibleAssets": 911,
     "excludedAssets": 124,
     "qualifiedCandidates": 0,
     "newSignals": 0,
-    "closedThisRun": 1,
+    "closedThisRun": 2,
     "legacyCleaned": 0,
-    "activeSignals": 14,
-    "strongActive": 14,
+    "activeSignals": 12,
+    "strongActive": 12,
     "maxActiveAllowed": 15,
     "totalSignals": 1454,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "current_rs_not_positive": 317,
-      "last_two_rs_not_positive": 521,
+      "rs_not_rising": 527,
+      "last_two_rs_not_positive": 81,
+      "current_rs_not_positive": 241,
+      "too_close_to_peak": 29,
       "acceleration_not_positive": 5,
-      "volume_below_threshold": 7,
-      "rs_not_rising": 16,
-      "too_close_to_peak": 19,
+      "volume_below_threshold": 4,
       "volume_not_growing": 1
     },
     "sltpRejections": {},
-    "executionDurationMs": 88745
+    "executionDurationMs": 88532
   }
 }
