@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T22:07:05.717Z",
+  "generatedAt": "2026-12-22T22:17:15.372Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -13486,8 +13486,8 @@
       "logicVersion": "2.0",
       "symbol": "YINN_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 18.828,
       "sl": 18.771516,
@@ -13496,7 +13496,7 @@
       "slPct": 0.3,
       "tpPct": 1,
       "detectedAt": "2026-12-22T16:10:18.941Z",
-      "closedAt": null,
+      "closedAt": "2026-12-22T22:17:15.068Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 95.96,
@@ -14705,7 +14705,8 @@
           3,
           0.00298821
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "TAO_USDT_LONG_1797955171657_tqvh33",
@@ -1838387,8 +1838388,8 @@
         "detected": 92,
         "wins": 0,
         "losses": 0,
-        "expired": 27,
-        "active": 9,
+        "expired": 28,
+        "active": 8,
         "finished": 0,
         "winRate": null
       },
@@ -1838396,8 +1838397,8 @@
         "detected": 89,
         "wins": 0,
         "losses": 0,
-        "expired": 27,
-        "active": 9,
+        "expired": 28,
+        "active": 8,
         "finished": 0,
         "winRate": null
       },
@@ -1838837,8 +1838838,8 @@
       "detected": 1604,
       "wins": 0,
       "losses": 0,
-      "expired": 554,
-      "active": 9,
+      "expired": 555,
+      "active": 8,
       "finished": 0,
       "winRate": null
     },
@@ -1838846,8 +1838847,8 @@
       "detected": 1536,
       "wins": 0,
       "losses": 0,
-      "expired": 554,
-      "active": 9,
+      "expired": 555,
+      "active": 8,
       "finished": 0,
       "winRate": null
     },
@@ -1838870,20 +1838871,22 @@
     "newSignals": 0,
     "closedThisRun": 1,
     "legacyCleaned": 0,
-    "activeSignals": 9,
-    "strongActive": 9,
+    "activeSignals": 8,
+    "strongActive": 8,
     "maxActiveAllowed": 15,
     "totalSignals": 1604,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "too_close_to_peak": 77,
-      "last_two_rs_not_positive": 125,
-      "current_rs_not_positive": 689,
-      "rs_not_rising": 11,
-      "volume_below_threshold": 2,
-      "acceleration_not_positive": 1
+      "current_rs_not_positive": 748,
+      "last_two_rs_not_positive": 83,
+      "acceleration_not_positive": 5,
+      "volume_below_threshold": 3,
+      "rs_not_rising": 23,
+      "too_close_to_peak": 40,
+      "volume_not_growing": 2,
+      "price_position_too_high": 1
     },
     "sltpRejections": {},
-    "executionDurationMs": 106869
+    "executionDurationMs": 91549
   }
 }
