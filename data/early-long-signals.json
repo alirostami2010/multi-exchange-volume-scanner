@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T04:36:56.608Z",
+  "generatedAt": "2026-12-24T04:47:19.955Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -26983,8 +26983,8 @@
       "logicVersion": "2.0",
       "symbol": "ATOM_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.953,
       "sl": 0.94354286,
@@ -26993,7 +26993,7 @@
       "slPct": 0.992,
       "tpPct": 2.321,
       "detectedAt": "2026-12-23T22:41:17.108Z",
-      "closedAt": null,
+      "closedAt": "2026-12-24T04:47:19.716Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 97.41,
@@ -28202,7 +28202,8 @@
           5453,
           0.0023917
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "MOG_USDT_LONG_1798065042208_qu2byu",
@@ -2015021,8 +2015022,8 @@
         "detected": 118,
         "wins": 0,
         "losses": 0,
-        "expired": 39,
-        "active": 4,
+        "expired": 40,
+        "active": 3,
         "finished": 0,
         "winRate": null
       },
@@ -2015030,8 +2015031,8 @@
         "detected": 115,
         "wins": 0,
         "losses": 0,
-        "expired": 39,
-        "active": 4,
+        "expired": 40,
+        "active": 3,
         "finished": 0,
         "winRate": null
       },
@@ -2015501,8 +2015502,8 @@
       "detected": 1748,
       "wins": 0,
       "losses": 0,
-      "expired": 600,
-      "active": 15,
+      "expired": 601,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -2015510,8 +2015511,8 @@
       "detected": 1674,
       "wins": 0,
       "losses": 0,
-      "expired": 600,
-      "active": 15,
+      "expired": 601,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -2015527,28 +2015528,28 @@
     "totalR": 0
   },
   "summary": {
-    "analyzed": 914,
+    "analyzed": 913,
     "eligibleAssets": 929,
     "excludedAssets": 107,
-    "qualifiedCandidates": 1,
-    "newSignals": 1,
+    "qualifiedCandidates": 0,
+    "newSignals": 0,
     "closedThisRun": 1,
     "legacyCleaned": 0,
-    "activeSignals": 15,
-    "strongActive": 15,
+    "activeSignals": 14,
+    "strongActive": 14,
     "maxActiveAllowed": 15,
     "totalSignals": 1748,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "last_two_rs_not_positive": 104,
-      "current_rs_not_positive": 720,
-      "rs_not_rising": 52,
-      "volume_below_threshold": 16,
-      "too_close_to_peak": 19,
+      "last_two_rs_not_positive": 612,
+      "current_rs_not_positive": 258,
+      "acceleration_not_positive": 3,
+      "rs_not_rising": 16,
+      "too_close_to_peak": 20,
       "insufficient_alt_candles": 1,
-      "acceleration_not_positive": 1
+      "volume_below_threshold": 3
     },
     "sltpRejections": {},
-    "executionDurationMs": 109740
+    "executionDurationMs": 107412
   }
 }
