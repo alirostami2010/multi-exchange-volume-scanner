@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T21:23:49.268Z",
+  "generatedAt": "2026-12-29T21:34:17.614Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -31897,8 +31897,8 @@
       "logicVersion": "2.0",
       "symbol": "HOLO_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.03519,
       "sl": 0.03478314,
@@ -31907,7 +31907,7 @@
       "slPct": 1.156,
       "tpPct": 2.087,
       "detectedAt": "2026-12-29T15:27:16.439Z",
-      "closedAt": null,
+      "closedAt": "2026-12-29T21:34:17.363Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 96.4,
@@ -33116,7 +33116,8 @@
           9655,
           0.00490037
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "DSBJ_USDT_LONG_1798555526241_d2z8vt",
@@ -2748599,8 +2748600,8 @@
         "detected": 94,
         "wins": 0,
         "losses": 0,
-        "expired": 21,
-        "active": 15,
+        "expired": 22,
+        "active": 14,
         "finished": 0,
         "winRate": null
       },
@@ -2748608,8 +2748609,8 @@
         "detected": 89,
         "wins": 0,
         "losses": 0,
-        "expired": 21,
-        "active": 15,
+        "expired": 22,
+        "active": 14,
         "finished": 0,
         "winRate": null
       },
@@ -2749259,8 +2749260,8 @@
       "detected": 2346,
       "wins": 0,
       "losses": 0,
-      "expired": 838,
-      "active": 15,
+      "expired": 839,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -2749268,8 +2749269,8 @@
       "detected": 2252,
       "wins": 0,
       "losses": 0,
-      "expired": 838,
-      "active": 15,
+      "expired": 839,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -2749288,27 +2749289,24 @@
     "analyzed": 888,
     "eligibleAssets": 907,
     "excludedAssets": 120,
-    "qualifiedCandidates": 2,
-    "newSignals": 1,
-    "closedThisRun": 0,
+    "qualifiedCandidates": 0,
+    "newSignals": 0,
+    "closedThisRun": 1,
     "legacyCleaned": 0,
-    "activeSignals": 15,
-    "strongActive": 15,
+    "activeSignals": 14,
+    "strongActive": 14,
     "maxActiveAllowed": 15,
     "totalSignals": 2346,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "last_two_rs_not_positive": 188,
-      "current_rs_not_positive": 539,
-      "rs_not_rising": 77,
-      "too_close_to_peak": 62,
-      "acceleration_not_positive": 4,
-      "volume_below_threshold": 15,
-      "volume_not_growing": 1
+      "current_rs_not_positive": 602,
+      "last_two_rs_not_positive": 218,
+      "rs_not_rising": 17,
+      "acceleration_not_positive": 6,
+      "volume_below_threshold": 6,
+      "too_close_to_peak": 39
     },
-    "sltpRejections": {
-      "active_cap_rejected": 1
-    },
-    "executionDurationMs": 107040
+    "sltpRejections": {},
+    "executionDurationMs": 103907
   }
 }
