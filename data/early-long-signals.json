@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T06:37:17.787Z",
+  "generatedAt": "2026-12-30T06:47:43.782Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -36799,8 +36799,8 @@
       "logicVersion": "2.0",
       "symbol": "GMX_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 6.683,
       "sl": 6.63765714,
@@ -36809,7 +36809,7 @@
       "slPct": 0.678,
       "tpPct": 1.696,
       "detectedAt": "2026-12-30T00:42:07.621Z",
-      "closedAt": null,
+      "closedAt": "2026-12-30T06:47:43.553Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 96.55,
@@ -38018,7 +38018,8 @@
           22349,
           0.0004698
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "BTR_USDT_LONG_1798590075472_zbuvp5",
@@ -2798888,8 +2798889,8 @@
         "detected": 33,
         "wins": 0,
         "losses": 0,
-        "expired": 0,
-        "active": 15,
+        "expired": 1,
+        "active": 14,
         "finished": 0,
         "winRate": null
       },
@@ -2798897,8 +2798898,8 @@
         "detected": 33,
         "wins": 0,
         "losses": 0,
-        "expired": 0,
-        "active": 15,
+        "expired": 1,
+        "active": 14,
         "finished": 0,
         "winRate": null
       },
@@ -2799578,8 +2799579,8 @@
       "detected": 2387,
       "wins": 0,
       "losses": 0,
-      "expired": 853,
-      "active": 15,
+      "expired": 854,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -2799587,8 +2799588,8 @@
       "detected": 2292,
       "wins": 0,
       "losses": 0,
-      "expired": 853,
-      "active": 15,
+      "expired": 854,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -2799609,24 +2799610,22 @@
     "excludedAssets": 114,
     "qualifiedCandidates": 0,
     "newSignals": 0,
-    "closedThisRun": 0,
+    "closedThisRun": 1,
     "legacyCleaned": 0,
-    "activeSignals": 15,
-    "strongActive": 15,
+    "activeSignals": 14,
+    "strongActive": 14,
     "maxActiveAllowed": 15,
     "totalSignals": 2387,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "last_two_rs_not_positive": 496,
-      "current_rs_not_positive": 302,
-      "rs_not_rising": 33,
-      "too_close_to_peak": 35,
-      "volume_not_growing": 1,
-      "acceleration_not_positive": 20,
-      "volume_below_threshold": 8,
-      "price_position_too_high": 3
+      "current_rs_not_positive": 307,
+      "last_two_rs_not_positive": 505,
+      "acceleration_not_positive": 7,
+      "rs_not_rising": 26,
+      "volume_below_threshold": 11,
+      "too_close_to_peak": 42
     },
     "sltpRejections": {},
-    "executionDurationMs": 96038
+    "executionDurationMs": 90850
   }
 }
