@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T23:11:06.813Z",
+  "generatedAt": "2026-12-30T23:21:29.607Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -28204,8 +28204,8 @@
       "logicVersion": "2.0",
       "symbol": "BLEND_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.03604,
       "sl": 0.03579057,
@@ -28214,7 +28214,7 @@
       "slPct": 0.692,
       "tpPct": 1.73,
       "detectedAt": "2026-12-30T17:15:59.086Z",
-      "closedAt": null,
+      "closedAt": "2026-12-30T23:21:29.380Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 94.96,
@@ -29417,7 +29417,8 @@
           2,
           0.00589116
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "BRETT_USDT_LONG_1798650338967_udr450",
@@ -2889632,8 +2889633,8 @@
         "detected": 107,
         "wins": 0,
         "losses": 0,
-        "expired": 33,
-        "active": 15,
+        "expired": 34,
+        "active": 14,
         "finished": 0,
         "winRate": null
       },
@@ -2889641,8 +2889642,8 @@
         "detected": 104,
         "wins": 0,
         "losses": 0,
-        "expired": 33,
-        "active": 15,
+        "expired": 34,
+        "active": 14,
         "finished": 0,
         "winRate": null
       },
@@ -2890322,8 +2890323,8 @@
       "detected": 2461,
       "wins": 0,
       "losses": 0,
-      "expired": 886,
-      "active": 15,
+      "expired": 887,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -2890331,8 +2890332,8 @@
       "detected": 2363,
       "wins": 0,
       "losses": 0,
-      "expired": 886,
-      "active": 15,
+      "expired": 887,
+      "active": 14,
       "finished": 0,
       "winRate": null
     },
@@ -2890348,31 +2890349,28 @@
     "totalR": 0
   },
   "summary": {
-    "analyzed": 896,
+    "analyzed": 895,
     "eligibleAssets": 911,
     "excludedAssets": 116,
-    "qualifiedCandidates": 2,
-    "newSignals": 1,
+    "qualifiedCandidates": 0,
+    "newSignals": 0,
     "closedThisRun": 1,
     "legacyCleaned": 0,
-    "activeSignals": 15,
-    "strongActive": 15,
+    "activeSignals": 14,
+    "strongActive": 14,
     "maxActiveAllowed": 15,
     "totalSignals": 2461,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "current_rs_not_positive": 796,
-      "last_two_rs_not_positive": 49,
-      "price_position_too_high": 2,
-      "too_close_to_peak": 14,
-      "volume_below_threshold": 12,
-      "rs_not_rising": 17,
+      "current_rs_not_positive": 280,
+      "rs_not_rising": 45,
+      "last_two_rs_not_positive": 503,
+      "too_close_to_peak": 25,
+      "volume_below_threshold": 31,
       "volume_not_growing": 1,
-      "acceleration_not_positive": 3
+      "acceleration_not_positive": 10
     },
-    "sltpRejections": {
-      "active_cap_rejected": 1
-    },
-    "executionDurationMs": 88841
+    "sltpRejections": {},
+    "executionDurationMs": 91360
   }
 }
