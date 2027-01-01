@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T09:28:03.435Z",
+  "generatedAt": "2027-01-01T09:38:20.826Z",
   "logicVersion": "2.0",
   "timeframe": "15m",
   "direction": "LONG_ONLY",
@@ -26984,8 +26984,8 @@
       "logicVersion": "2.0",
       "symbol": "VLO_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 376.98,
       "sl": 375.84906,
@@ -26994,7 +26994,7 @@
       "slPct": 0.3,
       "tpPct": 1,
       "detectedAt": "2027-01-01T03:37:13.242Z",
-      "closedAt": null,
+      "closedAt": "2027-01-01T09:38:20.594Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 94.97,
@@ -28203,15 +28203,16 @@
           0,
           0.00054368
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "ZEREBRO_USDT_LONG_1798774633241_8g3hhs",
       "logicVersion": "2.0",
       "symbol": "ZEREBRO_USDT",
       "direction": "LONG",
-      "status": "ACTIVE",
-      "result": null,
+      "status": "EXPIRED",
+      "result": "EXPIRED",
       "isStrong": true,
       "entry": 0.021843,
       "sl": 0.02177747,
@@ -28220,7 +28221,7 @@
       "slPct": 0.3,
       "tpPct": 1,
       "detectedAt": "2027-01-01T03:37:13.241Z",
-      "closedAt": null,
+      "closedAt": "2027-01-01T09:38:20.594Z",
       "closePrice": null,
       "rMultiple": null,
       "score": 95.75,
@@ -29429,7 +29430,8 @@
           0,
           0.00054368
         ]
-      ]
+      ],
+      "outcomeReason": "Expired after 6h without TP or SL."
     },
     {
       "id": "CSX_USDT_LONG_1798774026095_zyt0rm",
@@ -3082247,8 +3082249,8 @@
         "detected": 33,
         "wins": 0,
         "losses": 0,
-        "expired": 2,
-        "active": 15,
+        "expired": 4,
+        "active": 13,
         "finished": 0,
         "winRate": null
       },
@@ -3082256,8 +3082258,8 @@
         "detected": 32,
         "wins": 0,
         "losses": 0,
-        "expired": 2,
-        "active": 15,
+        "expired": 4,
+        "active": 13,
         "finished": 0,
         "winRate": null
       },
@@ -3082997,8 +3082999,8 @@
       "detected": 2618,
       "wins": 0,
       "losses": 0,
-      "expired": 948,
-      "active": 15,
+      "expired": 950,
+      "active": 13,
       "finished": 0,
       "winRate": null
     },
@@ -3083006,8 +3083008,8 @@
       "detected": 2517,
       "wins": 0,
       "losses": 0,
-      "expired": 948,
-      "active": 15,
+      "expired": 950,
+      "active": 13,
       "finished": 0,
       "winRate": null
     },
@@ -3083023,29 +3083025,28 @@
     "totalR": 0
   },
   "summary": {
-    "analyzed": 896,
+    "analyzed": 897,
     "eligibleAssets": 912,
     "excludedAssets": 104,
     "qualifiedCandidates": 0,
     "newSignals": 0,
-    "closedThisRun": 0,
+    "closedThisRun": 2,
     "legacyCleaned": 0,
-    "activeSignals": 15,
-    "strongActive": 15,
+    "activeSignals": 13,
+    "strongActive": 13,
     "maxActiveAllowed": 15,
     "totalSignals": 2618,
     "btcCandleCount": 200,
     "rejectionBreakdown": {
-      "rs_not_rising": 12,
-      "current_rs_not_positive": 773,
-      "last_two_rs_not_positive": 86,
-      "price_position_too_high": 2,
-      "too_close_to_peak": 13,
-      "volume_below_threshold": 5,
-      "acceleration_not_positive": 2,
-      "volume_not_growing": 3
+      "last_two_rs_not_positive": 71,
+      "current_rs_not_positive": 784,
+      "price_position_too_high": 1,
+      "rs_not_rising": 22,
+      "too_close_to_peak": 14,
+      "volume_below_threshold": 4,
+      "volume_not_growing": 1
     },
     "sltpRejections": {},
-    "executionDurationMs": 100020
+    "executionDurationMs": 105622
   }
 }
